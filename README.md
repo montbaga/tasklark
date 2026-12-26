@@ -8,29 +8,67 @@
   <a href="https://github.com/montbaga/tasklark/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="#what-you-can-say">What you can say</a> &nbsp;·&nbsp;
-  <a href="#settings">Settings</a>
+  <a href="#settings">Settings</a> &nbsp;·&nbsp;
+  <a href="#support-this-project">Support</a>
 </p>
+
+<p align="center">Made by <a href="#who-makes-it">Monty Bagati</a></p>
 
 <p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
 
 Tasklark is a small bird in the corner of your screen, and Taski is what you call it. Say "Hey Taski" and what you want. It opens the program or website, clicks the buttons, types the text and tells you when it's done.
 
-It runs on your own PC, with the programs you already have. It's free, and you need no account. What you say and what is on your screen stay with you, unless you hand over a [big job](#big-jobs) or let a [coding agent](#for-coding-agents) in.
+It runs on your own PC, with the programs you already have. It's free, and you need no account. What you say and what is on your screen stay with you, unless you search the web, hand over a [big job](#big-jobs) or let a [coding agent](#for-coding-agents) in.
 
 ## Get started
 
-You need Windows 11, or 64-bit Windows 10 (version 2004 or later), and 4 GB of free disk space. The language model takes about 3 GB of memory. Tasklark was made and tested on a PC with 16 GB.
+### What you need
 
-1. Download `Tasklark-win-x64.zip` from the [latest release](https://github.com/montbaga/tasklark/releases/latest). Right-click it, choose **Extract All**, and keep the folder wherever you like.
-2. Start `Tasklark.exe` in that folder. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
-3. Press both **Download** buttons. The first file understands you (2.65 GB), the second one hears you (0.67 GB).
-4. Tick **Listen for "Hey Taski"** and press **Start**.
-5. Say "Hey Taski, open Calculator". Then go on without the name: "twelve plus thirty", "close it".
+| Your PC | What it needs |
+| --- | --- |
+| Windows | Windows 11, or 64-bit Windows 10 (version 2004 or later) |
+| Memory | 16 GB, like the PC it was made and tested on. The language model takes about 3 GB of it |
+| Free disk space | 4 GB |
+| Microphone | Only if you want to speak. The one in a laptop will do |
+| Internet | For the downloads below. After that only for websites, web searches and big jobs |
+
+You need no account and no key.
+
+### What you download
+
+| What | Do you need it? | Where you get it |
+| --- | --- | --- |
+| Tasklark itself<br>0.1 GB | Yes | The [releases page](https://github.com/montbaga/tasklark/releases/latest) |
+| The language model, which understands you<br>2.65 GB | Yes. Without it, only plain commands work | A button in Tasklark |
+| The speech model, which hears you<br>0.67 GB | Only if you want to speak | A button in Tasklark |
+| The Visual C++ runtime<br>0.02 GB | Only if Tasklark says it's missing. Many PCs already have it | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) |
+| The Hindi speech model<br>0.14 GB | Only for Hindi | **Settings > Voice** in Tasklark |
+| Whisper<br>0.57 GB | Only for [51 more languages](#languages) | **Settings > Voice** in Tasklark |
+| Claude Code | Only for [big jobs](#big-jobs), with your own account | [claude.com](https://claude.com/claude-code) |
+
+### Install it
+
+There's no installer. Tasklark is a folder, and you keep it wherever you like.
+
+1. Download `Tasklark-win-x64.zip` from the [releases page](https://github.com/montbaga/tasklark/releases/latest).
+2. Right-click the file, choose **Extract All** and press **Extract**.
+3. Open the new folder, then the folder **Tasklark** in it, and double-click `Tasklark.exe`.
+4. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
+5. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
+6. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
   <img src="docs/images/welcome-light.png" alt="The welcome page. Both files are on the PC, and the boxes Let me speak to Tasklark and Listen for Hey Taski are ticked.">
 </picture></p>
+
+### Use it
+
+1. Say "Hey Taski, open Calculator".
+2. Go on without the name: "twelve plus thirty", then "close it".
+3. Say "stop" whenever you want it to stop.
+
+After half a minute of silence, it waits for its name again. To have the bird there every day, turn on **Settings > General > Start with Windows**. Otherwise double-click `Tasklark.exe` when you need it.
 
 If you'd rather type, click the bird. These keys work everywhere:
 
@@ -40,6 +78,18 @@ If you'd rather type, click the bird. These keys work everywhere:
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | Speak while you hold them |
 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> | Stop at once |
 
+### If something doesn't work
+
+| What happens | What to do |
+| --- | --- |
+| Tasklark says that a part from Microsoft is missing | Download the [Visual C++ runtime](https://aka.ms/vc14/vc_redist.x64.exe), run it, let Windows install it, and try again. |
+| It doesn't hear you | In Windows, open **Settings > Privacy & security > Microphone** and let desktop apps use the microphone. In Tasklark, choose your microphone under **Settings > Voice**. |
+| It does something else than you said | Ask "Taski, what did you hear?". If the words are wrong, move closer to the microphone or speak a little slower. |
+| It misses its name | Give it one that's easier for you to say, under **Settings > Voice > What you call it**. |
+| Windows 11 blocks it and offers no **Run anyway** | Smart App Control is on. It may block Tasklark, because the program isn't signed. |
+
+If that doesn't help, [tell me about it](#help).
+
 ## What you can say
 
 Talk to it as you would to a person. Join steps with "and" or "then", and correct yourself on the way: "open Paint, no, Excel".
@@ -47,15 +97,16 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | You want to | Say |
 | --- | --- |
 | Open something | "open Downloads"<br>"open ten Chrome tabs"<br>"search YouTube for lofi beats" |
-| Put pages in tabs | "open two tabs in Chrome, YouTube in the first and Instagram in the second"<br>"go to the first tab" |
+| Put pages in tabs | "open two tabs in Chrome, YouTube in the first and Instagram in the second"<br>"go to the first tab"<br>"close Instagram" |
 | Work in a window | "click the second result"<br>"scroll to the bottom"<br>"undo" |
 | Write | "open Notepad and type hello"<br>"change Friday to Monday"<br>"make the first line bold" |
 | Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop" |
-| Play something | "play lofi beats on YouTube"<br>"pause"<br>"turn the volume up" |
+| Play something | "play Last Christmas"<br>"pause"<br>"next video"<br>"turn the volume up" |
+| Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
-| Change Windows | "turn on dark mode"<br>"open Bluetooth settings" |
-| Ask | "what is this window about?"<br>"where is the export button?" |
+| Change Windows | "turn on dark mode"<br>"make the screen brighter"<br>"open Bluetooth settings" |
+| Ask | "what is this window about?"<br>"where is the export button?"<br>"how much battery is left?" |
 
 <p align="center"><img src="docs/images/two-tabs.gif" alt="Someone says: Hey Taski, open two tabs in Chrome with YouTube in the first and Wikipedia in the second. Chrome opens with both pages. Close it: the window is gone."></p>
 
@@ -70,15 +121,18 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Make several things at once | "create three folders on the desktop called one, two and three"<br>"open Documents and create a folder called Work and inside it create a file called notes" |
 | Go on with what you made | "create a folder called Paris trip in Documents"<br>"create a text file called packing list in it and write passport and camera in it"<br>"open it" |
 | Rename and delete | "rename the folder Work to Office"<br>"delete the folder Office" |
+| Look through a folder | "sort by size"<br>"show the newest files first"<br>"large icons"<br>"go back" |
+| Save and note down | "save it as holiday plan in Documents"<br>"make a note: buy milk" |
 | Fill in a form | "set name to Ann and city to Riga"<br>"my email is ann at example dot com"<br>"that email is wrong, delete it" |
 | Change a text | "add a line that says dinner is included"<br>"delete the last sentence"<br>"delete what I typed" |
+| Read a page in your language | "translate this page to Hindi" |
 | Handle a video | "jump to 15 minutes and 15 seconds"<br>"full screen"<br>"turn the sound off" |
 | Move windows | "make the window bigger"<br>"maximize Chrome"<br>"show the desktop"<br>"undo that" |
 | Press keys | "press tab five times"<br>"take a screenshot" |
 | See where to click | "show me seven, eight and equals" |
 | Ask in two steps | "show me the way from Paris to Lyon on Google Maps and tell me how long it takes"<br>"and by train?" |
 
-Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
+Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, or else in the one you used last, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
 
 Deleted files go to the recycle bin.
 
@@ -108,7 +162,7 @@ Most of the time there is only the bird. Call it, and a small panel opens at the
 | "Taski, no, open Paint" | It drops what it's doing and opens Paint. |
 | "yes" or "no" | Answers its question. While the PC plays sound, say "Taski, yes", so that a film can't answer for you. |
 | "go to sleep" | It waits for its name again. |
-| "Taski, what did you hear?" | It shows your last six sentences and what it did with them. They're never saved. |
+| "Taski, what did you hear?" | It shows your last six sentences and what it did with them. They aren't saved, unless you turn that on for the history. |
 
 You may use several sentences, and pause between them. What you say while it works is done next.
 
@@ -157,7 +211,9 @@ Before Tasklark sends, deletes, buys or installs something, it asks. Say "yes" o
 
 These rules catch a lot, but not everything. A button can do more than its label says, so stay near when the work matters. If you want no questions at all, choose **Settings > Actions > Never ask**. Then a misheard word can do harm.
 
-Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. Tasklark sends no usage data. It goes online only for the files you download, the websites you ask for, and big jobs.
+Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. If you'd like to see later why something went wrong, turn on **Settings > History > Keep what I asked for too**. Your requests then stay in the history as well.
+
+Tasklark sends no usage data. It goes online only for the files you download, the websites you ask for, and big jobs. A question about the weather, the news or the world opens a web search with your words.
 
 ## Languages
 
@@ -297,6 +353,7 @@ With **Never ask** it goes on until it's done or you say "stop". It doesn't ask 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Keep a history | On, for 30 days | What Tasklark did, on this PC only. **Clear** empties it. |
+| Keep what I asked for too | Off | Your requests in your own words, with what came of them. |
 
 **In the settings file only**
 
@@ -330,10 +387,10 @@ Tasklark has to be running. You let each agent into each app, and every risky st
 ## Good to know
 
 - It can mishear you, above all in a noisy room or when several people talk.
-- It can't shut down, restart or lock the PC, change the screen brightness, or set timers and alarms.
+- It can't shut down or restart the PC, or set timers and alarms.
+- It can change the brightness of a laptop's own screen, but not of most screens with a cable.
 - Programs that run as administrator are closed to it. Windows lets it neither click nor type there.
 - Some programs tell Windows little about their buttons. There Tasklark reads the picture of the window and is less exact.
-- Windows 11 has a feature called Smart App Control. If it's on, it may block Tasklark, because the program isn't signed.
 
 ## How well it works
 
@@ -386,10 +443,14 @@ To remove it:
 
 ## Build it yourself
 
-1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download).
-2. In the project folder, run:
+You don't need this to use Tasklark. It's for people who want to change it.
+
+1. Install [Git](https://git-scm.com/downloads/win) and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+2. Get the code and build it:
 
    ```powershell
+   git clone https://github.com/montbaga/tasklark.git
+   cd tasklark
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
@@ -427,6 +488,21 @@ Two kinds of tests are skipped unless you ask for them: those that move the real
 
 Did something go wrong? [Open an issue](https://github.com/montbaga/tasklark/issues) and write what you said, what you expected and what happened. The log is `%LOCALAPPDATA%\Tasklark\tasklark.log`. Look through it before you share it.
 
+## Support this project
+
+Tasklark is free and open source. If it's useful to you, you can help to keep it going:
+
+- **Sponsor it** on GitHub: [github.com/sponsors/montbaga](https://github.com/sponsors/montbaga)
+- **Give it a star** at the top of this page, so that more people find it.
+
+## Who makes it
+
+**Monty Bagati** owns and makes Tasklark. Questions, ideas and feedback are welcome.
+
+- **LinkedIn:** [linkedin.com/in/monty-bagati-90454626](https://www.linkedin.com/in/monty-bagati-90454626/)
+- **Email:** [bagati.monty@gmail.com](mailto:bagati.monty@gmail.com?subject=Tasklark)
+- **GitHub:** [@montbaga](https://github.com/montbaga)
+
 ## License
 
-[MIT](LICENSE). Other people's work in Tasklark is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Copyright 2026 Monty Bagati. Other people's work in Tasklark is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
