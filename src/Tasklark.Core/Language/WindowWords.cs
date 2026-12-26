@@ -17,13 +17,15 @@ public static partial class WindowWords
     private static partial Regex Beside();
     [GeneratedRegex(@"^(?:(?<max>maximi[sz]e)|(?<min>minimi[sz]e|hide)|(?<back>restore|unmaximi[sz]e))\s+(?:the\s+|my\s+)?(?<a>.+?)(?:\s+(?:window|app))?$|^make\s+(?:the\s+|my\s+)?(?<a>.+?)(?:\s+window)?\s+(?<max>full\s?screen|fill\s+the\s+screen|full\s+size)$", Plain)]
     private static partial Regex Sized();
-    [GeneratedRegex(@"^(?:(?:minimi[sz]e|hide)\s+(?:all|everything|all\s+(?:the\s+|my\s+|open\s+)*(?:windows?|apps?|programs?))|(?:show|go\s+to|take\s+me\s+to|open|see)\s+(?:me\s+)?(?:the\s+|my\s+)?desktop)$", Plain)]
+    [GeneratedRegex(@"^(?:(?:minimi[sz]e|hide)\s+(?:all|everything|all\s+(?:the\s+|my\s+|open\s+)*(?:windows?|apps?|programs?))|(?:show|go(?:\s+back)?\s+to|take\s+me\s+to|open|see)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:desktop|home\s+screen|main\s+screen))$", Plain)]
     private static partial Regex Desktop();
     [GeneratedRegex(@"^(?:take|make|capture|grab)\s+(?:me\s+)?(?:(?:a|the|another)\s+)?(?:screen\s?shot|screen\s+capture|picture\s+of\s+(?:the|my)\s+screen)(?:\s+of\s+(?:the|my)\s+(?:whole\s+)?screen)?(?:\s+and\s+save\s+it)?$", Plain)]
     private static partial Regex Screenshot();
+    [GeneratedRegex(@"^(?:(?:switch|change|swap)(?:\s+(?:the|my))?\s+(?:windows?|apps?|programs?)|(?:(?:go|switch|change|move|take\s+me)(?:\s+back)?\s+to\s+|show(?:\s+me)?\s+|back\s+to\s+)?(?:the\s+|my\s+)?(?:next|other|previous|last)\s+(?:window|app|program)|alt[\s+-]*tab)$", Plain)]
+    private static partial Regex Turns();
     [GeneratedRegex(@"^(?:close|quit|exit)\s+(?<all>.+)$", Plain)]
     private static partial Regex Closes();
-    [GeneratedRegex(@"\b(?:it|this|that|these|those|them|all|everything|every|other|others|window|windows|tabs?|pages?|current|both|image|picture|text|file|folder|menu|ribbon)\b", Plain)]
+    [GeneratedRegex(@"\b(?:it|this|that|these|those|them|all|everything|every|other|others|window|windows|tabs?|pages?|current|both|image|picture|text|file|folder|menu|ribbon|video|movie|clip|song|film|player)\b", Plain)]
     private static partial Regex NoName();
 
     /// <summary>The apps by name; whether there are such is up to whoever knows what is installed.</summary>
@@ -31,6 +33,7 @@ public static partial class WindowWords
     {
         var said = clause.Trim().TrimEnd('.', '!');
         if (Desktop().IsMatch(said)) return [new Command.Press(new KeyCombo(false, false, false, true, "m"))];
+        if (Turns().IsMatch(said)) return [new Command.OtherWindow()];
         // Windows itself saves it, in Pictures under Screenshots.
         if (Screenshot().IsMatch(said)) return [new Command.Press(new KeyCombo(false, false, false, true, "printscreen"))];
         if (Two().Match(said) is { Success: true } two) return Named(two, "a", "b") ? [Open(two, "a"), At(two, "left"), Open(two, "b"), At(two, "right")] : null;
@@ -40,7 +43,8 @@ public static partial class WindowWords
             return Named(sized, "a") ? [Open(sized, "a"), new Command.Place(sized.Groups["max"].Success ? WindowPlace.Maximize : sized.Groups["min"].Success ? WindowPlace.Minimize : WindowPlace.Restore)] : null;
         if (Closes().Match(said) is not { Success: true } closes || NoName().IsMatch(closes.Groups["all"].Value)) return null;
         var names = Regex.Split(closes.Groups["all"].Value, @"\s*,\s*(?:and\s+)?|\s+and\s+", Plain).Select(n => Regex.Replace(n.Trim(), @"^(?:the|my|close)\s+|\s+app$", "", Plain)).Where(n => n.Length > 0).ToList();
-        return names.Count is > 1 and < 8 ? [.. names.Select(n => new Command.Quit(n))] : null;
+        // "Close Edge and open YouTube" is no app called "open YouTube".
+        return names.Count is > 1 and < 8 && !names.Any(n => Text.Words(n) is [var first, _, ..] && Lexicon.IsVerb(first)) ? [.. names.Select(n => new Command.Quit(n))] : null;
     }
 
     private static bool Named(Match match, params string[] groups) => groups.All(g => match.Groups[g].Value.Trim().Length is > 1 and < 40 && !Regex.IsMatch(match.Groups[g].Value.Trim(), "^(?:the|my|an?|its?)$", Plain) && !NoName().IsMatch(match.Groups[g].Value));

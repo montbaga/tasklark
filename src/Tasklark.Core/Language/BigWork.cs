@@ -38,6 +38,26 @@ public static class BigWork
     /// <summary>"Now draw the hands again in red": more about what was just made. Plain commands are told apart before.</summary>
     public static bool GoesOn(string request) => Text.Words(request).Count >= 3 && More.IsMatch(request.Trim());
 
+    /// <summary>To do something with the window in front, and never an answer.</summary>
+    private static readonly HashSet<string> OwnVerbs = ["open", "close", "shut", "quit", "exit", "click", "tap", "press", "hit", "scroll", "play", "watch", "listen", "pause", "stop", "resume", "minimize", "minimise", "maximize", "maximise", "mute", "unmute", "reload", "refresh", "zoom", "undo", "redo", "skip", "go", "switch", "turn", "lock"];
+    /// <summary>The same, unless it points at what Claude spoke of: "find it in the second one".</summary>
+    private static readonly HashSet<string> Verbs = ["launch", "start", "search", "google", "look", "find", "show", "type", "select", "copy", "paste", "cut", "take", "read", "save", "delete", "bookmark", "download"];
+    private static readonly Regex Refers = new(@"\b(?:it|its|that|this|them|those|these|they|ones?|both|all|none|neither|either|any|first|second|third|last|latter|former|others?|same|instead|you|yours?|claude)\b", Plain);
+
+    /// <summary>
+    /// Whether this answers what Claude asked: "the second one", "Riga", "yes, in Word". "Open YouTube" stands on
+    /// its own and has nothing to do with it.
+    /// </summary>
+    public static bool Answers(string request)
+    {
+        if (Grammar.Parse(request) is not null || Text.Words(Phrasing.WithoutOpening(request)) is not [var first, ..]) return false;
+        return !OwnVerbs.Contains(first) && (!Verbs.Contains(first) || Refers.IsMatch(request));
+    }
+
+    /// <summary>One or two words that ask for nothing are a scrap of talk, and no job for anybody. Nor is "open" without a word of what.</summary>
+    public static bool IsScrap(string request) =>
+        Text.Words(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is { Count: <= 2 } words && (words.Count == 0 || words.Count == 1 && !Phrase.IsWide(words[0][0]) || !Lexicon.IsVerb(words[0]) && !Job.IsQuestion(request));
+
     /// <summary>What is left of "big job: find me a flight"; null when it isn't called one. Empty for "big job" alone.</summary>
     public static string? Named(string request)
     {

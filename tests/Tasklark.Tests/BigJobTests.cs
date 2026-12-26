@@ -7,6 +7,26 @@ namespace Tasklark.Tests;
 public class BigWorkTests
 {
     [Theory]
+    [InlineData("the second one", true)]
+    [InlineData("Riga", true)]
+    [InlineData("yes, in Word", true)]
+    [InlineData("the cheaper of the two", true)]
+    [InlineData("open YouTube", false)]
+    [InlineData("scroll down", false)]
+    [InlineData("close all tabs", false)]
+    [InlineData("play Last Christmas", false)]
+    public void WhatAnswersAQuestionOfClaude(string said, bool answers) => Assert.Equal(answers, BigWork.Answers(said));
+
+    [Theory]
+    [InlineData("hmm", true)]
+    [InlineData("the blue", true)]
+    [InlineData("open", true)]
+    [InlineData("search flights", false)]
+    [InlineData("who won", false)]
+    [InlineData("order the cheapest printer paper", false)]
+    public void AScrapOfTalkIsNoJob(string said, bool isScrap) => Assert.Equal(isScrap, BigWork.IsScrap(said));
+
+    [Theory]
     [InlineData("big job: find me a flight to Oslo", "find me a flight to Oslo")]
     [InlineData("Big job, find me a flight to Oslo", "find me a flight to Oslo")]
     [InlineData("I have a big job for you: clean up my notes", "clean up my notes")]

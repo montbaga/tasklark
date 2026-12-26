@@ -20,6 +20,32 @@ public static class Sayings
         (new(@"^(?:write\s+back|respond|answer)(?:\s+to)?\s+(?<what>(?:this|that|the)\s+(?:e-?mail|mail|message))$", Plain), "reply to ${what}"),
     ];
 
+    private const string BeforeTab = "new|next|previous|last|first|second|third|fourth|fifth|this|that|the|other|another|all|every|empty|current|same|two|three|four|five|six|seven|eight|nine|ten|chrome|\\d+";
+    private static readonly (Regex Said, string Means)[] Whole =
+    [
+        // "Tab" is easily heard as "tap".
+        (new($@"\b(?<which>{BeforeTab}) tap(?<many>s)?(?=$|[\s,.!?])(?! (?:on|the|that|this)\b)", Plain), "${which} tab${many}"),
+        // "Close" is easily heard as "clothes", and "open" as "opened".
+        (new(@"^(?:clothes|cloths|clothe|closes|closed) (?=\S)(?!caption)", Plain), "close "),
+        (new(@"^(?:opened|opens) (?=\S)", Plain), "open "),
+        // "Type cats and search": the words end before "and".
+        (new(@"^(?:type|write|enter|put)(?: in)? (?<what>.+?)(?: (?:in|into|on) (?:the )?(?:search(?: bar| box| field)?|address bar))?,? and (?:then )?search(?: (?:it|for it|for that|that|there|now))?$", Plain), "search for ${what}"),
+        (new(@"^subscribe(?: to)? (?:this|the|that) channel$", Plain), "subscribe"),
+        (new(@"^connect (?:(?:me|this (?:pc|computer|laptop)|my (?:pc|computer|laptop)) )?(?:to )?(?:the |my |a )?(?:wi-?\s?fi|internet|wireless|network)(?: network)?$", Plain), "open wifi settings"),
+        (new(@"^(?:connect|pair)(?: to| with)? (?:the |my |a )?(?:bluetooth(?: \w+)?|headphones?|earphones?|ear ?buds|airpods|head ?set|speakers?)(?: (?:to|with|by|over|via) .+)?$", Plain), "open bluetooth settings"),
+        (new(@"^(?:change|set|switch|update|pick|choose) (?:the |my |a (?:new )?)?(?:desktop |screen )?(?:wallpaper|background)(?: (?:picture|image|photo))?$", Plain), "open background settings"),
+        (new(@"^(?:take|click|make|shoot) (?:a |my |me a )?(?:new )?(?:photo|selfie|picture)(?: of me)?(?: with (?:the|my) (?:camera|web ?cam))?$", Plain), "open the camera and click take photo"),
+        // The button in its window; what Windows asks then is for the person.
+        (new(@"^(?:empty|clear|clean)(?: out)? (?:the |my )?recycl(?:e|ing) bin$", Plain), "open the recycle bin and click empty recycle bin"),
+    ];
+
+    /// <summary>The whole request, with what is always heard wrong put right.</summary>
+    public static string AsMeant(string request)
+    {
+        foreach (var (said, means) in Whole) request = said.Replace(request, means);
+        return request;
+    }
+
     /// <summary>The clause in the plain word, or as it was.</summary>
     public static string InPlainWords(string clause)
     {

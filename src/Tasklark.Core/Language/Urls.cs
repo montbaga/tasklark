@@ -38,6 +38,10 @@ public static class Urls
     /// <summary>The browser that a program is, by the name Tasklark uses for it.</summary>
     public static string? BrowserOf(string exe) => Path.GetFileNameWithoutExtension(exe).ToLowerInvariant() is var name && name == "msedge" ? "edge" : Browsers.ContainsValue(name) ? name : null;
 
+    /// <summary>By the name on the tab, or by the title of the window that shows it.</summary>
+    public static bool IsEmptyTab(string title) => EmptyTab.IsMatch(title);
+    private static readonly Regex EmptyTab = new(@"^(?:new (?:incognito |inprivate )?tab|jauna cilne|neuer tab|nouvel onglet|nueva pesta\u00F1a|nuova scheda|nieuw tabblad|nowa karta|nova guia|yeni sekme|\u041D\u043E\u0432\u0430\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0430|\u65B0\u3057\u3044\u30BF\u30D6|\u65B0\u6807\u7B7E\u9875|\u0928\u092F\u093E \u091F\u0948\u092C)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>"Chrome", "the Chrome browser": which one it is; null when it is no browser.</summary>
     public static string? BrowserNamed(string said) => Browsers.GetValueOrDefault(Regex.Replace(Text.Normalized(said), "^(?:the|my|a) | browser$", ""));
 
@@ -54,14 +58,30 @@ public static class Urls
         return isNumber || url.IsLoopback || Regex.IsMatch(url.IdnHost, @"^(?:[a-z0-9-]{1,63}\.)+[a-z][a-z0-9-]+$", RegexOptions.IgnoreCase) ? url.AbsoluteUri : null;
     }
 
+    private const string ThisTab = "(?:in|on|into|inside) (?:this|that|the same|same|this same|the current|current|the open|my current) (?:very )?(?:browser )?(?:tab|page|window|one)";
+    private static readonly Regex Here = new($"^(?<rest>.+?),? (?:(?:right |over )?here|{ThisTab})$|^(?:here|{ThisTab}),? (?<rest>.+)$", RegexOptions.IgnoreCase);
+    /// <summary>"Change this tab to Instagram".</summary>
+    private static readonly Regex Turns = new("^(?:change|turn|make|switch|set|replace) (?:this|the|the current|my) (?:tab|page) (?:to |into |with |to be )?(?<rest>.+)$", RegexOptions.IgnoreCase);
+
     public static Command.OpenUrl? ParseOpen(string clause)
     {
-        var (said, browser) = WithoutBrowser(Phrasing.WithoutEnding(clause));
+        var whole = Phrasing.WithoutEnding(clause);
+        // "Open YouTube here", "in the same tab"
+        if (Here.Match(whole) is { Success: true } here && ParseOpen(Opening(here.Groups["rest"].Value)) is { } there) return there with { Here = true, Site = null, Searches = null, Name = null };
+        if (Turns.Match(whole) is { Success: true } turns && ParseOpen("open " + turns.Groups["rest"].Value) is { } other) return other with { Here = true, Site = null, Searches = null, Name = null };
+        var (said, browser) = WithoutBrowser(whole);
         if (SearchOf(said) is { } results) return new(results.Address, browser) { Searches = browser is null ? results.Site : null };
         // "Search for cats in Chrome" is a search of the web. "Find cats in Chrome" may mean the page.
         if (browser is not null && Regex.Match(said, "^(?:search|look up|google)(?: for)? (?<text>.+)$", RegexOptions.IgnoreCase) is { Success: true } search) return new(WebSearch(Text.Unquoted(search.Groups["text"].Value)), browser) { Words = Text.Unquoted(search.Groups["text"].Value) };
-        return PageOf(said, browser is not null) is { } page ? new(page.Address, browser) { Site = browser is null ? page.Site : null } : null;
+        if (PageOf(said, browser is not null) is not { } page) return null;
+        var goes = GoesThere.Match(said);
+        return new(page.Address, browser) { Site = browser is null ? page.Site : null, Name = goes.Success ? page.Name : null, IsBack = goes.Groups["back"].Success };
     }
+
+    /// <summary>To a page that may be open already.</summary>
+    private static readonly Regex GoesThere = new("^(?:(?<back>(?:go|switch|get|take me|come|jump|return) back to|back to|return to|switch to|switch over to|change to|jump to)|go to|go on|take me to|bring up|pull up|show me|show) ", RegexOptions.IgnoreCase);
+
+    private static string Opening(string rest) => Goes.IsMatch(rest) || Regex.IsMatch(rest, "^(?:play|watch|listen to) ", RegexOptions.IgnoreCase) ? rest : "open " + rest;
 
     private static readonly Regex AtTheEnd = new($@"^(?<rest>.+?),? (?:in|with|using|on|from|and|inside|through|via)(?: (?:my|the|a|an))?(?: new| another)?(?: (?<browser>{AnyBrowser}))?(?: browser)?(?<tab> tab| window)?$", RegexOptions.IgnoreCase);
     private static readonly Regex AtTheFront = new($@"^(?:(?:in|on|with|using|open|launch|start|go to) )?(?:my |the )?(?<browser>{AnyBrowser})(?: browser)?,?(?: and then| then| and)?,? (?<rest>.+)$", RegexOptions.IgnoreCase);
@@ -83,21 +103,21 @@ public static class Urls
         return (said, null);
     }
 
-    private static (string Address, string? Site)? PageOf(string said, bool isForBrowser)
+    private static (string Address, string? Site, string Name)? PageOf(string said, bool isForBrowser)
     {
-        var match = Regex.Match(said, "^(?:(?<verb>open|go to|go on|visit|load|navigate to|browse to|take me to|pull up|bring up|launch|start|show me|show) )?(?:up )?(?:the |my )?(?<what>.+?)(?<page> (?:website|web ?site|site|home ?page|page))?$", RegexOptions.IgnoreCase);
+        var match = Regex.Match(said, "^(?:(?<verb>(?:go|switch|get|take me|come|jump|return) back to|back to|return to|switch to|switch over to|change to|jump to|open|go to|go on|visit|load|navigate to|browse to|take me to|pull up|bring up|launch|start|show me|show) )?(?:up )?(?:the |my )?(?<what>.+?)(?<page> (?:website|web ?site|site|home ?page|page))?$", RegexOptions.IgnoreCase);
         if (!match.Success) return null;
         var what = match.Groups["what"].Value.ToLowerInvariant();
         var verb = match.Groups["verb"].Success;
         var isPage = match.Groups["page"].Success || isForBrowser;
-        if (verb && (Named(what) ?? Named(what.Replace(".com", "").Replace(" dot com", "")) ?? Sounding(what, isPage)) is { } site && (isPage || !(site.IsWord || what is "maps" or "web" or "internet" or "the internet" or "online"))) return (site.Home, match.Groups["page"].Success ? null : what);
+        if (verb && (Named(what) ?? Named(what.Replace(".com", "").Replace(" dot com", "")) ?? Sounding(what, isPage)) is { } site && (isPage || !(site.IsWord || what is "maps" or "web" or "internet" or "the internet" or "online"))) return (site.Home, match.Groups["page"].Success ? null : what, what);
         what = match.Groups["what"].Value.Replace(" dot ", ".").Replace(" slash ", "/");
         if (what.Contains(' ') || !what.Contains('.')) return null;
         var isSpelledOut = Regex.IsMatch(what, @"^(?:https?://|www\.)", RegexOptions.IgnoreCase);
         if (!verb && !isSpelledOut) return null;
         // "Open notes.txt" is about a file: most endings of files are no endings of sites.
         if (!isSpelledOut && !what.Contains('/') && IsFileEnding(what[(what.LastIndexOf('.') + 1)..])) return null;
-        return Validate(what) is { } address ? (address, null) : null;
+        return Validate(what) is { } address ? (address, null, Regex.Replace(new Uri(address).Host, @"^www\.|\.[a-z]{2,6}(?:\.[a-z]{2})?$", "")) : null;
     }
 
     private static bool IsFileEnding(string ending) => Regex.IsMatch(ending, "^(?:txt|md|pdf|docx?|xlsx?|pptx?|csv|rtf|zip|7z|rar|png|jpe?g|gif|webp|svg|mp[34]|wav|mov|exe|msi|dll|bat|cmd|ps1|lnk|ini|log|json|xml|html?|css|js|ts|tsx|cs|csproj|sln|py|java|cpp|sql)$", RegexOptions.IgnoreCase);
@@ -117,6 +137,16 @@ public static class Urls
     /// <summary>A site called by its name alone: "Taski, Pinterest".</summary>
     public static string? HomeOf(string name) => Named(Text.Normalized(name)) is { IsWord: false } site && site != Sites[0] ? site.Home : null;
 
+    /// <summary>All the names of a site, since its tab may say another one: "X" for "Twitter". Any other name stands for itself.</summary>
+    public static IReadOnlyList<string> NamesOf(string name) => Named(Text.Normalized(name)) is { } site ? [name, .. site.Names] : [name];
+
+    /// <summary>What a page is called: "youtube" for any address there.</summary>
+    public static string NameFor(string address)
+    {
+        var host = new Uri(address).Host;
+        return Sites.FirstOrDefault(s => new Uri(s.Home).Host == host)?.Names[0] ?? Regex.Replace(host, @"^www\.|\.[a-z]{2,6}(?:\.[a-z]{2})?$", "");
+    }
+
     /// <summary>"... and search for wall art", right after a site was opened: the results there. Null when it has no address for them.</summary>
     public static string? SearchAt(string home, string text) => Sites.FirstOrDefault(s => s.Home == home)?.Search is { } search ? string.Format(search, Uri.EscapeDataString(text.Trim())) : null;
 
@@ -133,7 +163,7 @@ public static class Urls
     private static readonly HashSet<string> Parts = ["settings", "setting", "options", "preferences", "history", "downloads", "bookmarks", "bookmark", "favorites", "favourites", "extensions", "profile", "account", "accounts", "notifications",
         "help", "menu", "passwords", "password", "file", "files", "folder", "folders", "tab", "tabs", "window", "page", "link", "button", "search", "more", "details", "inbox", "cart", "basket", "incognito", "print", "zoom", "developer", "tools"];
 
-    private static readonly Regex OnSite = new("^(?:search(?: for)?|look up|look for|find|show me|get me|pull up|play|watch|listen to) (?:me )?(?<text>.+) on (?:the )?(?<site>[^ ]+(?: [^ ]+){0,2})$", RegexOptions.IgnoreCase);
+    private static readonly Regex OnSite = new("^(?:search(?: for)?|look up|look for|find|show me|get me|pull up|play|watch|listen to) (?:me )?(?<text>.+) (?<on>on|in|at|from|through|via|using) (?:the )?(?<site>[^ ]+(?: [^ ]+){0,2})$", RegexOptions.IgnoreCase);
     private static readonly Regex SiteFor = new("^(?:search|check|look on|look at|go on) (?<site>[^ ]+(?: [^ ]+){0,2}?) for (?<text>.+)$", RegexOptions.IgnoreCase);
     private static readonly Regex Googled = new("^google (?:for )?(?<text>.+)$", RegexOptions.IgnoreCase);
 
@@ -142,7 +172,12 @@ public static class Urls
     {
         if (Googled.Match(said) is { Success: true } google && Named(said.ToLowerInvariant()) is null && !Browsers.ContainsKey(said.ToLowerInvariant())) return (Results(Sites[0], google), null);
         foreach (var pattern in new[] { SiteFor, OnSite })
-            if (pattern.Match(said) is { Success: true } match && (Named(match.Groups["site"].Value.ToLowerInvariant()) ?? Sounding(match.Groups["site"].Value.ToLowerInvariant(), true)) is { } site) return (Results(site, match), match.Groups["site"].Value);
+        {
+            if (pattern.Match(said) is not { Success: true } match) continue;
+            // "Songs in YouTube" is as good as "on YouTube", but "jobs in Target" and "flights from Wish" need the plain word.
+            var (name, isPlain) = (match.Groups["site"].Value.ToLowerInvariant(), !match.Groups["on"].Success || match.Groups["on"].Value.Equals("on", StringComparison.OrdinalIgnoreCase));
+            if ((Named(name) ?? (isPlain ? Sounding(name, true) : null)) is { } site && (isPlain || !site.IsWord)) return (Results(site, match), match.Groups["site"].Value);
+        }
         return null;
 
         // A site without an address for searches is searched from outside.

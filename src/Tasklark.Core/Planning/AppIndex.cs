@@ -31,6 +31,7 @@ public sealed class AppIndex
 
     private readonly List<(AppRef App, string Name, string Joined)> _apps;
     private readonly AppRef? _browser;
+    private readonly Func<string?>? _inUse;
     public IEnumerable<string> Names => _apps.Select(a => a.App.Name);
 
     public AppIndex(IEnumerable<AppRef> apps, AppRef? defaultBrowser = null)
@@ -39,6 +40,11 @@ public sealed class AppIndex
         _browser = defaultBrowser;
     }
 
+    private AppIndex(AppIndex other, Func<string?> inUse) => (_apps, _browser, _inUse) = (other._apps, other._browser, inUse);
+
+    /// <summary>The same apps, but "the browser" is the one in use, whatever Windows opens by itself.</summary>
+    public AppIndex WithBrowser(Func<string?> inUse) => new(this, inUse);
+
     public IEnumerable<AppRef> Apps => _apps.Select(a => a.App);
 
     /// <summary>The app with this very name, an alias of it, or its name without the vendor.</summary>
@@ -46,12 +52,27 @@ public sealed class AppIndex
     {
         var name = Cleaned(said);
         if (name.Length == 0) return null;
-        if (name is "browser" or "web browser" or "default browser" or "default web browser" or "internet" or "the internet") return _browser;
+        if (name is "default browser" or "default web browser") return _browser;
+        if (name is "browser" or "web browser" or "internet" or "the internet") return _inUse?.Invoke() is { } used && Called(used) is { } own ? own : _browser;
+        return Called(name) ?? (Shortened(name) is { } shorter ? Called(shorter) : null);
+    }
+
+    private AppRef? Called(string name)
+    {
         if (Exact(name) is { } exact) return exact;
         if (Aliases.TryGetValue(name, out var others))
             foreach (var other in others)
                 if (Exact(Text.Normalized(other)) is { } app) return app;
         return null;
+    }
+
+    /// <summary>"Microsoft Word" and "MS Word" for what is listed as "Word", "Chrome browser" for Chrome.</summary>
+    private static string? Shortened(string name)
+    {
+        var words = name.Split(' ').ToList();
+        if (words.Count > 1 && words[^1] is "browser" or "window") words.RemoveAt(words.Count - 1);
+        if (words.Count > 1 && words[0] is "microsoft" or "ms") words.RemoveAt(0);
+        return words.Count == name.Split(' ').Length ? null : string.Join(' ', words);
     }
 
     private AppRef? Exact(string name)
@@ -71,12 +92,17 @@ public sealed class AppIndex
         return string.Join(' ', words);
     }
 
+    /// <summary>Everyday words that stand in the name of many an app: "home" is no reason to open "Dev Home", and "Google" is a page.</summary>
+    private static readonly HashSet<string> Everyday =
+        ["google", "home", "web", "page", "site", "website", "tab", "tabs", "window", "windows", "app", "apps", "video", "videos", "play", "help", "support", "center", "manager", "tool", "tools", "start", "next", "back", "top", "end",
+        "new", "live", "get", "update", "installer", "screen", "desktop", "server", "service", "online", "free", "pro", "system", "search", "file", "folder"];
+
     /// <summary>Looser than `Named`: the start of a name, one of its words, or a name that was misheard.</summary>
     public AppMatch Resolve(string said)
     {
         if (Named(said) is { } app) return new AppMatch.Found(app);
         var name = Cleaned(said);
-        if (name.Length < 3) return new AppMatch.None();
+        if (name.Length < 3 || Everyday.Contains(name)) return new AppMatch.None();
         var words = name.Split(' ');
         var starts = _apps.Where(a => a.Name.StartsWith(name + " ", StringComparison.Ordinal)).ToList();
         if (starts.Count == 0) starts = [.. _apps.Where(a => words.All(w => a.Name.Split(' ').Contains(w)))];

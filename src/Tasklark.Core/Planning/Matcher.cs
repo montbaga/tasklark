@@ -68,9 +68,13 @@ public sealed class Matcher
     public Matcher(IEnumerable<Element> elements, IReadOnlyList<Element> around)
     {
         _around = around;
-        _entries = [.. elements.Where(e => e.Enabled).Select(e => new Entry(e, Text.Words(e.Label)))];
+        _entries = [.. elements.Where(e => e.Enabled).Select(e => new Entry(e, Text.Words(WithoutKeys(e.Label))))];
         foreach (var word in _entries.SelectMany(e => e.Words.Distinct())) _counts[word] = _counts.GetValueOrDefault(word) + 1;
     }
+
+    private static readonly Regex Keys = new(@"(?<=\S)\s+\((?:[A-Za-z]|F\d{1,2}|(?:(?:Ctrl|Shift|Alt|Win|Windows)\s*\+\s*)+[^()]{1,12})\)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// <summary>"Pause (k)" and "Refresh (F5)" are called "Pause" and "Refresh"; the rest is the key for it.</summary>
+    private static string WithoutKeys(string label) => label.EndsWith(')') ? Keys.Replace(label, "") : label;
 
     private double Weight(string word) => Lexicon.IsSmall(word) ? 0.1 : Math.Log(1 + (_entries.Count + 1.0) / (1 + _counts.GetValueOrDefault(word)));
 
@@ -130,6 +134,9 @@ public sealed class Matcher
         return OneEach(hits.Select(h => h.Element));
     }
 
+    /// <summary>The only thing with just these words on it, whatever they mean: "Last Christmas" is no last one here.</summary>
+    public Element? Titled(string name) => Text.Words(name) is { Count: > 0 } said && OneEach(_entries.Where(e => e.Name == string.Join(' ', said)).Select(e => e.Element)) is [var one] ? one : null;
+
     /// <summary>
     /// The only thing that has every word of the request on it. For a button the request must also have
     /// every word of the button: "open the report" is no reason to press "Send report".
@@ -143,6 +150,24 @@ public sealed class Matcher
             && (IsOpened(e.Element) || e.Words.All(x => Lexicon.IsSmall(x) || x.All(char.IsDigit) || clauseWords.Any(w => Closeness(w, x) >= 0.95)))).Select(e => e.Element));
         if (hits.Count > 1 && wanted.Roles.Count > 0 && hits.Where(h => wanted.Roles.Contains(h.Role)).ToList() is { Count: > 0 } ofKind) hits = ofKind;
         return hits.Count == 1 ? hits[0] : null;
+    }
+
+    /// <summary>
+    /// "Subscribe" for "Subscribe to Some Channel", "like this video" for "like this video along with 200 other people":
+    /// the only button that begins with what was said and goes on.
+    /// </summary>
+    public Element? Begins(string clause)
+    {
+        var said = Text.Words(Phrasing.WithoutEnding(clause)).Where(w => !Lexicon.IsSmall(w)).ToList();
+        if (said.Count == 0 || Lexicon.IsReaching(said[0])) return null;
+        var hits = OneEach(_entries.Where(e => e.Element.Role is "button" or "split button" or "check box" && e.Words.Where(w => !Lexicon.IsSmall(w)).ToList() is var own && own.Count > 0 && Fits(own)).Select(e => e.Element));
+        return hits.Count == 1 ? hits[0] : null;
+
+        bool Fits(List<string> own)
+        {
+            var kept = said.Where((w, i) => i == 0 || !Lexicon.IsKind(w) || own.Contains(w)).ToList();
+            return own.Count > kept.Count && own.Take(kept.Count).SequenceEqual(kept);
+        }
     }
 
     /// <summary>Clicking it only shows something.</summary>
@@ -176,6 +201,8 @@ public sealed class Matcher
         if (wanted.Nth is not { } nth) return null;
         List<Element> line;
         if (IsAboutResults(clause) && Results() is { Count: > 0 } results) line = results;
+        // What a search on a site with videos found.
+        else if (IsAboutResults(clause) && Text.Words(clause).Any(w => w is "result" or "hit") && Videos() is { Count: > 0 } found) line = found;
         // On a page without any, the first entry of the menu beside it is not meant.
         else if (IsAboutVideos(clause) && Videos() is var videos && (videos.Count > 0 || _entries.Any(e => e.Element.InPage))) line = videos;
         else if (wanted.Words.Count > 0) line = OneEach(_entries.Where(e => wanted.Words.All(w => e.Words.Any(x => Closeness(w, x) >= 0.95))).Select(e => e.Element));
@@ -197,7 +224,7 @@ public sealed class Matcher
     /// <summary>"The first result", with no other word that says which.</summary>
     public static bool IsAboutResults(string clause) => Wanted.Of(clause) is { Nth: not null, Words.Count: 0 } && Text.Words(clause).Any(w => w is "result" or "results" or "hit" or "website" or "site" or "link");
 
-    public static bool IsAboutVideos(string clause) => Wanted.Of(clause) is { Nth: not null, Words.Count: 0 } && Text.Words(clause).Any(w => w is "video" or "videos" or "clip" or "song");
+    public static bool IsAboutVideos(string clause) => Wanted.Of(clause) is { Nth: not null, Words.Count: 0 } && Text.Words(clause) is var words && (words.Any(w => w is "video" or "videos" or "clip" or "song") || (words[0] is "play" or "watch" && !words.Any(Lexicon.IsKind)) || (words[0] is "play" or "watch" && words.Contains("one")));
 
     /// <summary>
     /// Links that say how long they play, and what is live: its name stands right before the channel. An advertisement

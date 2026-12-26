@@ -14,7 +14,7 @@ public sealed class ScreenReader
     private static class Prop
     {
         public const int BoundingRectangle = 30001, ControlType = 30003, Name = 30005, IsEnabled = 30010, HasKeyboardFocus = 30008,
-            IsPassword = 30019, IsOffscreen = 30022, HelpText = 30013, RuntimeId = 30000, IsControlElement = 30016, FrameworkId = 30024,
+            ClassName = 30012, IsPassword = 30019, IsOffscreen = 30022, HelpText = 30013, RuntimeId = 30000, IsControlElement = 30016, FrameworkId = 30024,
             ValueValue = 30045, ValueIsReadOnly = 30046, ToggleState = 30086, IsSelected = 30079, IsValueAvailable = 30043,
             IsToggleAvailable = 30041, IsSelectionItemAvailable = 30036, IsInvokeAvailable = 30031, IsKeyboardFocusable = 30009,
             VerticallyScrollable = 30058, ScrollPercent = 30055;
@@ -29,8 +29,8 @@ public sealed class ScreenReader
     };
 
     private readonly CUIAutomation8 _automation = new();
-    private readonly IUIAutomationCacheRequest _cache;
-    private readonly IUIAutomationCondition _shown;
+    private readonly IUIAutomationCacheRequest _cache, _kinds;
+    private readonly IUIAutomationCondition _shown, _any;
 
     public ScreenReader()
     {
@@ -47,6 +47,10 @@ public sealed class ScreenReader
         }) _cache.AddProperty(property);
         // The elements stay live, so that one can be clicked later.
         _cache.AutomationElementMode = AutomationElementMode.AutomationElementMode_Full;
+        _kinds = _automation.CreateCacheRequest();
+        _kinds.AddProperty(Prop.ControlType);
+        _kinds.AddProperty(Prop.ClassName);
+        _any = _automation.CreateTrueCondition();
         _shown = _automation.CreateAndCondition(
             _automation.CreatePropertyCondition(Prop.IsControlElement, true),
             _automation.CreatePropertyCondition(Prop.IsOffscreen, false));
@@ -99,31 +103,29 @@ public sealed class ScreenReader
     /// <summary>True when something was left out.</summary>
     private bool ReadInto(List<Element> items, nint handle, WindowInfo window, bool isPopup, ref bool above)
     {
-        IUIAutomationElementArray? found = null;
+        List<IUIAutomationElementArray> found = [];
         for (var attempt = 0; attempt < 4; attempt++)
         {
             try
             {
                 var root = _automation.ElementFromHandle(handle);
                 if (root is null) return false;
-                found = root.FindAllBuildCache(TreeScope.TreeScope_Descendants, _shown, _cache);
+                found = Under(root, handle, _shown);
             }
             catch (COMException) { return true; }
             // Browsers and apps built on one describe their pages only once somebody has asked.
-            if (isPopup || (found?.Length ?? 0) > 12 || !HasWebContent(window)) break;
+            if (isPopup || found.Sum(f => f.Length) > 12 || !HasWebContent(window)) break;
             Thread.Sleep(250);
         }
-        if (found is null) return false;
         var bounds = Native.BoundsOf(handle);
         var page = default(Box);
         var partial = false;
-        var count = found.Length;
-        for (var i = 0; i < count; i++)
+        foreach (var (part, i) in found.SelectMany(f => Enumerable.Range(0, f.Length).Select(i => (f, i))))
         {
             if (items.Count >= MaxItems) return true;
             IUIAutomationElement element;
             int type;
-            try { element = found.GetElement(i); type = element.CachedControlType; }
+            try { element = part.GetElement(i); type = element.CachedControlType; }
             catch (COMException) { continue; }
             var box = ToBox(element.CachedBoundingRectangle);
             if (type == 50030 && HasWebContent(window) && box.Width > page.Width) page = box;
@@ -136,6 +138,23 @@ public sealed class ScreenReader
             if (ToElement(element, type, box, page) is { } item) items.Add(item);
         }
         return partial;
+    }
+
+    /// <summary>
+    /// All that is in a window. A browser that was covered by another window tells of the pages of its hidden tabs too,
+    /// all of them over its tab bar. Those hang at the window itself, and the page that shows is within the browser's own frame.
+    /// </summary>
+    private List<IUIAutomationElementArray> Under(IUIAutomationElement root, nint handle, IUIAutomationCondition which)
+    {
+        if (Native.ClassOf(handle) == "Chrome_WidgetWin_1" && root.FindAllBuildCache(TreeScope.TreeScope_Children, _any, _kinds) is { } parts)
+        {
+            var all = Enumerable.Range(0, parts.Length).Select(parts.GetElement).ToList();
+            if (all.Any(IsPage) && all.Any(p => p.CachedClassName == "BrowserRootView"))
+                return [.. all.Where(p => !IsPage(p)).Select(p => p.FindAllBuildCache(TreeScope.TreeScope_Subtree, which, _cache)).Where(f => f is not null)];
+        }
+        return root.FindAllBuildCache(TreeScope.TreeScope_Descendants, which, _cache) is { } found ? [found] : [];
+
+        static bool IsPage(IUIAutomationElement part) => part.CachedControlType == 50030;
     }
 
     private static bool HasWebContent(WindowInfo window) =>
@@ -189,12 +208,10 @@ public sealed class ScreenReader
         {
             var root = _automation.ElementFromHandle(window.Handle);
             var condition = _automation.CreateAndCondition(_shown, _automation.CreatePropertyCondition(Prop.VerticallyScrollable, true));
-            var found = root.FindAllBuildCache(TreeScope.TreeScope_Subtree, condition, _cache);
             IUIAutomationElement? best = null;
             long bestSize = 0;
-            for (var i = 0; i < found.Length; i++)
+            foreach (var element in Under(root, window.Handle, condition).SelectMany(f => Enumerable.Range(0, f.Length).Select(f.GetElement)))
             {
-                var element = found.GetElement(i);
                 var box = ToBox(element.CachedBoundingRectangle);
                 var size = (long)box.Width * box.Height;
                 if (near is { } n)

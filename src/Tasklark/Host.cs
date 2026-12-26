@@ -63,6 +63,7 @@ public sealed class Host : IPerson, IDisposable
 
         Desktop.StepAside = () => _app.Dispatcher.Invoke(Bar.StepAside);
         Session.HasHelp = () => _isSure && CanDoBig;
+        Session.MayLookUp = () => _isSure;
         Session.Happened += e => _app.Dispatcher.BeginInvoke(() => OnSession(e));
         Model.StateChanged += () => _app.Dispatcher.BeginInvoke(() => { Bar.ShowModel(); _settingsWindow?.Refresh(); });
         Agents.AgentsChanged += () => _app.Dispatcher.BeginInvoke(() => _settingsWindow?.Refresh());
@@ -140,7 +141,10 @@ public sealed class Host : IPerson, IDisposable
     }
 
     /// <summary>The small planner gave up, and Claude takes over at once, or asks whether it may.</summary>
-    public bool WillPassOn(Outcome outcome) => outcome.CanPassOn && _isSure && CanDoBig;
+    public bool WillPassOn(Outcome outcome) => outcome.CanPassOn && _isSure && CanDoBig && !BigWork.IsScrap(_small);
+
+    /// <summary>What is done on this PC now, or was done last.</summary>
+    private string _small = "";
 
     /// <summary>What just failed here goes to Claude.</summary>
     public void RunLastBig() { if (_last.Length > 0) Run(_last, isBig: true, isSure: true); }
@@ -171,7 +175,7 @@ public sealed class Host : IPerson, IDisposable
                     if (request.Length == 0) { await _app.Dispatcher.InvokeAsync(() => Bar.Say("I did not understand that.")); return; }
                     job = await _app.Dispatcher.InvokeAsync(() => JobIn(request));
                 }
-                if (!isBig && Clock.Answer(request, DateTime.Now) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token);
+                if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, byClaude: false);
                 else if (job is not { } big || !await BigAsync(big.Text, big.Sure, stop.Token)) await SmallAsync(request, stop.Token);
             }
             catch (OperationCanceledException) { }
@@ -192,6 +196,7 @@ public sealed class Host : IPerson, IDisposable
 
     private async Task SmallAsync(string request, CancellationToken ct)
     {
+        _small = request;
         var outcome = await Session.RunAsync(request, ct);
         _last = request;
         _isDone = outcome.Kind == OutcomeKind.Done;
@@ -226,7 +231,7 @@ public sealed class Host : IPerson, IDisposable
         if (BigWork.Named(request) is { } named) return (named.Length == 0 ? LastFailed : BigWork.MeansTheLast(named) ? _last : named, Sure.Said);
         if (!CanDoBig) return null;
         // "The second one" right after Claude asked which: a plain command is one all the same.
-        if (_isSure && _before is { } before && (before.What.Answer.TrimEnd().EndsWith('?') || before.What.Answer == BrokenOff) && DateTime.Now - before.At < TimeSpan.FromMinutes(5) && Lexicon.Understand(request) is null) return (request, Sure.Answers);
+        if (_isSure && _before is { } before && (before.What.Answer.TrimEnd().EndsWith('?') || before.What.Answer == BrokenOff) && DateTime.Now - before.At < TimeSpan.FromMinutes(5) && BigWork.Answers(request)) return (request, Sure.Answers);
         // What Claude just made is still in front, and this is about it.
         if (_isSure && _made is { } made && DateTime.Now - made.At < TimeSpan.FromMinutes(5) && BigWork.GoesOn(request) && Grammar.Parse(request) is null && Desktop.FrontWindow()?.Handle == made.Window) return (request, Sure.Answers);
         return _isSure && BigWork.Looks(request) ? (request, Sure.Looks) : null;

@@ -9,6 +9,12 @@ public static partial class FileWords
 
     [GeneratedRegex(@"^(?:create|make|add|set\s+up)\s+(?:me\s+)?(?:(?:an?|another|one|the)\s+)?(?:(?:new|empty|blank|simple)\s+)*(?:(?<folder>(?:sub\s?)?folder|directory)|(?:text\s+|txt\s+|note\s+)?file|text\s+document)(?:\s+(?:in|on|inside|into|under|within)\s+(?:(?:the|my|this|that)\s+)?(?<at>[\w][\w :'-]*?)(?:\s+(?:folder|directory))?(?=,?\s+(?:and\s+)?(?:called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name|by\s+the\s+name)\b))?,?\s+(?:(?:and\s+)?(?<named>called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name(?:\s+of)?|by\s+the\s+name(?:\s+of)?)\s+)?(?<name>.+)$", Plain)]
     private static partial Regex Makes();
+    /// <summary>"New folder", "create a file": the name comes later, or never.</summary>
+    [GeneratedRegex(@"^(?:(?:create|make|add|set\s+up)\s+(?:me\s+)?(?:(?:an?|another|one(?:\s+more)?)\s+)?(?:(?:new|empty|blank)\s+)*|(?:open\s+)?(?:(?:an?|another)\s+)?(?:(?:new|empty|blank)\s+)+|(?:another|one\s+more)\s+)(?:(?<folder>(?:sub\s?)?folder|directory)|(?:text\s+|txt\s+)?file|text\s+document)(?:\s+here)?$", Plain)]
+    private static partial Regex MakesBare();
+    /// <summary>"Call it Bills", "rename it to Bills", "its name is Bills"</summary>
+    [GeneratedRegex(@"^(?:and\s+)?(?:(?:call|name|rename|title)\s+(?:it|this|that|(?:the|this|that)\s+(?:new\s+)?(?:folder|file))(?:\s+(?:to|as|into))?|(?:its|the)\s+name\s+(?:is|should\s+be)|(?:change|set)\s+(?:its|the)\s+name\s+(?:to|as)|give\s+it\s+the\s+name)\s+(?<to>.+)$", Plain)]
+    private static partial Regex NamesIt();
     /// <summary>"Make a Paris trip folder in Documents"</summary>
     [GeneratedRegex(@"^(?:create|make)\s+(?:an?|another)\s+(?:new\s+)?(?<name>(?!new\b|empty\b|blank\b)[\w'-]+(?:\s+[\w'-]+){0,3})\s+(?<folder>folder)(?<rest>\s+(?:in|on|inside)\s+.+)?$", Plain)]
     private static partial Regex MakesNamed();
@@ -46,6 +52,31 @@ public static partial class FileWords
     [GeneratedRegex(@"^(?:open|show)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:(?<kind>folder|(?:text\s+)?file)\s+(?:called\s+|named\s+)?(?<name>.+)|(?<name>.+?)\s+(?<kind>folder|(?:text\s+)?file))$", Plain)]
     private static partial Regex Opens();
 
+    [GeneratedRegex(@"^save\s+(?:(?:it|this|that|(?:(?:the|this|my)\s+)?(?:file|document|doc|note|text|picture|image|drawing))\s+)?(?:as|under|with|by|called|named)\s+(?:(?:the\s+|a\s+)?(?:new\s+)?(?:name|file)(?:\s+(?:of|called|named))?\s+)?(?<name>.+)$", Plain)]
+    private static partial Regex Saves();
+    /// <summary>"Save as PDF" is about the kind of file, and "save as a copy" gives no name.</summary>
+    [GeneratedRegex(@"^(?:an?\s+|the\s+)?(?:(?:new|another|different|other)\s+)?(?:pdf|docx?|word|excel|xlsx|csv|html?|png|jpe?g|jpg|gif|template|copy|text|txt|web\s*page|draft|default|is|name|file|image|picture|it|this|that)(?:\s+(?:file|document|format|copy))?$", Plain)]
+    private static partial Regex IsKind();
+
+    [GeneratedRegex(@"^(?:sort|arrange|order|list)(?:\s+(?:it|them|this|these|those|everything|all|(?:(?:the|my|these|all)\s+)*(?:files?|folders?|list|items|documents|pictures|photos)))?\s+(?:by\s+|from\s+|with\s+)?(?<by>.+)$", Plain)]
+    private static partial Regex Sorts();
+    /// <summary>"Show the newest files first", "biggest on top"</summary>
+    [GeneratedRegex(@"^(?:(?:show|put|list|sort|have)\s+(?:me\s+)?)?(?:the\s+)?(?<by>newest|latest|oldest|biggest|largest|smallest|most\s+recent)(?:\s+(?:files?|ones?|items?|things?|documents?|pictures?|photos?))?\s+(?:first|on\s+top|at\s+the\s+top)$", Plain)]
+    private static partial Regex Leads();
+
+    /// <summary>The order that a folder is to be shown in: the newest and the biggest go first unless the words say otherwise.</summary>
+    public static (string By, bool IsDown)? Order(string clause)
+    {
+        if ((Sorts().Match(clause) is { Success: true } sorts ? sorts : Leads().Match(clause)) is not { Success: true } said) return null;
+        var words = Text.Words(said.Groups["by"].Value);
+        bool Says(params string[] any) => any.Any(words.Contains);
+        var by = Says("size", "biggest", "largest", "smallest") ? "size" : Says("created", "creation") ? "date created" : Says("date", "time", "newest", "latest", "oldest", "recent", "modified", "changed") ? "date"
+            : Says("type", "kind", "extension") ? "type" : Says("name", "names", "title", "alphabet", "alphabetical", "alphabetically") ? "name" : null;
+        if (by is null) return null;
+        var isDown = Says("newest", "latest", "recent", "biggest", "largest", "descending", "down", "reverse", "backwards") || (Says("z") && words.IndexOf("z") < words.IndexOf("a"));
+        return (by, isDown || (by is not ("name" or "type") && !Says("oldest", "smallest", "ascending", "up")));
+    }
+
     /// <summary>The kinds of file that are nothing but text.</summary>
     private static readonly string[] Texts = [".txt", ".md", ".csv", ".html", ".json", ".log"];
 
@@ -62,6 +93,7 @@ public static partial class FileWords
     public static Command.MakeFile? Making(string clause)
     {
         var said = clause.Trim().TrimEnd('.', '!');
+        if (MakesBare().Match(said) is { Success: true } bare) return new Command.MakeFile(bare.Groups["folder"].Success, bare.Groups["folder"].Success ? NewFolder : NewFile, null) { IsUnnamed = true };
         var match = Makes().Match(said) is { Success: true } plain ? plain : MakesNamed().Match(said);
         // "... and open it" is a request of its own.
         if (!match.Success || Clauses.Split(said).Count > 1) return null;
@@ -74,13 +106,19 @@ public static partial class FileWords
                 name = where.Groups["name"].Value;
                 place = where.Groups["other"].Success ? where.Groups["other"].Value : where.Groups["place"].Value.ToLowerInvariant() is var known && known is "there" or "folder" ? "it" : where.Groups["place"].Value.ToLowerInvariant();
             }
-        // "Create a new folder" is a key of the file manager, and "a file for the taxes" no name.
+        // "A file for the taxes" is no name.
         if (name.Trim().Length == 0 ? place is null : !match.Groups["named"].Success && !MakesNamed().IsMatch(said) && Text.Words(name) is [var first, ..] && first is "for" or "with" or "of" or "from" or "that" or "and" or "to") return null;
         var isNamed = name.Trim().Length > 0;
         name = FileName(Text.Unquoted(name), isFolder);
         // A name that cannot be, such as that of a program.
-        return isNamed && name.Length == 0 ? null : new Command.MakeFile(isFolder, name.Length > 0 ? name : isFolder ? "New folder" : "New file.txt", place);
+        return isNamed && name.Length == 0 ? null : new Command.MakeFile(isFolder, name.Length > 0 ? name : isFolder ? NewFolder : NewFile, place) { IsUnnamed = name.Length == 0 };
     }
+
+    private const string NewFolder = "New folder", NewFile = "New file.txt";
+
+    /// <summary>The name for what was just made: "call it Bills".</summary>
+    public static string? Naming(string clause) =>
+        NamesIt().Match(clause.Trim().TrimEnd('.', '!')) is { Success: true } match && Clauses.Split(clause).Count == 1 && FileName(Text.Unquoted(match.Groups["to"].Value), true) is { Length: > 0 } name ? name : null;
 
     private static string Placed(string at) => at.Trim().ToLowerInvariant() is "it" or "there" or "that" or "this" or "folder" ? "it" : at.Trim();
 
@@ -127,6 +165,17 @@ public static partial class FileWords
         if (isFolder) return name;
         var ending = Path.GetExtension(name).ToLowerInvariant();
         return Texts.Contains(ending) ? name : ending.Length is > 1 and < 6 && !ending.Contains(' ') ? "" : name + ".txt";
+    }
+
+    /// <summary>"Save it as shopping list", "save this as plan on the desktop".</summary>
+    public static Command.SaveAs? Saving(string clause)
+    {
+        var said = clause.Trim().TrimEnd('.', '!');
+        if (Saves().Match(said) is not { Success: true } match || Clauses.Split(said).Count > 1) return null;
+        var (name, place) = (match.Groups["name"].Value, (string?)null);
+        if (Text.Quoted(name) is null && Where().Match(name) is { Success: true } where && where.Groups["name"].Value.Trim().Length > 0)
+            (name, place) = (where.Groups["name"].Value, where.Groups["other"].Success ? where.Groups["other"].Value : Placed(where.Groups["place"].Value));
+        return IsKind().IsMatch(name.Trim()) || FileName(Text.Unquoted(name), true) is not { Length: > 0 } fit ? null : new Command.SaveAs(fit, place);
     }
 
     /// <summary>"Write milk and bread in it": the words for the file that was just made.</summary>

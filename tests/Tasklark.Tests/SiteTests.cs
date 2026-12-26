@@ -155,7 +155,7 @@ public class SiteTests
         var page = new SimWindow("Google Chrome", "chrome.exe", "lofi - YouTube - Google Chrome") { Partial = true };
         foreach (var link in new[] { "Home", "Shorts", "An advertisement", "Lofi beats 1 hour, 2 minutes", "Lofi for work 3 hours, 1 minute" }) page.Add("link", link, with: e => e with { InPage = true });
         var steps = await StepsOf(said, page);
-        if (click is null) Assert.Equal(new Step.OpenUrl("https://www.youtube.com/results?search_query=lofi%20music", "chrome"), steps[0]);
+        if (click is null) Assert.Equal(new Step.OpenUrl("https://www.youtube.com/results?search_query=lofi%20music", "chrome") { IsAwaited = true }, steps[0]);
         Assert.Equal("click " + (click ?? "Lofi beats 1 hour, 2 minutes"), steps[^1].Done);
         Assert.Equal(click is null ? 2 : 1, steps.Count);
     }

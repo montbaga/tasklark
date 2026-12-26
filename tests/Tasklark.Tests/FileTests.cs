@@ -66,6 +66,63 @@ public class FileTests
         Assert.Equal(@"C:\Sam\Documents\Paris trip\packing list.txt", Assert.IsType<Step.WriteFile>(rig.Desktop.Steps[2]).At);
     }
 
+    [Theory]
+    [InlineData("sort by size", "sort by size, biggest first")]
+    [InlineData("sort the files by date", "sort by date, newest first")]
+    [InlineData("sort them by date modified", "sort by date, newest first")]
+    [InlineData("arrange these by name", "sort by name")]
+    [InlineData("sort by name from z to a", "sort by name, from the end")]
+    [InlineData("sort alphabetically", "sort by name")]
+    [InlineData("order by type", "sort by type")]
+    [InlineData("show the oldest files first", "sort by date, oldest first")]
+    [InlineData("biggest on top", "sort by size, biggest first")]
+    [InlineData("sort by size, smallest first", "sort by size, smallest first")]
+    public async Task AFolderIsSortedAtOnce(string said, string did)
+    {
+        var rig = new Rig(new SimWindow("File Explorer", "explorer.exe", "Bills").Add("split button", "Name").Add("list item", "January").Add("button", "Sort"));
+        await rig.Run(said);
+        Assert.Equal([did], rig.Did);
+    }
+
+    [Theory]
+    [InlineData("sort by size", "sort by size, biggest first")]
+    [InlineData("show the newest files first", "sort by date, newest first")]
+    [InlineData("large icons", "press Ctrl+Shift+2")]
+    public async Task AFolderNeedNotBeInFront(string said, string did)
+    {
+        SimWindow Notes() => new SimWindow("Notepad", "notepad.exe", "Untitled - Notepad").Add("menu item", "View").Add("document", "Text editor", with: e => e with { Focused = true });
+        var rig = new Rig(Notes(), new SimWindow("File Explorer", "explorer.exe", "Bills").Add("list item", "January"));
+        await rig.Run(said);
+        Assert.Equal(["open File Explorer", did], rig.Did);
+        var none = new Rig(Notes());
+        var end = await none.Run(said);
+        Assert.Empty(none.Did);
+        Assert.Equal("No folder is open.", end.Message);
+        Assert.False(end.CanPassOn);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("File")]
+    public async Task ThereIsNothingToGoBackTo(string? guess)
+    {
+        var rig = new Rig(new SimWindow("Notepad", "notepad.exe", "Untitled - Notepad").Add("menu item", "File").Add("document", "Text editor", with: e => e with { Focused = true }));
+        rig.Model.Picks["go back"] = (guess, 0.4);
+        rig.Session.HasHelp = () => true;
+        var end = await rig.Run("go back");
+        Assert.Empty(rig.Did);
+        Assert.Equal("There is no \u201Cgo back\u201D in Notepad.", end.Message);
+        Assert.False(end.CanPassOn);
+    }
+
+    [Fact]
+    public async Task AShopHasItsOwnOrder()
+    {
+        var rig = new Rig(new SimWindow("Google Chrome", "chrome.exe", "Shop - Google Chrome").Add("button", "Sort by price", with: e => e with { InPage = true }));
+        await rig.Run("sort by price");
+        Assert.Equal(["click Sort by price"], rig.Did);
+    }
+
     [Fact]
     public async Task AFolderIsOpenedByItsName()
     {

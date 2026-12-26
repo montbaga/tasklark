@@ -26,7 +26,11 @@ public abstract record Command
     public sealed record Type(string Text) : Command;
     /// <summary>No name: the app in front.</summary>
     public sealed record Quit(string Name) : Command;
-    public sealed record CloseWindow(string? AppName) : Command;
+    public sealed record CloseWindow(string? AppName) : Command
+    {
+        /// <summary>"Close this": what can be seen, and not "the window".</summary>
+        public bool IsThis { get; init; }
+    }
     /// <summary>Tabs or whole windows, as many as there are. `About`: only those of this app or page.</summary>
     public sealed record CloseAll(bool Tabs) : Command
     {
@@ -37,7 +41,13 @@ public abstract record Command
         public string? Except { get; init; }
         /// <summary>"Close them all": whatever is in front has to say what they are.</summary>
         public bool IsThem { get; init; }
+        /// <summary>"Close both".</summary>
+        public bool AreTwo { get; init; }
     }
+    /// <summary>"Close Instagram", "close the YouTube tab": a page by its name.</summary>
+    public sealed record CloseCalled(string Name) : Command;
+    /// <summary>"Close the website": the page in front, or the folder.</summary>
+    public sealed record ClosePage : Command { public bool IsFolder { get; init; } }
     public sealed record Open(IReadOnlyList<string> Names) : Command;
     public sealed record OpenUrl(string Url, string? Browser) : Command
     {
@@ -53,9 +63,29 @@ public abstract record Command
         public bool IsAlone { get; init; }
         /// <summary>One of several, each in a tab of its own.</summary>
         public bool IsNew { get; init; }
+        /// <summary>"Here", "in this tab": the page in front makes room for it.</summary>
+        public bool Here { get; init; }
+        /// <summary>What the page was called, when a tab that shows it already will do: "go to YouTube", "back to Gmail".</summary>
+        public string? Name { get; init; }
+        /// <summary>"Go to YouTube and search for cats": the results take the place of the page that shows it.</summary>
+        public bool IsFound { get; init; }
+        /// <summary>"Back to YouTube": it has to be there already, so nothing is loaded anew.</summary>
+        public bool IsBack { get; init; }
     }
-    /// <summary>To a tab that is there, counted from the left; 9 is the last one.</summary>
-    public sealed record ToTab(int Number) : Command;
+    /// <summary>To a tab that is there, counted from the left; 9 is the last one, and 0 the one in front.</summary>
+    public sealed record ToTab(int Number) : Command
+    {
+        /// <summary>"In the second tab", said after a breath: where the page that was just opened belongs.</summary>
+        public bool Amends { get; init; }
+    }
+    /// <summary>To the tab that shows this.</summary>
+    public sealed record ToTabCalled(string Name) : Command;
+    /// <summary>"In Chrome", "Chrome": there, with the page that was just opened in another browser.</summary>
+    public sealed record InBrowser(string Browser) : Command;
+    /// <summary>The browser's own settings or extensions. No name: of the one that is in use.</summary>
+    public sealed record OwnPage(string Page, string? Browser) : Command;
+    /// <summary>On the page in front, by its own field; without words the field gets the keyboard.</summary>
+    public sealed record Search(string Text) : Command;
     public sealed record Point(string Target) : Command;
     /// <summary>"Click this", "what does this do?": whatever is under the mouse.</summary>
     public sealed record UnderMouse(bool Click) : Command;
@@ -64,19 +94,45 @@ public abstract record Command
     public sealed record Place(WindowPlace Where) : Command;
     /// <summary>`Amount`: seconds for a place in what plays, percent for the volume.</summary>
     public sealed record Media(MediaAct Act, double Amount = 0) : Command;
+    /// <summary>`Amount`: percent of the brightness, or how much more of it.</summary>
+    public sealed record Pc(PcAct Act, double Amount = 0) : Command;
+    /// <summary>"Switch window": to the one that was in front before.</summary>
+    public sealed record OtherWindow : Command;
+    /// <summary>The page in front in another language, by the short name of that.</summary>
+    public sealed record TranslatePage(string To) : Command;
+    /// <summary>The weather, the news, pictures of something: a page of the web that has it. `About`: a word for what it is.</summary>
+    public sealed record LookUp(string Url, string About) : Command;
+    /// <summary>A song or a video by its name.</summary>
+    public sealed record Play(string What) : Command
+    {
+        /// <summary>"Play some music": whatever comes first.</summary>
+        public bool IsAnything { get; init; }
+        /// <summary>"Search for lofi and play it": not what is on the page now.</summary>
+        public bool IsSought { get; init; }
+    }
+    public sealed record SkipAd : Command;
     /// <summary>`In`: a folder by its name, or "it" for the one made last; null for where the person is.</summary>
-    public sealed record MakeFile(bool IsFolder, string Name, string? In) : Command { public string Text { get; init; } = ""; }
+    public sealed record MakeFile(bool IsFolder, string Name, string? In) : Command
+    {
+        public string Text { get; init; } = "";
+        /// <summary>"New folder" and no more: any name that is free will do.</summary>
+        public bool IsUnnamed { get; init; }
+    }
     /// <summary>No name: what was made last.</summary>
     public sealed record OpenFile(string Name, bool IsFolder) : Command { public string? In { get; init; } }
     /// <summary>To the recycle bin, never for good.</summary>
     public sealed record DeleteFile(string Name, bool IsFolder, string? In) : Command;
-    /// <summary>To a folder, or to a new name where it is.</summary>
+    /// <summary>To a folder, or to a new name where it is. No name: what was made last.</summary>
     public sealed record MoveFile(string Name, bool IsFolder, string To) : Command
     {
         public bool Renames { get; init; }
         public bool Copies { get; init; }
         public string? In { get; init; }
     }
+    /// <summary>What is in front, under a new name. `In` as with `MakeFile`.</summary>
+    public sealed record SaveAs(string Name, string? In) : Command;
+    /// <summary>"Make a note: buy milk".</summary>
+    public sealed record Note(string Text) : Command;
     /// <summary>More words for the file that was made last.</summary>
     public sealed record WriteFile(string Text) : Command;
 }
@@ -103,6 +159,7 @@ public static class Grammar
     /// <summary>One clause. "Press 7, 8 and 9" is one, and three keys.</summary>
     public static IReadOnlyList<Command>? Clause(string clause)
     {
+        if (TabWords.Parse(Phrasing.WithoutEnding(clause)) is { } tab) return tab;
         if (PageWords.Parse(Phrasing.WithoutEnding(clause)) is { } pages) return pages;
         if (Urls.ParseOpen(clause) is { } url) return [url];
         // With its polite ending first off, then as it stands: "type thanks" types that word.
@@ -112,11 +169,51 @@ public static class Grammar
         if (FileWords.MakingSeveral(bare) is { } several) return several;
         if (FileWords.Changing(bare) is { } change) return [change];
         if (FileWords.Opening(bare) is { } file) return [file];
+        if (FileWords.Saving(bare) is { } saved) return [saved];
+        if (Notes.Match(clause) is { Success: true } note) return [new Command.Note(note.Groups["text"].Value)];
+        if (Whole.Match(bare) is { Success: true } whole) return [new Command.Shortcut("select_all"), new Command.Shortcut(whole.Groups["act"].Value.ToLowerInvariant())];
         if (WindowWords.Parse(bare) is { } windows) return windows;
         if (Counted(bare) is { } counted) return counted;
         if (MediaWords.Parse(bare) is { } media) return [media];
+        if (PcWords.Parse(bare) is { } pc) return [pc];
+        if (PlayWords.Parse(bare) is { } play) return [play];
+        if (OwnPage(bare) is { } own) return [own];
+        if (NewDocument(bare) is { } document) return document;
+        if (WebWords.Translating(bare) is { } language) return [new Command.TranslatePage(language)];
+        if (WebWords.Parse(bare) is { } look) return [look];
         return FromIntent(bare, clause) ?? (bare.Length == clause.Length ? null : FromIntent(clause, clause));
     }
+
+    private static readonly Regex Notes = new(
+        @"^(?:(?:make|write|take|create|add|start|save|jot)(?: me)?(?: down)? (?:a|an|another|one) (?:(?:new|quick|short|little) )?note(?:[:,]| (?:that says|that|saying|which says|to|of))?|note(?: down)?(?:[:,]| that)?|jot down[:,]?) (?!(?:in|on|to|from|for|about|with|called|named|titled|down|and|then|this|it|here)\b)(?<text>\S.*)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex OwnPages = new(
+        @"^(?:(?:open|show|go to|take me to)(?: me)? )?(?:the |my )?(?:(?<name>chrome|google chrome|edge|microsoft edge|firefox|brave|browser)(?:'s|s)? (?<page>settings|options|extensions|add-?ons)|(?<page>settings|options|extensions|add-?ons) (?:of|in|for|from) (?:the |my )?(?<name>chrome|google chrome|edge|microsoft edge|firefox|brave|browser)|(?<page>extensions))$"
+        + @"|^(?<page>update) (?:the |my )?(?<name>chrome|google chrome|edge|microsoft edge|firefox|brave|browser)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Open Chrome settings": those of Windows are something else.</summary>
+    private static Command.OwnPage? OwnPage(string clause)
+    {
+        if (OwnPages.Match(clause) is not { Success: true } match) return null;
+        var page = match.Groups["page"].Value.ToLowerInvariant();
+        return new(page.StartsWith("add", StringComparison.Ordinal) ? "extensions" : page is "options" ? "settings" : page, match.Groups["name"].Value.ToLowerInvariant() is var name && name is "browser" ? "browser" : name.Length == 0 ? null : Urls.BrowserNamed(name));
+    }
+
+    private static readonly Regex Documents = new(
+        @"^(?:open|make|start|create|give me|i need|i want)(?: up)?(?: me)? (?:(?:an?|another|one more|the) )?(?:(?:new|blank|empty|fresh) )*(?<app>(?:ms |microsoft )?(?:word|excel|powerpoint|power point)|notepad|paint)(?: (?<thing>documents?|docs?|files?|sheets?|spreadsheets?|workbooks?|presentations?|slides?|slide ?show|notes?|drawings?|pictures?))$"
+        + @"|^(?:open|make|start|create)(?: me)? (?:an?|another) (?:(?:new|blank|empty) )*(?:document|doc|file|sheet|spreadsheet|workbook|presentation|note) in (?<app>(?:ms |microsoft )?(?:word|excel|powerpoint|power point)|notepad)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Create a Word document", "a new Excel sheet": the app, and in it an empty one.</summary>
+    private static IReadOnlyList<Command>? NewDocument(string clause) =>
+        Documents.Match(clause) is { Success: true } match ? [new Command.Open([Regex.Replace(match.Groups["app"].Value.ToLowerInvariant(), "^(?:ms|microsoft) |(?<=power) (?=point)", "")]), new Command.Shortcut("new_file")] : null;
+
+    /// <summary>"Copy everything": nothing is marked for that yet.</summary>
+    private static readonly Regex Whole = new(
+        @"^(?<act>copy|cut) (?:all(?: of (?:it|this|that))?|everything|the whole thing|all (?:the |of the |this |that )?(?:text|words|contents?)|(?:the|this) (?:whole|entire|full) (?:text|page|document|note|file|contents?))(?: (?:here|(?:in|on|from) (?:this|the|that) (?:page|document|file|note|window|screen)))?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private const int Most = 50;
     private static readonly HashSet<string> Opens = ["open", "make", "start", "launch", "create", "add"], News = ["new", "more", "empty", "blank", "extra", "fresh", "other", "different", "separate", "single"];
@@ -184,8 +281,8 @@ public static class Grammar
             case "key": return [new Command.Shortcut(detail)];
             case "find": return [new Command.Find(Text.Unquoted(said["text"]))];
             case "place": return [new Command.Place(PlaceOf(detail))];
-            case "close": return [new Command.CloseWindow(detail == "named" ? said["app"] : null)];
-            case "quit": return detail == "front" ? [new Command.Quit("")] : EndsLikeAControl(said["app"]) ? null : [new Command.Quit(said["app"])];
+            case "close": return [new Command.CloseWindow(detail == "named" ? said["app"] : null) { IsThis = detail == "this" }];
+            case "quit": return detail == "front" ? [new Command.Quit("")] : EndsLikeAControl(said["app"]) || Clauses.Split(original).Count > 1 ? null : [new Command.Quit(said["app"])];
             case "point": return [new Command.Point(WithoutArticle(said["what"]))];
             case "this": return [new Command.UnderMouse(detail == "click")];
             case "press": return KeysOf(said["keys"]);
@@ -194,6 +291,8 @@ public static class Grammar
                 var text = Regex.Match(original.Trim(), @"^(?:type|dictate)\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is { Success: true } raw ? raw.Groups[1].Value : said["text"];
                 // "Type hello into the search box" names a field, so the planner looks for it.
                 if (FieldEntry.In(original) is not null || Regex.IsMatch(text, "^(?:in|into|on) (?:the|my) ", RegexOptions.IgnoreCase)) return null;
+                // "Type hello and press Enter": the words end before that.
+                if (Clauses.Split(original).Skip(1).Any(Clauses.EndsWords)) return null;
                 return [new Command.Type(Text.Quoted(text) is { } quoted && Text.Unquoted(text) == quoted ? quoted : text)];
             case "open":
                 if (EndsLikeAControl(said["app"])) return null;
@@ -271,7 +370,7 @@ public static class Clauses
         {
             if (at < start) continue;
             var rest = text[(at + length)..];
-            if (!CanStandAlone(rest) || (IsDictation(text[start..at]) && !IsWholeCommand(rest)) || IsReplyWithWords(text[start..at], rest)) continue;
+            if (!CanStandAlone(rest) || (IsDictation(text[start..at]) && !IsWholeCommand(rest) && !EndsWords(rest)) || IsReplyWithWords(text[start..at], rest)) continue;
             Add(text[start..at]);
             start = at + length;
         }
@@ -311,6 +410,13 @@ public static class Clauses
         var end = Joints(rest).Select(j => j.At).Where(at => at > 0).DefaultIfEmpty(rest.Length).First();
         return Lexicon.Understand(Phrasing.WithoutEnding(rest[..end])) is not null and not { Intent: "again" or "stop" or "this.click" };
     }
+
+    private static readonly Regex AfterWords = new(
+        @"^(?:(?:(?:press|hit|push|tap) (?:the )?)?(?:enter|return)|(?:press|hit|push|tap) (?:the )?(?:tab|escape|space|backspace|control|ctrl|alt|shift|windows)\b[\w +]*?|(?:send|submit|save|post)(?: (?:it|that|this|them|the (?:message|mail|e-?mail|file|document|note)))?|(?:go to |start |make )?(?:a |the )?(?:new|next) line)(?: (?:key|button))?(?= (?:and|then) |[\s,.!?]*$|[,.!?] )",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"… and press Enter", "… and send it": no part of what was to be typed.</summary>
+    public static bool EndsWords(string rest) => AfterWords.IsMatch(Phrasing.WithoutOpening(rest));
 
     /// <summary>"Reply to Sam and say thanks" is one job; "open Notepad and write thanks" is two.</summary>
     private static bool IsReplyWithWords(string clause, string rest) =>

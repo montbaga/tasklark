@@ -156,7 +156,8 @@ public class PageTests
     [InlineData("move the window to the left", "move the window to the left half")]
     [InlineData("show the desktop", "press Win+M")]
     [InlineData("take a screenshot and save it", "press Win+Printscreen")]
-    [InlineData("close Notepad and Calculator", "close Notepad|close Calculator")]
+    [InlineData("close Notepad and Chrome", "close Google Chrome")]
+    [InlineData("close Chrome and Visual Studio Code", "close Google Chrome|close Visual Studio Code")]
     [InlineData("reload the page", "open Google Chrome|press Ctrl+R")]
     public async Task WindowsByName(string said, string did) => Assert.Equal(did, string.Join('|', (await Run(null, said)).Did));
 

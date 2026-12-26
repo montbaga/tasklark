@@ -186,7 +186,7 @@ public static class Safety
 
     /// <summary>"Close it", "close three tabs", "press Ctrl W": there is nothing left to ask.</summary>
     private static bool SaysSo(string said) =>
-        said.Length > 0 && Grammar.Parse(said) is { Count: > 0 } all && all.Any(c => c is Command.CloseWindow or Command.CloseAll or Command.Quit or Command.Shortcut or Command.Press);
+        said.Length > 0 && Grammar.Parse(said) is { Count: > 0 } all && all.Any(c => c is Command.CloseWindow or Command.CloseAll or Command.CloseCalled or Command.ClosePage or Command.Quit or Command.Shortcut or Command.Press);
 
     private static readonly KeyCombo Enter = new(false, false, false, false, "enter");
 
@@ -213,7 +213,7 @@ public static class Safety
         if (IsTerminal(screen.Window)) return Harm.Runs;
         if (SendsMessages(screen.Window)) return Harm.Reach;
         // In a form of a page Enter mostly sends it off. Somebody who says "press Enter" means it.
-        return focused is { IsField: true, InPage: true } && Lexicon.Understand(said) is not { Intent: "press" } ? Harm.Reach : Harm.None;
+        return focused is { IsField: true, InPage: true } && Lexicon.Understand(said) is not { Intent: "press" or "key.enter" } ? Harm.Reach : Harm.None;
     }
 
     /// <summary>

@@ -176,6 +176,10 @@ public abstract record Step
         /// <summary>The tab it goes into, of the window `In`; null for a new one.</summary>
         public Element? At { get; init; }
         public WindowInfo? In { get; init; }
+        /// <summary>A new one will do as well, should that tab not take it.</summary>
+        public bool OrNew { get; init; }
+        /// <summary>What comes next looks itself when the page has what it needs, and that is sooner than when it is at rest.</summary>
+        public bool IsAwaited { get; init; }
         public override string Title => $"Open {(Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Host : Url)}";
         public override string Done => At is null ? $"open {Url}" : $"open {Url} in the tab {At.Label}";
         public override bool ActsInApp => false;
@@ -223,6 +227,13 @@ public abstract record Step
         public override bool ActsInApp => false;
     }
 
+    /// <summary>The files of a folder window in another order, also by what has no head in view.</summary>
+    public sealed record Arrange(string By, bool IsDown) : Step
+    {
+        public override string Title => $"Sort by {By}" + (By is "name" or "type" ? IsDown ? ", from the end" : "" : By == "size" ? IsDown ? ", biggest first" : ", smallest first" : IsDown ? ", newest first" : ", oldest first");
+        public override string Done => Title.ToLowerInvariant();
+    }
+
     public sealed record CloseWindow(string App) : Step
     {
         public override string Title => $"Close {App}";
@@ -237,8 +248,10 @@ public abstract record Step
         public string? Except { get; init; }
         /// <summary>The tab in front stays.</summary>
         public bool ButThis { get; init; }
+        /// <summary>Just this one of them.</summary>
+        public Element? Only { get; init; }
         public bool IsAll => About is null && Except is null && !ButThis;
-        public override string Title => (ButThis ? "Close all other tabs" : About is null ? "Close all tabs" : $"Close the {About} tabs") + (Except is null ? "" : $" except {Except}");
+        public override string Title => (ButThis ? "Close all other tabs" : About is null ? "Close all tabs" : $"Close the {About} tab{(Only is null ? "s" : "")}") + (Except is null ? "" : $" except {Except}");
         public override string Done => Title.ToLowerInvariant();
     }
 
@@ -284,6 +297,18 @@ public abstract record Step
             MediaAct.Pause => "Pause", MediaAct.Play => "Play", MediaAct.Next => "Play the next one", MediaAct.Previous => "Play the one before", MediaAct.To => $"Go to {MediaWords.Clock(Amount)}",
             MediaAct.By => $"Go {(Amount < 0 ? "back" : "on")} {MediaWords.Clock(Math.Abs(Amount))}", MediaAct.Mute => "Turn the sound off", MediaAct.Unmute => "Turn the sound on",
             MediaAct.Volume => $"Set the volume to {Amount:0} %", MediaAct.Louder => Amount < 0 ? "Turn it down" : "Turn it up", _ => "Full screen",
+        };
+        public override string Done => Title.ToLowerInvariant();
+        public override bool ActsInApp => false;
+    }
+
+    /// <summary>To the PC itself.</summary>
+    public sealed record Pc(PcAct Act, double Amount) : Step
+    {
+        public override string Title => Act switch
+        {
+            PcAct.Brightness => $"Set the brightness to {Amount:0} %", PcAct.Brighter => Amount < 0 ? "Dim the screen" : "Make the screen brighter",
+            PcAct.Dark => "Turn on dark mode", _ => "Turn on light mode",
         };
         public override string Done => Title.ToLowerInvariant();
         public override bool ActsInApp => false;
