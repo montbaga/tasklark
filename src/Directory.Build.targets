@@ -1,0 +1,9 @@
+<Project>
+  <!-- The Whisper packages bring their libraries for every system. Tasklark runs on 64-bit Windows only. -->
+  <Target Name="LeaveOutOtherSystems" AfterTargets="ComputeResolvedFilesToPublishList" BeforeTargets="CopyFilesToPublishDirectory">
+    <ItemGroup>
+      <_OtherSystem Include="@(ResolvedFileToPublish)" Condition="$([System.String]::new('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And !$([System.String]::new('%(ResolvedFileToPublish.RelativePath)').Contains('win-x64'))" />
+      <ResolvedFileToPublish Remove="@(_OtherSystem)" />
+    </ItemGroup>
+  </Target>
+</Project>

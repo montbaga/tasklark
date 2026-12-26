@@ -1,0 +1,438 @@
+{
+  "more": ["cargar más", "mostrar más", "ver más", "ver todo"],
+  "code": "es",
+  "name": "Español",
+  "say": {
+    "scroll.down": [
+      "(desplázate|baja|desplaza) [un poco] [hacia abajo]",
+      "(scroll|haz scroll) [hacia] abajo",
+      "más abajo"
+    ],
+    "scroll.up": [
+      "(desplázate|sube) [un poco] [hacia arriba]",
+      "(scroll|haz scroll) [hacia] arriba",
+      "más arriba"
+    ],
+    "scroll.end": [
+      "(ve|baja) (al final|hasta el final|hasta abajo) [de la página]"
+    ],
+    "scroll.start": [
+      "(ve|sube) (al principio|al inicio|hasta arriba) [de la página]"
+    ],
+    "again": [
+      "otra vez",
+      "de nuevo",
+      "más",
+      "sigue"
+    ],
+    "stop": [
+      "para",
+      "detente",
+      "alto",
+      "cancela",
+      "espera",
+      "basta"
+    ],
+    "key.new_tab": [
+      "(abre|abrir) (una nueva pestaña|una pestaña nueva|otra pestaña)",
+      "nueva pestaña"
+    ],
+    "key.close_tab": [
+      "(cierra|cerrar) [esta|la] pestaña"
+    ],
+    "key.next_tab": [
+      "(siguiente pestaña|pestaña siguiente)"
+    ],
+    "key.prev_tab": [
+      "(pestaña anterior|anterior pestaña)"
+    ],
+    "key.back": [
+      "(vuelve|volver|ve) [hacia] atrás",
+      "atrás",
+      "regresa"
+    ],
+    "key.forward": [
+      "(ve|ir) [hacia] adelante",
+      "adelante"
+    ],
+    "key.reload": [
+      "(recarga|recargar|actualiza|actualizar) [la] [página]"
+    ],
+    "key.zoom_in": [
+      "(acerca|amplía|agranda) [la página]"
+    ],
+    "key.zoom_out": [
+      "(aleja|reduce) [la página]"
+    ],
+    "key.undo": [
+      "(deshaz|deshacer) [eso|esto]"
+    ],
+    "key.redo": [
+      "(rehaz|rehacer)"
+    ],
+    "key.copy": [
+      "(copia|copiar) [esto|eso|la selección]"
+    ],
+    "key.paste": [
+      "(pega|pegar) [aquí|esto|eso]"
+    ],
+    "key.select_all": [
+      "(selecciona|seleccionar) todo"
+    ],
+    "key.save": [
+      "(guarda|guardar) [esto|el archivo|el documento]"
+    ],
+    "place.maximize": [
+      "(maximiza|maximizar) [la ventana|esta ventana]"
+    ],
+    "place.minimize": [
+      "(minimiza|minimizar) [la ventana|esta ventana]"
+    ],
+    "place.left": ["(pon|mueve) (la|esta) ventana a la izquierda"],
+    "place.right": ["(pon|mueve) (la|esta) ventana a la derecha"],
+    "place.restore": ["restaura (la|esta) ventana", "(deja|pon) la ventana como estaba"],
+    "place.bigger": ["(haz|agranda) (la|esta) ventana [más grande]"],
+    "place.smaller": ["haz (la|esta) ventana más pequeña", "(achica|reduce) (la|esta) ventana"],
+    "close.window": [
+      "(cierra|cerrar) (esta|la) ventana"
+    ],
+    "quit.app": [
+      "(cierra|cerrar|sal de) [la|el] {app}"
+    ],
+    "point": [
+      "(dónde está|dónde están|señala) {what}"
+    ],
+    "do.search": [
+      "(busca|buscar) {text}"
+    ],
+    "do.click": [
+      "(haz clic en|haz click en|clic en|pulsa|pulsar|presiona|toca) [el botón|el|la] {what}"
+    ],
+    "do.fill": [
+      "(escribe|pon) {text} en el campo [de] {field}"
+    ],
+    "type": [
+      "(escribe|escribir|teclea) {text}"
+    ],
+    "open": [
+      "(abre|abrir|inicia|lanza|ve a) [el|la|los|las|mi] {app}"
+    ],
+    "switch.on": [
+      "(activa|activar|enciende|habilita) [el|la] {what}"
+    ],
+    "switch.off": [
+      "(desactiva|desactivar|apaga|deshabilita) [el|la] {what}"
+    ]
+  },
+  "verbs": [
+    "abre",
+    "abrir",
+    "inicia",
+    "lanza",
+    "ve",
+    "cierra",
+    "cerrar",
+    "haz",
+    "pulsa",
+    "presiona",
+    "toca",
+    "escribe",
+    "teclea",
+    "busca",
+    "baja",
+    "sube",
+    "desplázate",
+    "copia",
+    "pega",
+    "guarda",
+    "activa",
+    "desactiva",
+    "enciende",
+    "apaga",
+    "envía",
+    "responde",
+    "borra",
+    "elimina",
+    "crea",
+    "añade",
+    "selecciona",
+    "muestra",
+    "maximiza",
+    "minimiza",
+    "lee",
+    "resume",
+    "deshaz"
+  ],
+  "typing": [
+    "escribe",
+    "escribir",
+    "teclea",
+    "di",
+    "dile",
+    "responde"
+  ],
+  "and": [
+    "y luego",
+    "y después",
+    "y",
+    "luego",
+    "después"
+  ],
+  "before": [
+    "por favor",
+    "oye",
+    "hola",
+    "puedes",
+    "podrías",
+    "quiero que",
+    "quiero",
+    "necesito"
+  ],
+  "after": [
+    "por favor",
+    "gracias",
+    "ahora"
+  ],
+  "yes": [
+    "sí",
+    "si",
+    "vale",
+    "de acuerdo",
+    "claro",
+    "adelante",
+    "hazlo",
+    "correcto",
+    "confirmar"
+  ],
+  "no": [
+    "no",
+    "mejor no",
+    "ahora no",
+    "no gracias",
+    "cancelar",
+    "déjalo"
+  ],
+  "filler": [
+    "eh",
+    "vale",
+    "sí",
+    "no",
+    "bueno",
+    "pues",
+    "gracias"
+  ],
+  "takeback": {
+    "sure": [
+      "no espera",
+      "quiero decir",
+      "perdón no",
+      "mejor dicho"
+    ],
+    "after a pause": [
+      "perdón",
+      "digo"
+    ],
+    "gives up": [
+      "olvídalo",
+      "déjalo",
+      "cancela eso"
+    ]
+  },
+  "ask": [
+    "qué",
+    "cuál",
+    "cuáles",
+    "cuándo",
+    "cuánto",
+    "cuántos",
+    "cuántas",
+    "cómo",
+    "quién",
+    "dónde",
+    "por qué",
+    "resume",
+    "explica",
+    "traduce",
+    "léeme",
+    "hay",
+    "tengo"
+  ],
+  "harm": {
+    "loss": [
+      "eliminar*",
+      "elimina",
+      "borrar*",
+      "borra",
+      "suprimir",
+      "descartar",
+      "vaciar (papelera|la papelera|carrito)",
+      "desinstalar",
+      "restablecer",
+      "sobrescribir",
+      "formatear",
+      "no guardar",
+      "=limpiar",
+      "=bloquear"
+    ],
+    "reach": [
+      "enviar*",
+      "envía",
+      "publicar",
+      "publica",
+      "compartir",
+      "=llamar",
+      "=invitar",
+      "=subir",
+      "responder a todos"
+    ],
+    "money": [
+      "pagar",
+      "paga",
+      "comprar",
+      "compra ahora",
+      "=comprar",
+      "realizar pedido",
+      "confirmar pedido",
+      "hacer pedido",
+      "suscribir*",
+      "donar",
+      "=reservar",
+      "transferir"
+    ],
+    "access": [
+      "=permitir",
+      "^permitir",
+      "=aceptar",
+      "^aceptar",
+      "autorizar",
+      "=instalar",
+      "^instalar",
+      "conceder",
+      "=confiar"
+    ],
+    "session": [
+      "cerrar sesión",
+      "=apagar",
+      "=reiniciar",
+      "^cancelar (suscripción|mi|la)",
+      "darse de baja",
+      "=salir",
+      "finalizar (llamada|reunión)"
+    ]
+  },
+  "not": [
+    "no"
+  ],
+  "backs out": [
+    "=cancelar",
+    "=no",
+    "=cerrar",
+    "=volver",
+    "=atrás",
+    "^mantener",
+    "^conservar",
+    "=ahora no",
+    "^más tarde",
+    "=ayuda",
+    "=guardar",
+    "^no permitir",
+    "=omitir"
+  ],
+  "said only": [
+    "cerrar",
+    "archivar",
+    "eliminar",
+    "borrar",
+    "cancelar",
+    "salir",
+    "descartar",
+    "bloquear"
+  ],
+  "makes": [
+    "nuevo",
+    "nueva",
+    "añadir",
+    "agregar",
+    "crear",
+    "redactar"
+  ],
+  "weighty": [
+    "permanente*",
+    "elimin*",
+    "borr*",
+    "descart*",
+    "perder*",
+    "perderá*",
+    "irreversible",
+    "deshacer",
+    "pag*",
+    "envi*",
+    "public*",
+    "reinici*",
+    "desinstal*",
+    "sobrescrib*"
+  ],
+  "secret": [
+    "contraseña",
+    "clave",
+    "pin",
+    "cvv",
+    "código de seguridad",
+    "número de tarjeta"
+  ],
+  "search": [
+    "buscar",
+    "búsqueda",
+    "busca*"
+  ],
+  "address": [
+    "barra de direcciones",
+    "dirección"
+  ],
+  "small": [
+    "el",
+    "la",
+    "los",
+    "las",
+    "un",
+    "una",
+    "unos",
+    "unas",
+    "de",
+    "del",
+    "al",
+    "a",
+    "en",
+    "y",
+    "o",
+    "que",
+    "mi",
+    "tu",
+    "su",
+    "este",
+    "esta",
+    "esto",
+    "ese",
+    "esa",
+    "con",
+    "por",
+    "para",
+    "es"
+  ],
+  "ordinals": {
+    "primero": 1,
+    "primer": 1,
+    "primera": 1,
+    "segundo": 2,
+    "segunda": 2,
+    "tercero": 3,
+    "tercer": 3,
+    "tercera": 3,
+    "cuarto": 4,
+    "cuarta": 4,
+    "quinto": 5,
+    "quinta": 5,
+    "último": -1,
+    "última": -1
+  }
+}

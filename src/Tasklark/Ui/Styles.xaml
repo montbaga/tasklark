@@ -1,0 +1,119 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="HeadFont">Segoe UI Variable Display Semib, Segoe UI Semibold, Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <!-- The lark of tools/make-icon.ps1. -->
+    <DrawingImage x:Key="Lark">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing>
+                    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0.2,0" EndPoint="0.8,1"><GradientStop Offset="0" Color="#1F5A4F" /><GradientStop Offset="1" Color="#0A201C" /></LinearGradientBrush></GeometryDrawing.Brush>
+                    <GeometryDrawing.Geometry><RectangleGeometry Rect="1,1,62,62" RadiusX="15" RadiusY="15" /></GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M59.4,24.6 C56.6,37.4 46.4,49.6 32.4,54 C43.8,46.4 52.6,36.8 59.4,24.6 Z">
+                    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,1" EndPoint="1,0"><GradientStop Offset="0" Color="#D94A2C" /><GradientStop Offset="1" Color="#F6923C" /></LinearGradientBrush></GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M32.8,38.6 C39.4,27 48.4,16.6 59.8,9.2 C56,24.6 45.4,41.4 29.2,53 Z">
+                    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,1" EndPoint="1,0"><GradientStop Offset="0" Color="#F0921B" /><GradientStop Offset="1" Color="#FFDB73" /></LinearGradientBrush></GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M5.6,24.6 L12,21 C13.2,17.2 16.3,14.8 20,14.6 C22.6,14.4 25.6,13.4 28.2,11.2 C28.2,14.4 27.4,16.6 26,18.4 C26.8,25.6 28.4,33.4 31.4,40 L27.4,52.6 C18.4,47.4 12.6,38.6 11.9,28 Z">
+                    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,1" EndPoint="0.15,0"><GradientStop Offset="0" Color="#FFC04A" /><GradientStop Offset="1" Color="#FFF1CC" /></LinearGradientBrush></GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#0E2925">
+                    <GeometryDrawing.Geometry><EllipseGeometry Center="18.4,22.8" RadiusX="1.9" RadiusY="1.9" /></GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <Style x:Key="Focus">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate><Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" Margin="-3" /></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Quiet" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Padding" Value="14,7,14,8" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Shape" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shape" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shape" Property="Opacity" Value="0.75" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shape" Property="Opacity" Value="0.45" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Main" TargetType="Button" BasedOn="{StaticResource Quiet}">
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Shape" Background="{DynamicResource Accent}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shape" Property="Background" Value="{DynamicResource AccentHover}" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shape" Property="Opacity" Value="0.75" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A picture without words; its name is in AutomationProperties. -->
+    <Style x:Key="Round" TargetType="Button" BasedOn="{StaticResource Quiet}">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style x:Key="Plain" TargetType="Button" BasedOn="{StaticResource Quiet}">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="8,6" />
+    </Style>
+
+    <!-- A page in the list of the settings window. -->
+    <Style x:Key="Page" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Shape" Background="Transparent" CornerRadius="8" Padding="14,8,14,9"><ContentPresenter /></Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shape" Property="Background" Value="{DynamicResource Field}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Shape" Property="Background" Value="{DynamicResource Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

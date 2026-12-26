@@ -1,0 +1,425 @@
+{
+  "more": ["ielādēt vairāk", "rādīt vairāk", "rādīt visu"],
+  "code": "lv",
+  "name": "Latviešu",
+  "say": {
+    "scroll.down": [
+      "(ritini|ritināt|tin|pārtin) [mazliet] (uz leju|zemāk|lejup)",
+      "zemāk"
+    ],
+    "scroll.up": [
+      "(ritini|ritināt|tin|pārtin) [mazliet] (uz augšu|augstāk|augšup)",
+      "augstāk"
+    ],
+    "scroll.end": [
+      "(ritini|ej) (līdz beigām|līdz galam|uz beigām)"
+    ],
+    "scroll.start": [
+      "(ritini|ej) (līdz sākumam|uz sākumu|pašā augšā)"
+    ],
+    "again": [
+      "vēlreiz",
+      "vēl",
+      "turpini"
+    ],
+    "stop": [
+      "apstājies", "стоп",
+      "beidz",
+      "atcel",
+      "pagaidi",
+      "apturi"
+    ],
+    "key.new_tab": [
+      "(atver) jaunu cilni",
+      "jauna cilne"
+    ],
+    "key.close_tab": [
+      "aizver [šo] cilni"
+    ],
+    "key.next_tab": [
+      "nākamā cilne",
+      "[ej uz] nākamo cilni"
+    ],
+    "key.prev_tab": [
+      "iepriekšējā cilne",
+      "[ej uz] iepriekšējo cilni"
+    ],
+    "key.back": [
+      "[ej] atpakaļ"
+    ],
+    "key.forward": [
+      "[ej] uz priekšu"
+    ],
+    "key.reload": [
+      "(pārlādē|atsvaidzini) [lapu]"
+    ],
+    "key.zoom_in": [
+      "(palielini|pietuvini) [lapu]"
+    ],
+    "key.zoom_out": [
+      "(samazini|attālini) [lapu]"
+    ],
+    "key.undo": [
+      "(atsauc [to]|atsaukt)"
+    ],
+    "key.redo": [
+      "atkārto [to]"
+    ],
+    "key.copy": [
+      "(kopē|nokopē) [to|šo|atlasīto]"
+    ],
+    "key.paste": [
+      "(ielīmē|ielīmēt) [to|šeit]"
+    ],
+    "key.select_all": [
+      "(atlasi|iezīmē) visu"
+    ],
+    "key.save": [
+      "(saglabā) [to|šo|failu|dokumentu]"
+    ],
+    "place.maximize": [
+      "(maksimizē|palielini) [šo] logu"
+    ],
+    "place.minimize": [
+      "(minimizē|samazini) [šo] logu"
+    ],
+    "place.left": ["(pārvieto|noliec|pabīdi) [šo] logu (pa kreisi|kreisajā pusē)"],
+    "place.right": ["(pārvieto|noliec|pabīdi) [šo] logu (pa labi|labajā pusē)"],
+    "place.restore": ["atjauno [šo] logu"],
+    "place.bigger": ["palielini [šo] logu", "padari [šo] logu lielāku"],
+    "place.smaller": ["padari [šo] logu mazāku"],
+    "close.window": [
+      "aizver [šo] logu"
+    ],
+    "quit.app": [
+      "(aizver|izslēdz) {app}"
+    ],
+    "point": [
+      "(kur ir|kur atrodas|parādi kur ir) {what}"
+    ],
+    "do.search": [
+      "(meklē|sameklē|atrodi) {text}"
+    ],
+    "do.click": [
+      "(nospied|klikšķini uz|noklikšķini uz|spied) [pogu] {what}"
+    ],
+    "do.fill": [
+      "(ieraksti|raksti) {text} laukā {field}"
+    ],
+    "type": [
+      "(raksti|ieraksti|uzraksti) {text}"
+    ],
+    "open": [
+      "(atver|palaid|pārslēdzies uz|ej uz) {app}"
+    ],
+    "switch.on": [
+      "(ieslēdz|aktivizē) {what}"
+    ],
+    "switch.off": [
+      "(izslēdz|deaktivizē) {what}"
+    ]
+  },
+  "verbs": [
+    "atver",
+    "palaid",
+    "pārslēdzies",
+    "ej",
+    "aizver",
+    "nospied",
+    "spied",
+    "klikšķini",
+    "noklikšķini",
+    "raksti",
+    "ieraksti",
+    "uzraksti",
+    "meklē",
+    "sameklē",
+    "atrodi",
+    "ritini",
+    "kopē",
+    "ielīmē",
+    "saglabā",
+    "ieslēdz",
+    "izslēdz",
+    "nosūti",
+    "sūti",
+    "atbildi",
+    "izdzēs",
+    "dzēs",
+    "izveido",
+    "pievieno",
+    "atlasi",
+    "parādi",
+    "izlasi",
+    "apkopo",
+    "iztulko",
+    "atsauc"
+  ],
+  "typing": [
+    "raksti",
+    "ieraksti",
+    "uzraksti",
+    "saki",
+    "atbildi"
+  ],
+  "and": [
+    "un tad",
+    "un pēc tam",
+    "un",
+    "tad",
+    "pēc tam"
+  ],
+  "before": [
+    "lūdzu",
+    "čau",
+    "sveiki",
+    "vai vari",
+    "vai tu vari",
+    "vari",
+    "es gribu lai",
+    "es gribu"
+  ],
+  "after": [
+    "lūdzu",
+    "paldies",
+    "tagad"
+  ],
+  "yes": [
+    "jā",
+    "labi",
+    "protams",
+    "dari",
+    "uz priekšu",
+    "pareizi",
+    "apstiprinu",
+    "der"
+  ],
+  "no": [
+    "nē",
+    "ne",
+    "nevajag",
+    "ne tagad",
+    "nē paldies",
+    "atcelt",
+    "labāk nē"
+  ],
+  "filler": [
+    "ēē",
+    "nu",
+    "jā",
+    "nē",
+    "labi",
+    "paldies"
+  ],
+  "takeback": {
+    "sure": [
+      "nē pagaidi",
+      "es domāju",
+      "gribēju teikt"
+    ],
+    "after a pause": [
+      "nē",
+      "piedod",
+      "atvaino"
+    ],
+    "gives up": [
+      "aizmirsti",
+      "neko",
+      "lai paliek"
+    ]
+  },
+  "ask": [
+    "kas",
+    "ko",
+    "kad",
+    "kur",
+    "kurš",
+    "kura",
+    "kuri",
+    "kā",
+    "kāpēc",
+    "cik",
+    "vai",
+    "apkopo",
+    "paskaidro",
+    "iztulko",
+    "izlasi"
+  ],
+  "harm": {
+    "loss": [
+      "dzēst",
+      "izdzēst",
+      "izdzēs",
+      "noņemt",
+      "iztukšot atkritni",
+      "atinstalēt",
+      "atiestatīt",
+      "pārrakstīt",
+      "formatēt",
+      "nesaglabāt",
+      "atmest",
+      "=notīrīt",
+      "=bloķēt"
+    ],
+    "reach": [
+      "sūtīt",
+      "nosūtīt",
+      "nosūti",
+      "publicēt",
+      "kopīgot",
+      "dalīties",
+      "=zvanīt",
+      "=uzaicināt",
+      "=iesniegt",
+      "atbildēt visiem"
+    ],
+    "money": [
+      "maksāt",
+      "apmaksāt",
+      "pirkt",
+      "nopirkt",
+      "pasūtīt",
+      "veikt pasūtījumu",
+      "abonēt",
+      "ziedot",
+      "=rezervēt",
+      "pārskaitīt"
+    ],
+    "access": [
+      "=atļaut",
+      "^atļaut",
+      "=pieņemt",
+      "^pieņemt",
+      "=piekrītu",
+      "=apstiprināt",
+      "instalēt",
+      "=piekrist",
+      "=uzticēties"
+    ],
+    "session": [
+      "izrakstīties",
+      "iziet no konta",
+      "=iziet",
+      "=izslēgt",
+      "restartēt",
+      "atcelt abonementu",
+      "=beigt",
+      "beigt zvanu",
+      "atteikties"
+    ]
+  },
+  "not": [
+    "ne",
+    "nē",
+    "neatļaut"
+  ],
+  "backs out": [
+    "=atcelt",
+    "=nē",
+    "=aizvērt",
+    "=atpakaļ",
+    "^paturēt",
+    "^saglabāt",
+    "=ne tagad",
+    "=vēlāk",
+    "=palīdzība",
+    "=neatļaut",
+    "=noraidīt",
+    "=izlaist"
+  ],
+  "said only": [
+    "aizvērt",
+    "arhivēt",
+    "dzēst",
+    "noņemt",
+    "atcelt",
+    "iziet",
+    "bloķēt",
+    "atmest"
+  ],
+  "makes": [
+    "jauns",
+    "jauna",
+    "jaunu",
+    "pievienot",
+    "izveidot",
+    "rakstīt"
+  ],
+  "weighty": [
+    "neatgriezeniski",
+    "pastāvīgi",
+    "dzēst*",
+    "izdzēst*",
+    "zaudē*",
+    "zudīs",
+    "atsaukt",
+    "maksā*",
+    "pirkum*",
+    "nosūtīt*",
+    "publicēt*",
+    "restartē*",
+    "pārrakst*"
+  ],
+  "secret": [
+    "parole",
+    "piekļuves kods",
+    "pin",
+    "cvv",
+    "drošības kods",
+    "kartes numurs"
+  ],
+  "search": [
+    "meklēt*",
+    "meklē",
+    "atrast"
+  ],
+  "address": [
+    "adreses josla",
+    "adrese"
+  ],
+  "small": [
+    "un",
+    "vai",
+    "uz",
+    "no",
+    "ar",
+    "par",
+    "pie",
+    "pēc",
+    "pa",
+    "kā",
+    "tas",
+    "tā",
+    "šis",
+    "šī",
+    "šo",
+    "to",
+    "mans",
+    "mana",
+    "manu",
+    "manā",
+    "ir",
+    "lai",
+    "es",
+    "tu",
+    "man"
+  ],
+  "ordinals": {
+    "pirmais": 1,
+    "pirmā": 1,
+    "pirmo": 1,
+    "otrais": 2,
+    "otrā": 2,
+    "otro": 2,
+    "trešais": 3,
+    "trešā": 3,
+    "trešo": 3,
+    "ceturtais": 4,
+    "ceturto": 4,
+    "piektais": 5,
+    "piekto": 5,
+    "pēdējais": -1,
+    "pēdējā": -1,
+    "pēdējo": -1
+  }
+}

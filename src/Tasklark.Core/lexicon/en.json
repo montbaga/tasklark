@@ -1,0 +1,167 @@
+{
+  "more": ["load more", "show more", "see more", "view more", "more results", "show all", "see all", "view all"],
+  "code": "en",
+  "name": "English",
+  "say": {
+    "scroll.down": ["scroll [down] [further|some|slightly|a (bit|little|page|screen)]", "(page|move) down", "keep scrolling [down]", "down [a bit]"],
+    "scroll.up": ["scroll up [further|some|slightly|a (bit|little|page|screen)]", "(page|move) up", "keep scrolling up", "up [a bit]"],
+    "scroll.down.far": ["scroll [down] (a lot|far|way down|much further)"],
+    "scroll.up.far": ["scroll (up (a lot|far|much further)|way up)"],
+    "scroll.end": ["scroll [down] [all the way] (to the (bottom|end)|all the way) [of (it|this|the (page|list|window))]", "scroll all the way down", "(go|jump) to the (bottom|end) [of the (page|list)]"],
+    "scroll.start": ["scroll [up] [all the way] to the (top|start|beginning) [of (it|this|the (page|list|window))]", "scroll all the way up", "(go|jump|back) to the top [of the (page|list)]"],
+    "scroll.down.count": ["scroll [down] [by] {n} [times|time|pages|page|steps]"],
+    "scroll.up.count": ["scroll up [by] {n} [times|time|pages|page|steps]"],
+    "again": ["again", "once more", "more", "[a (bit|little)] more", "one more [time]", "do (it|that) again", "continue", "keep going"],
+    "stop": ["stop [it|that|now|everything]", "cancel [it|that]", "wait", "hold on", "enough", "never mind", "nevermind", "forget (it|that)", "abort", "halt"],
+
+    "key.new_tab": ["[open|make|start|give me] (a [new]|another|new) tab"],
+    "key.close_tab": ["close [this|the|that] [current] (tab|page)"],
+    "key.next_tab": ["[go to|switch to|show|move to] [the] next tab", "one tab (right|forward|over)"],
+    "key.prev_tab": ["[go to|switch to|show|move to|back to] [the] (previous|prev|last) tab", "one tab (left|back)"],
+    "key.reopen_tab": ["(reopen|restore|bring back) [the] [last|closed] (tab|page) [I closed]", "undo close tab", "(reopen|restore|bring back|open) [all] [the|my] [last|closed] tabs [again|back|I closed|you closed]"],
+    "key.bookmark": ["bookmark [this|the|that] [page|site|tab|website]", "add [this|the] [page|site|website] to [my|the] (bookmarks|favorites|favourites)"],
+    "key.bookmarks": ["(open|show) [me] [my|the|all] (bookmarks|favorites|favourites)"],
+    "key.history": ["(open|show) [me] [my|the] [browser|browsing|chrome] history"],
+    "key.private_window": ["[open|make|start] (a [new]|an|another|new) (incognito|private|inprivate) (window|tab|mode)", "(open|start) (incognito|private|inprivate) (window|tab|mode)", "(go|browse) (incognito|in private)"],
+    "key.new_window": ["[open|make|start] (a [new]|another|new) window"],
+    "key.back": ["[go] back [a|one] [page|step]", "[to] [the] previous page"],
+    "key.forward": ["[go] forward [a|one] [page|step]", "[to] [the] next page"],
+    "key.reload": ["(reload|refresh) [this|the|it] [page|site|tab|window|view]", "load (this|it|the page) again"],
+    "key.zoom_in": ["zoom in [a bit|more]", "[make] [it|this|everything|the page] (bigger|larger)"],
+    "key.zoom_out": ["zoom out [a bit|more]", "[make] [it|this|everything|the page] smaller"],
+    "key.actual_size": ["(reset|normal|default) [the] zoom", "zoom [back] to (normal|100 percent|100)", "(actual|normal|original) size"],
+    "key.full_screen": ["[go|enter|toggle] full screen", "(leave|exit) full screen", "fullscreen"],
+    "key.undo": ["undo [this|that|it|the last (change|step|thing)]"],
+    "key.redo": ["redo [this|that|it]"],
+    "key.copy": ["copy [this|that|it|the selection|the selected text]"],
+    "key.cut": ["cut [this|that|it|the selection|the selected text]"],
+    "key.paste": ["paste [this|that|it] [here|in]"],
+    "key.select_all": ["select (all|everything|all of it|all the text)", "mark everything"],
+    "key.save": ["save [this|that|it] [file|document|the (file|document|changes)]"],
+    "key.print": ["print [this|that|it|the] [page|file|document]"],
+    "key.address": ["(go to|focus|select) the address bar", "put the cursor in the address bar"],
+    "key.bold": ["[make] [this|it|the selection] bold"],
+    "key.italic": ["[make] [this|it|the selection] italic"],
+    "find": ["find {text} (on|in) (this|the) (page|document|file|window|list)", "look for {text} (on|in) (this|the) (page|document|file|window|list)"],
+    "find.bar": ["find", "(open|show) the find bar", "search (this|the) page"],
+
+    "place.maximize": ["maximi(s|z)e [it|this|that] [the] [window|app]", "make (it|this|the) [window] as (big|large) as (it can be|possible)", "make (it|this|that|the) [window] (fill the screen|full size|full screen)"],
+    "place.minimize": ["minimi(s|z)e [it|this|that] [the] [window|app]", "(hide|put away) (this|the) window"],
+    "place.bigger": ["make (it|this|that|the) window [a bit|a little|much] (bigger|larger)", "enlarge (this|the) window"],
+    "place.smaller": ["make (it|this|that|the) window [a bit|a little|much] smaller", "shrink (this|the) window"],
+    "place.restore": ["(restore|unmaximi(s|z)e) [it|this|that] [the] [window]", "put (the|this) window back [(how|where|the way|like|as|to how) it was] [before]", "undo (the|that) (move|resize|resizing)", "make the window (normal|like before) [again]"],
+    "place.left": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the left [half|side] [of the screen]"],
+    "place.right": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the right [half|side] [of the screen]"],
+    "place.top": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (top|upper) [half] [of the screen]"],
+    "place.bottom": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (bottom|lower) [half] [of the screen]"],
+    "place.topleft": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (top|upper) left [corner|quarter] [of the screen]"],
+    "place.topright": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (top|upper) right [corner|quarter] [of the screen]"],
+    "place.bottomleft": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (bottom|lower) left [corner|quarter] [of the screen]"],
+    "place.bottomright": ["(put|move|snap|dock|send) (it|this|that|the) [window] (to|on|onto|in) the (bottom|lower) right [corner|quarter] [of the screen]"],
+    "place.center": ["cent(er|re) [it|this|that] [the] [window]", "(put|move) (it|this|that|the) [window] (to|in|into) the (middle|cent(er|re)) [of the screen]"],
+    "place.other": ["(put|move|send) (it|this|that|the) [window] (to|on|onto) (my|the) (other|second|next) (screen|monitor|display)"],
+    "place.half": ["(make|resize) (it|this|that|the) [window] [to] [be] [about] half (as wide|the width|its width)"],
+    "place.narrower": ["make (it|this|that|the) [window] [a bit|a little] narrower"],
+    "place.wider": ["make (it|this|that|the) [window] [a bit|a little] wider"],
+    "place.shorter": ["make (it|this|that|the) window [a bit|a little] shorter"],
+    "place.taller": ["make (it|this|that|the) window [a bit|a little] taller"],
+
+    "close.window": ["close [this|that|the] [current] window", "close (this|it|that)"],
+    "close.named": ["close (this|that|the|my) {app} window", "close {app} window"],
+    "quit.front": ["(quit|exit|close) [this|the|that] [current] (app|application|program)", "(quit|exit)"],
+    "quit.app": ["(quit|exit|close) [the|my] {app} [app]"],
+
+    "point": ["(where is|wheres|where's|where are|where do I find|where can I find) {what}", "where (do|can) I (turn|switch) (on|off) {what}", "where (do|can) I (turn|switch) {what} (on|off)", "where (do|can) I (change|set) {what}", "(circle|highlight|point (at|to|out)) {what}", "show me where {what} (is|are)", "show me the {what} (button|tab|link|icon|field|box|switch|checkbox|menu)"],
+    "this.click": ["(click|press|tap|open|choose|select) (this|here|this one|this thing)", "click"],
+    "this.ask": ["what (is|does) this [button|icon|thing|do|for|mean]", "what is this [button|icon|thing] for", "what does this [button|icon|thing] (do|mean)", "what's this [button|icon|thing] [for]"],
+
+    "press": ["(press|hit|push|type) [the] {keys} (key|keys)", "(press|hit|push) {keys}"],
+    "type": ["(type|dictate) {text}"],
+    "open": ["(open|launch|start|run|fire) [up] [the|my] {app}", "(go|switch|change|jump|get|take me) [back|over] to [the|my] {app}", "(bring|pull|call) up [the|my] {app}", "show [my] {app}"],
+
+    "switch.on": ["(turn|switch|put) on {what}", "(turn|switch|put) {what} on", "(enable|activate|tick|check) {what}"],
+    "switch.off": ["(turn|switch|put) off {what}", "(turn|switch|put) {what} off", "(disable|deactivate|untick|uncheck) {what}"]
+  },
+  "verbs": [
+    "open", "launch", "start", "run", "go", "switch", "bring", "show", "close", "quit", "exit", "click", "tap", "press", "hit", "push", "select", "choose", "pick", "check", "uncheck", "tick", "untick",
+    "give", "take", "view", "use", "expand", "turn", "enable", "disable", "activate", "type", "write", "enter", "dictate", "fill", "put", "say", "reply", "answer", "forward", "send", "draft", "compose", "attach", "ask", "tell", "read", "summarize", "summarise",
+    "translate", "search", "find", "look", "google", "scroll", "add", "create", "make", "set", "rename", "move", "copy", "paste", "cut", "delete", "remove", "archive", "flag", "mark", "star", "pin", "save", "print", "download",
+    "upload", "share", "post", "order", "buy", "book", "pay", "play", "pause", "skip", "mute", "unmute", "like", "follow", "join", "leave", "mail", "email", "message", "call", "remind", "sort", "filter", "zoom", "maximize",
+    "maximise", "minimize", "minimise", "snap", "drag", "sign", "log", "submit", "confirm", "accept", "decline", "reject", "undo", "redo", "reload", "refresh", "keep", "stop", "wait", "empty", "clear", "install", "update",
+    "multiply", "divide", "subtract", "calculate", "compute", "change", "replace", "draw", "sketch", "jump", "rewind", "compare", "explain", "describe", "fix", "correct", "shorten", "insert", "unpause", "silence"
+  ],
+  "reaching": ["click", "play", "read", "watch", "listen", "load", "visit", "browse", "tap", "press", "hit", "push", "select", "choose", "pick", "open", "show", "view", "see", "go", "switch", "jump", "check", "find", "look", "get", "give", "bring", "take", "launch", "start", "run", "use", "expand"],
+  "typing": ["type", "write", "say", "dictate", "tell", "reply", "answer", "called", "named", "titled", "saying", "says", "message", "ask"],
+  "and": ["and then", "after that", "and also", "and", "then", "also"],
+  "before": [
+    "hey tasklark", "hi tasklark", "ok tasklark", "okay tasklark", "tasklark", "hey", "hi", "hello", "okay", "ok", "alright", "well", "so", "um", "uh", "er", "please", "kindly", "just", "now", "maybe", "let's", "lets",
+    "can you", "can you please", "could you", "could you please", "would you", "will you", "can we", "could we", "can i", "i want to", "i want you to", "i wanna", "i need to", "i need you to", "i'd like to", "i'd like you to",
+    "i would like to", "i would like you to", "you should", "you can", "go ahead and", "help me", "help me to", "try to", "quickly"
+  ],
+  "after": ["please", "for me", "thanks", "thank you", "thank you very much", "now", "right now", "right away", "would you", "will you", "if you can", "quickly", "real quick"],
+  "yes": ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "right", "correct", "exactly", "do it", "go ahead", "go on", "please do", "yes please", "sounds good", "confirm", "allow", "allow it"],
+  "no": ["no", "nope", "nah", "no thanks", "no thank you", "don't", "do not", "don't do it", "not now", "cancel", "leave it", "never mind", "wrong", "not that"],
+  "filler": ["okay", "ok", "um", "uh", "er", "hm", "hmm", "mm", "mhm", "yeah", "yes", "no", "so", "well", "right", "alright", "oh", "ah", "and", "the", "thanks", "thank", "you", "bye", "wow", "i", "it", "a"],
+  "takeback": {
+    "sure": ["scratch that", "strike that", "no wait", "wait no", "no no", "i mean", "i meant", "make that", "or rather", "sorry no", "no sorry", "no actually", "actually no", "correction"],
+    "after a pause": ["no", "actually", "sorry", "wait", "rather", "instead"],
+    "gives up": ["never mind", "nevermind", "forget it", "forget that", "forget about it", "leave it", "don't", "don't bother", "cancel that", "scratch that"]
+  },
+  "ask": [
+    "what", "what's", "whats", "who", "who's", "whose", "when", "when's", "where", "which", "why", "how", "is", "are", "was", "were", "does", "do", "did", "has", "have", "had", "am", "should", "will",
+    "summarize", "summarise", "sum up", "explain", "describe", "translate", "read", "read me", "read out", "tell me", "list", "list my", "count", "compare", "give me a summary"
+  ],
+  "harm": {
+    "loss": [
+      "delete", "deletes", "deleting", "remove", "removes", "removing", "eras*", "trash", "discard*", "overwrit*", "uninstall*", "wipe", "wiping", "reset*", "empty (recycle bin|bin|trash|cart|basket)", "=clear", "^clear (all|history|data|everything|browsing|cache)", "=format", "^format (disk|drive|sd|volume)", "^restore (factory|defaults)", "don't save", "don t save", "lose (changes|everything)",
+      "^(move|send) to (the )?(bin|trash|recycle)", "^close (my )?account", "^delete account", "=revert", "=roll back", "^drop (table|database)", "=block", "^block (this|user|sender|contact|and)", "=end task", "=terminate", "=revoke", "=deactivate"
+    ],
+    "reach": [
+      "send*", "sent now", "=comment", "^sign me up", "=post", "^post (now|comment|reply|tweet)", "=tweet", "publish*", "submit*", "=share", "^share (now|with)", "=reply all", "broadcast*", "=invite", "^invite", "^go live", "=merge", "^merge (pull|when|and|request)", "^(squash|rebase) and merge", "^(force )?push (origin|to|force)", "^force push", "=push", "=deploy", "^deploy (now|to)", "=redeploy", "^promote to", "^sync and commit", "^commit and push", "=call", "^start (a )?(video |voice )?call"
+    ],
+    "money": [
+      "=buy", "^buy (now|it|again)", "buy now", "pay", "=order", "^(place|confirm|complete) (your |my |the )?(order|purchase|booking|payment)", "^order now", "purchas*", "checkout", "^check out", "=subscribe", "^subscribe (now|for|and)", "^start (my |your |a )?(free )?trial", "=donate", "^donate", "=transfer", "^transfer (money|funds|now)", "^(book|reserve) (a|my|your|this|the)", "^(book|reserve|rent) (now|it|this)", "=book", "=reserve", "^upgrade (now|plan|to)", "^place (a )?bid", "^add (funds|card|payment)", "^withdraw", "=deposit"
+    ],
+    "access": [
+      "=allow", "^allow", "=always allow", "=grant", "^grant", "=accept", "^accept", "=i accept", "=agree", "^agree", "=i agree", "=authorize", "^authorize", "=authorise", "^authorise", "=approve", "^approve", "=trust", "^trust", "=enable", "=permit", "=install", "^install", "^(download|update) and install", "^get and install", "=run anyway", "^set as default", "^make default", "=unlock", "^turn off (protection|firewall|two)", "^disable (protection|firewall|two)", "^(create|generate) (new )?(token|key)"
+    ],
+    "session": [
+      "^(sign|log) (out|off)", "=logout", "=signout", "=shut down", "=shutdown", "^shut down", "=restart", "^restart (now|computer|pc|and|windows)", "=(update and )?(restart|shut down)", "=sleep", "=hibernate", "=lock", "=quit", "^quit", "^cancel (my |your |the )?(subscription|membership|plan|order|booking|reservation|flight)", "=unsubscribe", "^unsubscribe", "^leave (group|channel|team|meeting|server)", "^end (meeting|call|session|subscription)"
+    ]
+  },
+  "not": ["don't", "do not", "never", "no", "not"],
+  "backs out": ["=cancel", "=no", "=no thanks", "=not now", "=close", "=back", "^go back", "^keep", "^undo", "^deny", "^decline", "^reject", "=later", "^maybe later", "^remind me", "=dismiss", "=skip", "^help", "^learn", "^show", "^view", "^how to", "^about", "=more info", "=save", "=save as"],
+  "opens": ["=sign in", "=log in", "=login", "=signin", "=reject all", "=reject all cookies"],
+  "posts": ["=reply"],
+  "drafts": ["=reply", "=forward", "=compose", "^new (mail|e mail|email|message|chat)"],
+  "said only": ["close", "hide", "archive", "delete", "remove", "discard", "erase", "trash", "clear", "cancel", "reset", "leave", "block", "mute", "unfollow", "unsubscribe", "disconnect", "forget", "quit", "exit", "minimize", "minimise", "merge", "submit", "publish", "report", "end", "stop", "sign", "log"],
+  "makes": ["new", "add", "create", "compose", "write", "make", "start", "draft"],
+  "ordinals": { "first": 1, "1st": 1, "top": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4, "fifth": 5, "5th": 5, "sixth": 6, "6th": 6, "seventh": 7, "7th": 7, "eighth": 8, "8th": 8, "ninth": 9, "9th": 9, "tenth": 10, "10th": 10, "last": -1, "bottom": -1 },
+  "numbers": { "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "million": 1000000 },
+  "weighty": ["permanent*", "delet*", "remov*", "eras*", "discard*", "overwrit*", "replac*", "undone", "undo this", "unsaved", "los(e|t|ing)", "cannot be recovered", "pay*", "purchas*", "charg*", "send*", "publish*", "sign(ed)? out", "log(ged)? out", "restart*", "shut*", "uninstall*", "format*", "reset*", "everyone", "public*", "administrator", "make changes to your (device|computer)"],
+  "secret": ["password", "passcode", "passphrase", "pin", "pin code", "cvv", "cvc", "security code", "card number", "secret*", "recovery (key|phrase|code)", "seed phrase", "private key", "one time code", "verification code", "2fa code", "social security*", "iban"],
+  "search": ["what do you want", "search*", "find", "filter*", "look up", "query"],
+  "address": ["address", "address bar", "url", "location bar", "search or enter*", "address and search bar"],
+  "alike": [
+    ["delete", "remove", "trash", "erase", "discard", "bin"], ["new", "create", "add", "compose", "write"], ["send", "submit"], ["search", "find", "lookup", "look"], ["edit", "change", "modify", "rename"],
+    ["settings", "preferences", "options", "setup"], ["photo", "picture", "image", "photos", "pictures", "images"], ["mail", "email", "message", "mails", "emails", "messages"], ["cart", "basket", "bag"],
+    ["buy", "order", "purchase", "checkout"], ["next", "continue", "forward", "proceed", "skip"], ["previous", "back"], ["profile", "account"], ["help", "support"], ["share", "export"], ["refresh", "reload"],
+    ["login", "signin", "log", "sign"], ["star", "favorite", "favourite", "bookmark", "like"], ["mute", "silence", "sound", "volume"], ["done", "complete", "completed", "finish", "finished"], ["accept", "agree", "ok"], ["reject", "decline", "deny", "refuse"],
+    ["guest", "attendee", "invitee", "participant"], ["wifi", "wlan"], ["cv", "resume"]
+  ],
+  "kinds": {
+    "button": ["button", "btn"], "link": ["link"], "tab": ["tab"], "check box": ["checkbox", "switch", "toggle", "tickbox"], "edit": ["field", "box", "input", "bar"], "menu item": ["menu"],
+    "list item": ["item", "row", "entry", "option", "email", "mail", "message", "note", "reminder", "event", "file", "folder", "issue", "ticket", "article", "post", "thread", "conversation", "song", "track", "photo", "picture", "video", "document", "page", "section", "icon", "one", "result", "repository", "repo", "contact", "chat", "playlist", "setting", "settings", "appointment", "meeting", "task"]
+  },
+  "small": ["the", "a", "an", "my", "your", "our", "this", "that", "these", "those", "it", "its", "of", "to", "in", "on", "at", "for", "with", "from", "by", "and", "or", "is", "are", "be", "me", "i", "you", "we", "please", "some", "any", "about", "into", "onto", "up", "out", "as", "so", "s", "t", "there", "then", "just", "now", "again", "all", "if", "but", "not", "where", "which", "who", "what", "when", "how", "do", "does", "did", "has", "have", "had", "was", "were", "can", "could", "will", "would", "should", "called", "named", "titled", "says", "saying"],
+  "topics": {
+    "mail": { "sites": ["gmail", "mail", "outlook live com", "outlook office com", "outlook office365 com", "outlook cloud microsoft", "proton me", "protonmail", "roundcube", "inbox lv", "gmx", "fastmail"], "words": ["email", "emails", "mail", "mails", "inbox"], "apps": ["Mail", "Outlook", "Outlook (new)", "Outlook (classic)", "Thunderbird"] },
+    "reminders": { "sites": ["google tasks", "tasks google com", "todoist", "ticktick", "trello", "asana", "to do office com", "microsoft to do"], "words": ["reminder", "reminders", "remind", "todo", "todos", "to do", "to do list"], "apps": ["Reminders", "Microsoft To Do", "To Do", "Todoist", "TickTick"] },
+    "calendar": { "sites": ["calendar google com", "outlook live com calendar", "outlook office com calendar", "calendly"], "words": ["calendar", "event", "events", "meeting", "meetings", "appointment", "appointments"], "apps": ["Calendar", "Outlook", "Outlook (new)", "Outlook (classic)"] },
+    "notes": { "sites": ["google keep", "keep google com", "evernote", "onenote", "notion", "simplenote"], "words": ["note", "notes"], "apps": ["Notes", "Sticky Notes", "OneNote", "Obsidian", "Notion", "Notepad"] },
+    "messages": { "sites": ["whatsapp", "messenger", "telegram", "slack", "discord", "teams microsoft com", "teams live com", "instagram direct", "linkedin messaging", "messages google com"], "words": ["message", "messages", "message thread", "text messages", "chat", "chats"], "apps": ["Messages", "WhatsApp", "Microsoft Teams", "Telegram", "Signal", "Slack", "Phone Link"] },
+    "music": { "sites": ["spotify", "youtube music", "music youtube com", "soundcloud", "deezer", "tidal", "apple music", "youtube"], "words": ["song", "songs", "album", "playlist", "playlists", "music"], "apps": ["Music", "Spotify", "Apple Music", "YouTube Music", "Media Player"] },
+    "photos": { "sites": ["google photos", "photos google com", "icloud photos", "flickr"], "words": ["photo library", "photo album", "my photos"], "apps": ["Photos"] },
+    "web": { "words": ["web", "website", "webpage", "internet", "online", "wiki", "pull request", "repository", "repo", "github"], "apps": ["*browser"] }
+  }
+}

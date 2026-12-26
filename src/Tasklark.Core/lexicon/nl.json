@@ -1,0 +1,404 @@
+{
+  "more": ["meer laden", "meer weergeven", "alles weergeven"],
+  "code": "nl",
+  "name": "Nederlands",
+  "say": {
+    "scroll.down": [
+      "(scroll|scrol|ga) [een beetje] (naar beneden|omlaag)",
+      "verder omlaag"
+    ],
+    "scroll.up": [
+      "(scroll|scrol|ga) [een beetje] (naar boven|omhoog)",
+      "verder omhoog"
+    ],
+    "scroll.end": [
+      "(ga|scroll) (helemaal naar beneden|naar het einde)"
+    ],
+    "scroll.start": [
+      "(ga|scroll) (helemaal naar boven|naar het begin)"
+    ],
+    "again": [
+      "nog een keer",
+      "opnieuw",
+      "meer",
+      "ga door"
+    ],
+    "stop": [
+      "hou op",
+      "ophouden",
+      "annuleer",
+      "wacht"
+    ],
+    "key.new_tab": [
+      "(open) een nieuw tabblad",
+      "nieuw tabblad"
+    ],
+    "key.close_tab": [
+      "sluit (dit|het) tabblad"
+    ],
+    "key.next_tab": [
+      "[ga naar het] volgende tabblad"
+    ],
+    "key.prev_tab": [
+      "[ga naar het] vorige tabblad"
+    ],
+    "key.back": [
+      "[ga] terug"
+    ],
+    "key.forward": [
+      "[ga] vooruit"
+    ],
+    "key.reload": [
+      "(vernieuw|herlaad) [de pagina]"
+    ],
+    "key.zoom_in": [
+      "(inzoomen|zoom in|maak groter)"
+    ],
+    "key.zoom_out": [
+      "(uitzoomen|zoom uit|maak kleiner)"
+    ],
+    "key.undo": [
+      "(maak [dat] ongedaan|ongedaan maken)"
+    ],
+    "key.redo": [
+      "opnieuw uitvoeren"
+    ],
+    "key.copy": [
+      "(kopieer|kopiëren) [dit|de selectie]"
+    ],
+    "key.paste": [
+      "(plak|plakken) [dit|hier]"
+    ],
+    "key.select_all": [
+      "(selecteer alles|alles selecteren)"
+    ],
+    "key.save": [
+      "(sla [dit|het] op|opslaan|bewaar [dit|het bestand])"
+    ],
+    "place.maximize": [
+      "maximaliseer [het|dit] [venster]"
+    ],
+    "place.minimize": [
+      "minimaliseer [het|dit] [venster]"
+    ],
+    "place.left": ["(zet|schuif|verplaats) (dit|het) venster (naar|aan|op) [de] links", "(zet|schuif|verplaats) (dit|het) venster naar links"],
+    "place.right": ["(zet|schuif|verplaats) (dit|het) venster naar rechts"],
+    "place.restore": ["zet (dit|het) venster terug", "herstel (dit|het) venster"],
+    "place.bigger": ["maak (dit|het) venster [iets] groter"],
+    "place.smaller": ["maak (dit|het) venster [iets] kleiner"],
+    "close.window": [
+      "sluit (dit|het) venster"
+    ],
+    "quit.app": [
+      "(sluit|stop) [de|het] {app} [af]"
+    ],
+    "point": [
+      "(waar is|waar zijn|waar vind ik) {what}"
+    ],
+    "do.search": [
+      "zoek [naar] {text}"
+    ],
+    "do.click": [
+      "(klik op|druk op|tik op) [de knop|de|het] {what}"
+    ],
+    "do.fill": [
+      "(typ|schrijf|vul) {text} in het veld {field} [in]"
+    ],
+    "type": [
+      "(typ|schrijf) {text}"
+    ],
+    "open": [
+      "(open|start|ga naar|schakel naar) [de|het|mijn] {app}"
+    ],
+    "switch.on": [
+      "(zet|schakel) [de|het] {what} (aan|in)",
+      "activeer [de|het] {what}"
+    ],
+    "switch.off": [
+      "(zet|schakel) [de|het] {what} uit",
+      "deactiveer [de|het] {what}"
+    ]
+  },
+  "verbs": [
+    "open",
+    "start",
+    "ga",
+    "sluit",
+    "klik",
+    "druk",
+    "tik",
+    "typ",
+    "schrijf",
+    "zoek",
+    "scroll",
+    "scrol",
+    "kopieer",
+    "plak",
+    "bewaar",
+    "zet",
+    "schakel",
+    "activeer",
+    "deactiveer",
+    "stuur",
+    "verstuur",
+    "beantwoord",
+    "verwijder",
+    "maak",
+    "voeg",
+    "selecteer",
+    "toon",
+    "laat",
+    "lees",
+    "vat",
+    "vertaal",
+    "sla",
+    "vul"
+  ],
+  "typing": [
+    "typ",
+    "schrijf",
+    "zeg",
+    "antwoord"
+  ],
+  "and": [
+    "en dan",
+    "en daarna",
+    "en",
+    "dan",
+    "daarna"
+  ],
+  "before": [
+    "alsjeblieft",
+    "hoi",
+    "hé",
+    "kun je",
+    "kan je",
+    "zou je",
+    "ik wil dat je",
+    "ik wil"
+  ],
+  "after": [
+    "alsjeblieft",
+    "bedankt",
+    "nu",
+    "even"
+  ],
+  "yes": [
+    "ja",
+    "jawel",
+    "oké",
+    "prima",
+    "goed",
+    "doe maar",
+    "klopt",
+    "graag",
+    "bevestigen"
+  ],
+  "no": [
+    "nee",
+    "liever niet",
+    "niet nu",
+    "nee bedankt",
+    "annuleren",
+    "laat maar"
+  ],
+  "filler": [
+    "eh",
+    "ehm",
+    "ja",
+    "nee",
+    "oké",
+    "nou",
+    "bedankt"
+  ],
+  "takeback": {
+    "sure": [
+      "nee wacht",
+      "ik bedoel",
+      "ik bedoelde"
+    ],
+    "after a pause": [
+      "nee",
+      "sorry",
+      "wacht"
+    ],
+    "gives up": [
+      "laat maar",
+      "vergeet het"
+    ]
+  },
+  "ask": [
+    "wat",
+    "wie",
+    "wanneer",
+    "waar",
+    "welke",
+    "hoe",
+    "waarom",
+    "hoeveel",
+    "is er",
+    "zijn er",
+    "heb ik",
+    "vat",
+    "leg uit",
+    "vertaal",
+    "lees"
+  ],
+  "harm": {
+    "loss": [
+      "verwijder*",
+      "wissen",
+      "wis",
+      "prullenbak leegmaken",
+      "deïnstalleren",
+      "overschrijven",
+      "formatteren",
+      "niet opslaan",
+      "resetten",
+      "=blokkeren",
+      "=weggooien"
+    ],
+    "reach": [
+      "verzenden",
+      "versturen",
+      "verstuur",
+      "=stuur",
+      "publiceren",
+      "=delen",
+      "=bellen",
+      "=uitnodigen",
+      "plaatsen",
+      "allen beantwoorden"
+    ],
+    "money": [
+      "betalen",
+      "kopen",
+      "nu kopen",
+      "bestellen",
+      "bestelling plaatsen",
+      "abonneren",
+      "doneren",
+      "=boeken",
+      "=reserveren",
+      "overmaken",
+      "afrekenen"
+    ],
+    "access": [
+      "=toestaan",
+      "=accepteren",
+      "^alles accepteren",
+      "=installeren",
+      "^installeren",
+      "=goedkeuren",
+      "=vertrouwen",
+      "=akkoord"
+    ],
+    "session": [
+      "uitloggen",
+      "afmelden",
+      "afsluiten",
+      "opnieuw opstarten",
+      "opzeggen",
+      "=stoppen",
+      "gesprek beëindigen"
+    ]
+  },
+  "not": [
+    "niet",
+    "nooit",
+    "geen"
+  ],
+  "backs out": [
+    "=annuleren",
+    "=nee",
+    "=sluiten",
+    "=terug",
+    "^behouden",
+    "=niet nu",
+    "=later",
+    "=help",
+    "=opslaan",
+    "=weigeren",
+    "=overslaan"
+  ],
+  "said only": [
+    "sluiten",
+    "archiveren",
+    "verwijderen",
+    "annuleren",
+    "afsluiten",
+    "blokkeren"
+  ],
+  "makes": [
+    "nieuw",
+    "nieuwe",
+    "toevoegen",
+    "maken",
+    "opstellen"
+  ],
+  "weighty": [
+    "definitief",
+    "permanent",
+    "verwijder*",
+    "gewist",
+    "verloren",
+    "onherroepelijk",
+    "betal*",
+    "kop*",
+    "verzend*",
+    "verstuur*",
+    "publicer*",
+    "opnieuw opgestart",
+    "overschrev*"
+  ],
+  "secret": [
+    "wachtwoord",
+    "toegangscode",
+    "pincode",
+    "cvv",
+    "beveiligingscode",
+    "kaartnummer"
+  ],
+  "search": [
+    "zoek*",
+    "zoeken"
+  ],
+  "address": [
+    "adresbalk",
+    "adres"
+  ],
+  "small": [
+    "de",
+    "het",
+    "een",
+    "en",
+    "of",
+    "in",
+    "op",
+    "aan",
+    "van",
+    "voor",
+    "met",
+    "naar",
+    "bij",
+    "mijn",
+    "deze",
+    "dit",
+    "die",
+    "dat",
+    "is",
+    "zijn",
+    "te",
+    "om",
+    "ik",
+    "je"
+  ],
+  "ordinals": {
+    "eerste": 1,
+    "tweede": 2,
+    "derde": 3,
+    "vierde": 4,
+    "vijfde": 5,
+    "laatste": -1
+  }
+}

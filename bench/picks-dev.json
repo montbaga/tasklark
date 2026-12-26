@@ -1,0 +1,33 @@
+{
+  "note": "Requests and the element that should be picked, on made-up windows. Used while the prompts were written; picks-test.json was not.",
+  "screens": {
+    "mail": ["button|Back", "button|Archive", "button|Delete", "button|Junk", "button|Reply", "button|Reply all", "button|Forward", "button|Flag", "button|Move to", "tree item|Inbox", "tree item|Drafts", "tree item|Sent Items", "tree item|Deleted Items", "edit|Search", "button|New mail", "list item|Dana Whitfield: Invoice 2231, please pay by Friday", "list item|Sam Ortiz: Lunch on Tuesday?", "list item|ParcelNow: Out for delivery today", "list item|Team: Meeting notes", "list item|Finance: Budget 2027 draft", "link|Track parcel", "button|Settings", "button|Calendar", "button|People", "button|To Do", "menu item|View", "menu item|Help", "button|Filter", "button|Sort by date", "button|Attach file", "button|Print", "button|Close message"],
+    "settings": ["button|Back", "edit|Find a setting", "list item|Home", "list item|System", "list item|Bluetooth & devices", "list item|Network & internet", "list item|Personalization", "list item|Apps", "list item|Accounts", "list item|Time & language", "list item|Gaming", "list item|Accessibility", "list item|Privacy & security", "list item|Windows Update", "button|Display", "button|Sound", "button|Notifications", "button|Focus", "button|Power & battery", "button|Storage", "button|Nearby sharing", "button|Multitasking", "button|Troubleshoot", "button|Recovery", "button|Clipboard", "button|Remote Desktop", "button|About"],
+    "shop": ["edit|Address and search bar", "button|Back", "button|Forward", "button|Reload", "tab|Headphones - Northwind", "button|New Tab", "link|Northwind home", "edit|Search products", "button|Search", "link|Your account", "link|Basket, 2 items", "link|Deals", "link|Aria wireless headphones, $89", "link|Bolt running earbuds, $49", "link|Studio monitor headphones, $199", "button|Add Aria to basket", "button|Add Bolt to basket", "combo box|Sort by", "check box|In stock only", "check box|4 stars and up", "link|Next page", "link|Returns policy", "link|Contact us", "button|Accept all cookies", "button|Reject optional cookies"]
+  },
+  "cases": [
+    ["mail", "let Priya read this mail too", ["Forward"]],
+    ["mail", "write to a new person", ["New mail"]],
+    ["mail", "get rid of this message", ["Delete", "Junk", "Archive"]],
+    ["mail", "answer everyone", ["Reply all"]],
+    ["mail", "see what I already sent", ["Sent Items"]],
+    ["mail", "where is my package", ["Track parcel", "ParcelNow: Out for delivery today"]],
+    ["mail", "open the one about money for next year", ["Finance: Budget 2027 draft"]],
+    ["mail", "play some music", null],
+    ["mail", "make the text bigger", null],
+    ["settings", "change my wallpaper", ["Personalization"]],
+    ["settings", "make the laptop louder", ["Sound"]],
+    ["settings", "connect my headphones", ["Bluetooth & devices"]],
+    ["settings", "free up some disk space", ["Storage"]],
+    ["settings", "check for new versions of Windows", ["Windows Update"]],
+    ["settings", "join the wifi", ["Network & internet"]],
+    ["settings", "order a pizza", null],
+    ["shop", "show me what I am about to buy", ["Basket, 2 items"]],
+    ["shop", "only show things I can get now", ["In stock only"]],
+    ["shop", "put the running ones in my cart", ["Add Bolt to basket"]],
+    ["shop", "say no to tracking", ["Reject optional cookies"]],
+    ["shop", "how do I send something back", ["Returns policy"]],
+    ["shop", "see more results", ["Next page"]],
+    ["shop", "cancel my flight", null]
+  ]
+}

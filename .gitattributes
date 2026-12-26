@@ -1,0 +1,2 @@
+# The long texts in the code go to the model as they stand, so every checkout has the same line ends.
+* text=auto eol=lf

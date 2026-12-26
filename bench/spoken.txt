@@ -1,0 +1,32 @@
+# What people say to Tasklark, for: dotnet run --project bench/Tasklark.Bench -- voice bench/spoken.txt
+# Each line is read out by every English voice of Windows, at two speeds, clean and with two kinds of noise.
+scroll to the bottom
+open notepad
+open the start menu
+close this tab
+turn on dark mode
+click the second result
+reply to this email
+find invoice on this page
+go back
+save this file
+make the window bigger
+open settings and turn off bluetooth
+search for cheap flights to Lisbon
+press enter
+copy that
+undo
+switch to the calculator
+what does this page say about refunds
+type see you tomorrow at nine
+mute the sound
+open my downloads folder
+press F5
+take me to wikipedia
+add the blue mug to the basket
+put this window on the left
+delete the last photo
+play the next song
+yes
+no
+stop

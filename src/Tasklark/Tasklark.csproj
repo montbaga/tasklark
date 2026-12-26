@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Tasklark.App</RootNamespace>
+    <AssemblyName>Tasklark</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Tasklark.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <!-- WPF reads its DPI setting from the manifest; the warning is for WinForms apps. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <Product>Tasklark</Product>
+    <Description>Local-first computer-use agent for Windows</Description>
+    <Company></Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <ProjectReference Include="..\Tasklark.Core\Tasklark.Core.csproj" />
+    <Resource Include="Tasklark.ico" />
+  </ItemGroup>
+</Project>

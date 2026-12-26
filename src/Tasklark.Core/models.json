@@ -1,0 +1,107 @@
+{
+  "note": "Everything Tasklark downloads, pinned by SHA-256. dest is relative to %LOCALAPPDATA%\\Tasklark. archive: zip, unpacked into dest.",
+  "files": [
+    {
+      "id": "llama-runtime",
+      "group": "model",
+      "name": "llama.cpp b13709 (Vulkan + CPU)",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13709/llama-b13709-bin-win-vulkan-x64.zip",
+      "sha256": "017e29f2820f69d86201befdb816bce8f1f2cc525ec213b51ead2a826cfb1918",
+      "bytes": 31191866,
+      "archive": "zip",
+      "dest": "runtime/llama-b13709",
+      "check": "runtime/llama-b13709/llama-server.exe",
+      "license": "MIT"
+    },
+    {
+      "id": "gemma-4-e2b",
+      "group": "model",
+      "name": "Gemma 4 E2B (QAT, 4-bit GGUF)",
+      "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/66a399f68ddd113b06dff02fca9523e55465d11d/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+      "sha256": "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
+      "bytes": 2620370976,
+      "dest": "models/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "silero-vad",
+      "group": "voice",
+      "name": "Silero VAD v5",
+      "url": "https://huggingface.co/csukuangfj/vad/resolve/fba88cd2e921609e7675c3aaf51e0b9b295da4bc/silero_vad_v5.onnx",
+      "sha256": "6b99cbfd39246b6706f98ec13c7c50c6b299181f2474fa05cbc8046acc274396",
+      "bytes": 2313101,
+      "dest": "models/voice/silero_vad_v5.onnx",
+      "license": "MIT"
+    },
+    {
+      "id": "parakeet-encoder",
+      "group": "voice",
+      "name": "Parakeet TDT 0.6B v3 int8: encoder",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/encoder.int8.onnx",
+      "sha256": "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f",
+      "bytes": 653312901,
+      "dest": "models/voice/parakeet/encoder.int8.onnx",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "parakeet-decoder",
+      "group": "voice",
+      "name": "Parakeet TDT 0.6B v3 int8: decoder",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/decoder.int8.onnx",
+      "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+      "bytes": 11845274,
+      "dest": "models/voice/parakeet/decoder.int8.onnx",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "parakeet-joiner",
+      "group": "voice",
+      "name": "Parakeet TDT 0.6B v3 int8: joiner",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/joiner.int8.onnx",
+      "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+      "bytes": 6355277,
+      "dest": "models/voice/parakeet/joiner.int8.onnx",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "parakeet-tokens",
+      "group": "voice",
+      "name": "Parakeet TDT 0.6B v3 int8: tokens",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/tokens.txt",
+      "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+      "bytes": 93939,
+      "dest": "models/voice/parakeet/tokens.txt",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "hindi-ctc",
+      "group": "hindi",
+      "name": "IndicConformer Hindi int8",
+      "url": "https://huggingface.co/daxpatel235/sherpa-onnx-indicconformer-hi-ctc-int8/resolve/a8ffc1367991f55519533c4f83f5bc383a7a35a4/model.int8.onnx",
+      "sha256": "00da0b531b40ca5e85047d228be4737d3d2b2a7c3b02cb47b43c74a512a7db3e",
+      "bytes": 137507239,
+      "dest": "models/voice/hindi/model.int8.onnx",
+      "license": "MIT"
+    },
+    {
+      "id": "hindi-tokens",
+      "group": "hindi",
+      "name": "IndicConformer Hindi int8: tokens",
+      "url": "https://huggingface.co/daxpatel235/sherpa-onnx-indicconformer-hi-ctc-int8/resolve/a8ffc1367991f55519533c4f83f5bc383a7a35a4/tokens.txt",
+      "sha256": "152e58dc9469feb8f74fb006245616ad7cd91b3f7a5ace72ec53f970db10c981",
+      "bytes": 2700,
+      "dest": "models/voice/hindi/tokens.txt",
+      "license": "MIT"
+    },
+    {
+      "id": "whisper-turbo",
+      "group": "whisper",
+      "name": "Whisper large-v3-turbo q5",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "bytes": 574041195,
+      "dest": "models/voice/whisper/ggml-large-v3-turbo-q5_0.bin",
+      "license": "MIT"
+    }
+  ]
+}

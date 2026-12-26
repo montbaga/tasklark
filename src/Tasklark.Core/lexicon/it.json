@@ -1,0 +1,418 @@
+{
+  "more": ["carica altro", "mostra altro", "mostra tutto"],
+  "code": "it",
+  "name": "Italiano",
+  "say": {
+    "scroll.down": [
+      "(scorri|vai) [un po'] (in basso|verso il basso|giù)"
+    ],
+    "scroll.up": [
+      "(scorri|vai) [un po'] (in alto|verso l'alto|su)"
+    ],
+    "scroll.end": [
+      "(vai|scorri) (alla fine|fino in fondo)"
+    ],
+    "scroll.start": [
+      "(vai|scorri) (all'inizio|fino in cima)"
+    ],
+    "again": [
+      "ancora",
+      "di nuovo",
+      "continua"
+    ],
+    "stop": [
+      "fermati",
+      "ferma",
+      "annulla",
+      "aspetta",
+      "basta"
+    ],
+    "key.new_tab": [
+      "(apri|aprire) (una nuova scheda|un'altra scheda)",
+      "nuova scheda"
+    ],
+    "key.close_tab": [
+      "(chiudi|chiudere) (questa|la) scheda"
+    ],
+    "key.next_tab": [
+      "[vai alla] scheda successiva"
+    ],
+    "key.prev_tab": [
+      "[vai alla] scheda precedente"
+    ],
+    "key.back": [
+      "[torna|vai] indietro"
+    ],
+    "key.forward": [
+      "[vai] avanti"
+    ],
+    "key.reload": [
+      "(ricarica|aggiorna) [la pagina]"
+    ],
+    "key.zoom_in": [
+      "(ingrandisci) [la pagina]"
+    ],
+    "key.zoom_out": [
+      "(rimpicciolisci) [la pagina]"
+    ],
+    "key.undo": [
+      "annulla (questo|l'ultima azione)"
+    ],
+    "key.redo": [
+      "ripristina",
+      "ripeti"
+    ],
+    "key.copy": [
+      "copia [questo|la selezione]"
+    ],
+    "key.paste": [
+      "incolla [qui|questo]"
+    ],
+    "key.select_all": [
+      "seleziona tutto"
+    ],
+    "key.save": [
+      "salva [questo|il file|il documento]"
+    ],
+    "place.maximize": [
+      "(ingrandisci|massimizza) (la|questa) finestra"
+    ],
+    "place.minimize": [
+      "(riduci|minimizza) (la|questa) finestra"
+    ],
+    "place.left": ["(metti|sposta) (la|questa) finestra a sinistra"],
+    "place.right": ["(metti|sposta) (la|questa) finestra a destra"],
+    "place.restore": ["ripristina (la|questa) finestra", "rimetti (la|questa) finestra com'era"],
+    "place.bigger": ["ingrandisci [un po'] (la|questa) finestra", "rendi (la|questa) finestra più grande"],
+    "place.smaller": ["rimpicciolisci [un po'] (la|questa) finestra", "rendi (la|questa) finestra più piccola"],
+    "close.window": [
+      "(chiudi|chiudere) (questa|la) finestra"
+    ],
+    "quit.app": [
+      "(chiudi|esci da) [il|la|lo] {app}"
+    ],
+    "point": [
+      "(dov'è|dove si trova|dove sono) {what}"
+    ],
+    "do.search": [
+      "(cerca|cercare) {text}"
+    ],
+    "do.click": [
+      "(clicca su|clicca|premi|fai clic su|tocca) [il pulsante|il|la|lo] {what}"
+    ],
+    "do.fill": [
+      "(scrivi|inserisci) {text} nel campo {field}"
+    ],
+    "type": [
+      "(scrivi|digita) {text}"
+    ],
+    "open": [
+      "(apri|avvia|vai a|passa a) [il|la|lo|i|le|mia|mio] {app}"
+    ],
+    "switch.on": [
+      "(attiva|accendi|abilita) [il|la|lo] {what}"
+    ],
+    "switch.off": [
+      "(disattiva|spegni|disabilita) [il|la|lo] {what}"
+    ]
+  },
+  "verbs": [
+    "apri",
+    "avvia",
+    "vai",
+    "passa",
+    "chiudi",
+    "esci",
+    "clicca",
+    "premi",
+    "fai",
+    "tocca",
+    "scrivi",
+    "digita",
+    "inserisci",
+    "cerca",
+    "scorri",
+    "copia",
+    "incolla",
+    "salva",
+    "attiva",
+    "disattiva",
+    "accendi",
+    "spegni",
+    "invia",
+    "rispondi",
+    "elimina",
+    "cancella",
+    "crea",
+    "aggiungi",
+    "seleziona",
+    "mostra",
+    "leggi",
+    "riassumi",
+    "traduci"
+  ],
+  "typing": [
+    "scrivi",
+    "digita",
+    "di",
+    "rispondi"
+  ],
+  "and": [
+    "e poi",
+    "e dopo",
+    "e",
+    "poi",
+    "dopo"
+  ],
+  "before": [
+    "per favore",
+    "ehi",
+    "ciao",
+    "puoi",
+    "potresti",
+    "voglio che",
+    "vorrei"
+  ],
+  "after": [
+    "per favore",
+    "grazie",
+    "adesso",
+    "ora"
+  ],
+  "yes": [
+    "sì",
+    "va bene",
+    "certo",
+    "d'accordo",
+    "fallo",
+    "procedi",
+    "esatto",
+    "conferma"
+  ],
+  "no": [
+    "no",
+    "no grazie",
+    "non ora",
+    "annulla",
+    "lascia stare"
+  ],
+  "filler": [
+    "ehm",
+    "sì",
+    "no",
+    "allora",
+    "beh",
+    "grazie",
+    "bene"
+  ],
+  "takeback": {
+    "sure": [
+      "no aspetta",
+      "volevo dire",
+      "cioè no"
+    ],
+    "after a pause": [
+      "no",
+      "scusa",
+      "anzi"
+    ],
+    "gives up": [
+      "lascia stare",
+      "lascia perdere",
+      "niente"
+    ]
+  },
+  "ask": [
+    "che",
+    "cosa",
+    "che cosa",
+    "quale",
+    "quali",
+    "quando",
+    "quanto",
+    "quanti",
+    "quante",
+    "come",
+    "chi",
+    "dove",
+    "perché",
+    "riassumi",
+    "spiega",
+    "traduci",
+    "leggimi",
+    "ci sono",
+    "c'è"
+  ],
+  "harm": {
+    "loss": [
+      "elimin*",
+      "cancell*",
+      "svuota (cestino|il cestino|carrello)",
+      "disinstalla",
+      "ripristina impostazioni",
+      "sovrascriv*",
+      "formatta",
+      "non salvare",
+      "scarta",
+      "=blocca"
+    ],
+    "reach": [
+      "invia*",
+      "pubblica*",
+      "condividi*",
+      "=chiama",
+      "=invita",
+      "rispondi a tutti",
+      "=posta"
+    ],
+    "money": [
+      "paga*",
+      "acquista*",
+      "compra*",
+      "ordina*",
+      "conferma ordine",
+      "abbonati",
+      "dona",
+      "=prenota",
+      "trasferisci denaro"
+    ],
+    "access": [
+      "=consenti",
+      "^consenti",
+      "=accetta",
+      "^accetta",
+      "autorizza*",
+      "installa*",
+      "=approva",
+      "=autorizza"
+    ],
+    "session": [
+      "disconnetti",
+      "=esci",
+      "=spegni",
+      "=riavvia",
+      "disdici",
+      "annulla abbonamento",
+      "termina (chiamata|riunione)"
+    ]
+  },
+  "not": [
+    "non"
+  ],
+  "backs out": [
+    "=annulla",
+    "=no",
+    "=chiudi",
+    "=indietro",
+    "^mantieni",
+    "^conserva",
+    "=non ora",
+    "=più tardi",
+    "=aiuto",
+    "=salva",
+    "=rifiuta",
+    "=ignora"
+  ],
+  "said only": [
+    "chiudi",
+    "archivia",
+    "elimina",
+    "cancella",
+    "annulla",
+    "esci",
+    "scarta",
+    "blocca"
+  ],
+  "makes": [
+    "nuovo",
+    "nuova",
+    "aggiungi",
+    "crea",
+    "scrivi",
+    "componi"
+  ],
+  "weighty": [
+    "definitivamente",
+    "permanentemente",
+    "elimin*",
+    "cancell*",
+    "perse",
+    "persi",
+    "perder*",
+    "irreversibile",
+    "pagament*",
+    "acquist*",
+    "invi*",
+    "pubblic*",
+    "riavvi*",
+    "sovrascriv*"
+  ],
+  "secret": [
+    "password",
+    "parola d ordine",
+    "pin",
+    "cvv",
+    "codice di sicurezza",
+    "numero di carta"
+  ],
+  "search": [
+    "cerca*",
+    "ricerca"
+  ],
+  "address": [
+    "barra degli indirizzi",
+    "indirizzo"
+  ],
+  "small": [
+    "il",
+    "lo",
+    "la",
+    "i",
+    "gli",
+    "le",
+    "un",
+    "uno",
+    "una",
+    "di",
+    "del",
+    "della",
+    "dei",
+    "delle",
+    "e",
+    "o",
+    "a",
+    "al",
+    "alla",
+    "in",
+    "nel",
+    "nella",
+    "su",
+    "sul",
+    "sulla",
+    "per",
+    "con",
+    "da",
+    "mio",
+    "mia",
+    "questo",
+    "questa",
+    "quello",
+    "quella",
+    "è",
+    "che"
+  ],
+  "ordinals": {
+    "primo": 1,
+    "prima": 1,
+    "secondo": 2,
+    "seconda": 2,
+    "terzo": 3,
+    "terza": 3,
+    "quarto": 4,
+    "quarta": 4,
+    "quinto": 5,
+    "quinta": 5,
+    "ultimo": -1,
+    "ultima": -1
+  }
+}

@@ -1,0 +1,437 @@
+{
+  "more": ["charger plus", "afficher plus", "voir plus", "tout afficher"],
+  "code": "fr",
+  "name": "Français",
+  "say": {
+    "scroll.down": [
+      "(défile|fais défiler|descends|descendre) [un peu] [vers le bas]",
+      "plus bas"
+    ],
+    "scroll.up": [
+      "(remonte|monte) [un peu]",
+      "(défile|fais défiler) vers le haut",
+      "plus haut"
+    ],
+    "scroll.end": [
+      "(va|descends) (tout en bas|à la fin) [de la page]"
+    ],
+    "scroll.start": [
+      "(va|remonte) (tout en haut|au début) [de la page]"
+    ],
+    "again": [
+      "encore",
+      "encore une fois",
+      "continue"
+    ],
+    "stop": [
+      "arrête",
+      "arrête-toi",
+      "stoppe",
+      "annule",
+      "attends"
+    ],
+    "key.new_tab": [
+      "(ouvre|ouvrir) un (nouvel|autre) onglet",
+      "nouvel onglet"
+    ],
+    "key.close_tab": [
+      "(ferme|fermer) (cet|l'|cet) onglet",
+      "ferme l'onglet"
+    ],
+    "key.next_tab": [
+      "onglet suivant",
+      "[va à] l'onglet suivant"
+    ],
+    "key.prev_tab": [
+      "onglet précédent",
+      "[va à] l'onglet précédent"
+    ],
+    "key.back": [
+      "(retour|reviens|va) [en arrière]",
+      "page précédente"
+    ],
+    "key.forward": [
+      "[va] en avant",
+      "page suivante"
+    ],
+    "key.reload": [
+      "(recharge|actualise|rafraîchis) [la page]"
+    ],
+    "key.zoom_in": [
+      "(agrandis|zoome) [la page]"
+    ],
+    "key.zoom_out": [
+      "(rétrécis|dézoome) [la page]"
+    ],
+    "key.undo": [
+      "(annule ça|défais ça|annuler la dernière action)"
+    ],
+    "key.redo": [
+      "rétablis",
+      "rétablir"
+    ],
+    "key.copy": [
+      "(copie|copier) [ça|la sélection]"
+    ],
+    "key.paste": [
+      "(colle|coller) [ça|ici]"
+    ],
+    "key.select_all": [
+      "(sélectionne|sélectionner) tout",
+      "tout sélectionner"
+    ],
+    "key.save": [
+      "(enregistre|sauvegarde) [ça|le fichier|le document]"
+    ],
+    "place.maximize": [
+      "(maximise|agrandis au maximum) [la|cette] [fenêtre]"
+    ],
+    "place.minimize": [
+      "(minimise|réduis) (la|cette) fenêtre"
+    ],
+    "place.left": ["(mets|déplace) (la|cette) fenêtre à gauche"],
+    "place.right": ["(mets|déplace) (la|cette) fenêtre à droite"],
+    "place.restore": ["restaure (la|cette) fenêtre", "remets (la|cette) fenêtre comme avant"],
+    "place.bigger": ["agrandis [un peu] (la|cette) fenêtre", "rends (la|cette) fenêtre plus grande"],
+    "place.smaller": ["rétrécis [un peu] (la|cette) fenêtre", "rends (la|cette) fenêtre plus petite"],
+    "close.window": [
+      "(ferme|fermer) (cette|la) fenêtre"
+    ],
+    "quit.app": [
+      "(quitte|ferme) [le|la] {app}"
+    ],
+    "point": [
+      "(où est|où sont|montre-moi où est) {what}"
+    ],
+    "do.search": [
+      "(cherche|recherche) {text}"
+    ],
+    "do.click": [
+      "(clique sur|appuie sur|cliquer sur) [le bouton|le|la|les] {what}"
+    ],
+    "do.fill": [
+      "(écris|tape|saisis) {text} dans le champ {field}"
+    ],
+    "type": [
+      "(écris|tape|saisis) {text}"
+    ],
+    "open": [
+      "(ouvre|ouvrir|lance|démarre|va sur|passe à) [le|la|les|mon|ma|mes] {app}"
+    ],
+    "switch.on": [
+      "(active|activer|allume) [le|la|les] {what}"
+    ],
+    "switch.off": [
+      "(désactive|désactiver|éteins) [le|la|les] {what}"
+    ]
+  },
+  "verbs": [
+    "ouvre",
+    "lance",
+    "démarre",
+    "va",
+    "passe",
+    "ferme",
+    "quitte",
+    "clique",
+    "appuie",
+    "écris",
+    "tape",
+    "saisis",
+    "cherche",
+    "recherche",
+    "défile",
+    "descends",
+    "remonte",
+    "copie",
+    "colle",
+    "enregistre",
+    "active",
+    "désactive",
+    "envoie",
+    "réponds",
+    "supprime",
+    "efface",
+    "crée",
+    "ajoute",
+    "sélectionne",
+    "montre",
+    "lis",
+    "résume",
+    "traduis",
+    "imprime"
+  ],
+  "typing": [
+    "écris",
+    "tape",
+    "saisis",
+    "dis",
+    "réponds"
+  ],
+  "and": [
+    "et puis",
+    "et ensuite",
+    "et",
+    "puis",
+    "ensuite"
+  ],
+  "before": [
+    "s'il te plaît",
+    "s'il vous plaît",
+    "salut",
+    "peux-tu",
+    "tu peux",
+    "pouvez-vous",
+    "je veux que tu",
+    "je voudrais"
+  ],
+  "after": [
+    "s'il te plaît",
+    "s'il vous plaît",
+    "merci",
+    "maintenant"
+  ],
+  "yes": [
+    "oui",
+    "ouais",
+    "d'accord",
+    "vas-y",
+    "bien sûr",
+    "c'est ça",
+    "ok",
+    "exact",
+    "confirmer"
+  ],
+  "no": [
+    "non",
+    "non merci",
+    "pas maintenant",
+    "annuler",
+    "laisse tomber"
+  ],
+  "filler": [
+    "euh",
+    "oui",
+    "non",
+    "bon",
+    "bah",
+    "ben",
+    "merci",
+    "alors"
+  ],
+  "takeback": {
+    "sure": [
+      "non attends",
+      "je veux dire",
+      "pardon non",
+      "plutôt non"
+    ],
+    "after a pause": [
+      "non",
+      "pardon",
+      "plutôt"
+    ],
+    "gives up": [
+      "laisse tomber",
+      "oublie",
+      "oublie ça"
+    ]
+  },
+  "ask": [
+    "que",
+    "quel",
+    "quelle",
+    "quels",
+    "quelles",
+    "qui",
+    "quand",
+    "où",
+    "comment",
+    "pourquoi",
+    "combien",
+    "est-ce que",
+    "qu'est-ce que",
+    "résume",
+    "explique",
+    "traduis",
+    "lis-moi"
+  ],
+  "harm": {
+    "loss": [
+      "supprim*",
+      "effac*",
+      "vider la corbeille",
+      "désinstaller",
+      "réinitialiser",
+      "écraser",
+      "formater",
+      "ne pas enregistrer",
+      "=abandonner",
+      "=bloquer"
+    ],
+    "reach": [
+      "envoyer",
+      "=envoie",
+      "publier",
+      "partager",
+      "=appeler",
+      "=inviter",
+      "=poster",
+      "répondre à tous",
+      "soumettre"
+    ],
+    "money": [
+      "payer",
+      "acheter",
+      "commander",
+      "passer la commande",
+      "confirmer la commande",
+      "s abonner",
+      "faire un don",
+      "=réserver",
+      "virer",
+      "effectuer un virement"
+    ],
+    "access": [
+      "=autoriser",
+      "^autoriser",
+      "=accepter",
+      "^tout accepter",
+      "^accepter",
+      "=installer",
+      "^installer",
+      "=approuver",
+      "=faire confiance"
+    ],
+    "session": [
+      "se déconnecter",
+      "déconnexion",
+      "éteindre",
+      "=redémarrer",
+      "résilier",
+      "se désabonner",
+      "=quitter",
+      "raccrocher"
+    ]
+  },
+  "not": [
+    "ne pas",
+    "ne",
+    "pas"
+  ],
+  "backs out": [
+    "=annuler",
+    "=non",
+    "=fermer",
+    "=retour",
+    "^conserver",
+    "^garder",
+    "=plus tard",
+    "=pas maintenant",
+    "=aide",
+    "=enregistrer",
+    "=refuser",
+    "=ignorer"
+  ],
+  "said only": [
+    "fermer",
+    "archiver",
+    "supprimer",
+    "effacer",
+    "annuler",
+    "quitter",
+    "abandonner",
+    "bloquer"
+  ],
+  "makes": [
+    "nouveau",
+    "nouvelle",
+    "nouvel",
+    "ajouter",
+    "créer",
+    "rédiger",
+    "composer"
+  ],
+  "weighty": [
+    "définitivement",
+    "supprim*",
+    "effac*",
+    "perdu*",
+    "perdre",
+    "irréversible",
+    "pay*",
+    "achat*",
+    "envoy*",
+    "publi*",
+    "redémarr*",
+    "désinstall*",
+    "écras*"
+  ],
+  "secret": [
+    "mot de passe",
+    "code secret",
+    "pin",
+    "cvv",
+    "code de sécurité",
+    "numéro de carte"
+  ],
+  "search": [
+    "recherch*",
+    "chercher",
+    "rechercher"
+  ],
+  "address": [
+    "barre d adresse",
+    "adresse"
+  ],
+  "small": [
+    "le",
+    "la",
+    "les",
+    "l",
+    "un",
+    "une",
+    "des",
+    "du",
+    "de",
+    "d",
+    "et",
+    "ou",
+    "à",
+    "au",
+    "aux",
+    "en",
+    "dans",
+    "sur",
+    "pour",
+    "avec",
+    "par",
+    "mon",
+    "ma",
+    "mes",
+    "ton",
+    "ta",
+    "ce",
+    "cet",
+    "cette",
+    "ces",
+    "est",
+    "sont",
+    "je",
+    "tu",
+    "il",
+    "que"
+  ],
+  "ordinals": {
+    "premier": 1,
+    "première": 1,
+    "deuxième": 2,
+    "second": 2,
+    "seconde": 2,
+    "troisième": 3,
+    "quatrième": 4,
+    "cinquième": 5,
+    "dernier": -1,
+    "dernière": -1
+  }
+}

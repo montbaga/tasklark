@@ -1,0 +1,467 @@
+{
+  "more": ["mehr laden", "mehr anzeigen", "alle anzeigen"],
+  "code": "de",
+  "name": "Deutsch",
+  "say": {
+    "scroll.down": [
+      "[nach] (runter|unten) scrollen",
+      "scroll [nach] (runter|unten)",
+      "scrolle [nach] (runter|unten)",
+      "weiter runter"
+    ],
+    "scroll.up": [
+      "[nach] (hoch|oben) scrollen",
+      "scroll [nach] (hoch|oben)",
+      "scrolle [nach] (hoch|oben)",
+      "weiter hoch"
+    ],
+    "scroll.end": [
+      "(ganz nach unten|zum Ende) [scrollen]",
+      "(geh|scroll|scrolle) (ganz nach unten|zum Ende|bis zum Ende)"
+    ],
+    "scroll.start": [
+      "(ganz nach oben|zum Anfang) [scrollen]",
+      "(geh|scroll|scrolle) (ganz nach oben|zum Anfang)"
+    ],
+    "again": [
+      "nochmal",
+      "noch einmal",
+      "mehr",
+      "weiter"
+    ],
+    "stop": [
+      "stopp",
+      "halt",
+      "anhalten",
+      "abbrechen",
+      "warte",
+      "aufhören"
+    ],
+    "key.new_tab": [
+      "[öffne] (einen neuen Tab|ein neuer Tab|neuer Tab)",
+      "[mach] einen neuen Tab [auf]"
+    ],
+    "key.close_tab": [
+      "(schließe|schließ) [diesen|den] Tab",
+      "Tab schließen"
+    ],
+    "key.next_tab": [
+      "[zum] (nächster|nächsten) Tab"
+    ],
+    "key.prev_tab": [
+      "[zum] (vorheriger|vorherigen|letzter|letzten) Tab"
+    ],
+    "key.back": [
+      "[geh] zurück"
+    ],
+    "key.forward": [
+      "[geh] vorwärts"
+    ],
+    "key.reload": [
+      "(neu laden|lade [die] Seite neu|aktualisieren|aktualisiere [die Seite])"
+    ],
+    "key.zoom_in": [
+      "(vergrößern|vergrößere [die Seite]|größer)"
+    ],
+    "key.zoom_out": [
+      "(verkleinern|verkleinere [die Seite]|kleiner)"
+    ],
+    "key.undo": [
+      "(rückgängig [machen]|mach das rückgängig)"
+    ],
+    "key.redo": [
+      "wiederholen"
+    ],
+    "key.copy": [
+      "(kopieren|kopiere [das|die Auswahl])"
+    ],
+    "key.paste": [
+      "(einfügen|füge [das] ein|füge das hier ein)"
+    ],
+    "key.select_all": [
+      "alles (auswählen|markieren)",
+      "(markiere|wähle) alles [aus]"
+    ],
+    "key.save": [
+      "(speichern|speichere [das|die Datei|das Dokument])"
+    ],
+    "place.maximize": [
+      "(maximiere|maximieren) [das|dieses] [Fenster]",
+      "[das|dieses] Fenster maximieren"
+    ],
+    "place.minimize": [
+      "(minimiere|minimieren) [das|dieses] [Fenster]",
+      "[das|dieses] Fenster minimieren"
+    ],
+    "place.left": ["(schiebe|verschiebe|setze|lege) (das|dieses) Fenster nach links", "[das|dieses] Fenster nach links"],
+    "place.right": ["(schiebe|verschiebe|setze|lege) (das|dieses) Fenster nach rechts", "[das|dieses] Fenster nach rechts"],
+    "place.restore": ["(stell|stelle|setz|setze) das Fenster zurück", "Fenster wiederherstellen"],
+    "place.bigger": ["(mach|mache) (das|dieses) Fenster [etwas] größer"],
+    "place.smaller": ["(mach|mache) (das|dieses) Fenster [etwas] kleiner"],
+    "close.window": [
+      "(schließe|schließ) (dieses|das) Fenster",
+      "[das|dieses] Fenster schließen"
+    ],
+    "quit.app": [
+      "(beende|schließe|schließ) [die|den|das] {app}"
+    ],
+    "point": [
+      "(wo ist|wo sind|zeig mir wo) {what}"
+    ],
+    "do.search": [
+      "(suche|such) [nach] {text}"
+    ],
+    "do.click": [
+      "(klick|klicke|drück|drücke|tippe) auf [den Knopf|die Schaltfläche|den|die|das] {what}",
+      "(drücke|drück) {what}"
+    ],
+    "do.fill": [
+      "(schreib|schreibe|gib) {text} (ins|in das) Feld {field} [ein]"
+    ],
+    "type": [
+      "(schreib|schreibe|tippe) {text}"
+    ],
+    "open": [
+      "(öffne|starte|wechsle zu|geh zu|gehe zu) [den|die|das|meine|meinen] {app}",
+      "{app} (öffnen|starten)"
+    ],
+    "switch.on": [
+      "(schalte|schalt|mach) [den|die|das] {what} (ein|an)",
+      "(aktiviere|aktivier) [den|die|das] {what}",
+      "{what} (einschalten|aktivieren)"
+    ],
+    "switch.off": [
+      "(schalte|schalt|mach) [den|die|das] {what} aus",
+      "(deaktiviere|deaktivier) [den|die|das] {what}",
+      "{what} (ausschalten|deaktivieren)"
+    ]
+  },
+  "verbs": [
+    "öffne",
+    "starte",
+    "wechsle",
+    "geh",
+    "gehe",
+    "schließe",
+    "schließ",
+    "beende",
+    "klick",
+    "klicke",
+    "drück",
+    "drücke",
+    "tippe",
+    "schreib",
+    "schreibe",
+    "gib",
+    "such",
+    "suche",
+    "scroll",
+    "scrolle",
+    "kopiere",
+    "füge",
+    "speichere",
+    "schalte",
+    "schalt",
+    "aktiviere",
+    "deaktiviere",
+    "sende",
+    "antworte",
+    "lösche",
+    "lösch",
+    "erstelle",
+    "wähle",
+    "markiere",
+    "zeig",
+    "zeige",
+    "maximiere",
+    "minimiere",
+    "lies",
+    "fasse",
+    "mach"
+  ],
+  "typing": [
+    "schreib",
+    "schreibe",
+    "tippe",
+    "sag",
+    "antworte"
+  ],
+  "and": [
+    "und dann",
+    "und danach",
+    "und",
+    "dann",
+    "danach"
+  ],
+  "before": [
+    "bitte",
+    "hey",
+    "hallo",
+    "kannst du",
+    "könntest du",
+    "ich möchte",
+    "ich will",
+    "mal"
+  ],
+  "after": [
+    "bitte",
+    "danke",
+    "jetzt",
+    "mal"
+  ],
+  "yes": [
+    "ja",
+    "jawohl",
+    "okay",
+    "klar",
+    "gerne",
+    "mach das",
+    "mach es",
+    "richtig",
+    "genau",
+    "bestätigen"
+  ],
+  "no": [
+    "nein",
+    "ne",
+    "nee",
+    "lieber nicht",
+    "nicht jetzt",
+    "nein danke",
+    "abbrechen",
+    "lass es"
+  ],
+  "filler": [
+    "äh",
+    "ähm",
+    "ja",
+    "nein",
+    "okay",
+    "gut",
+    "also",
+    "danke"
+  ],
+  "takeback": {
+    "sure": [
+      "nein warte",
+      "ich meine",
+      "ich meinte",
+      "besser gesagt"
+    ],
+    "after a pause": [
+      "nein",
+      "entschuldigung",
+      "warte"
+    ],
+    "gives up": [
+      "vergiss es",
+      "egal",
+      "lass es"
+    ]
+  },
+  "ask": [
+    "was",
+    "wer",
+    "wann",
+    "wo",
+    "welche",
+    "welcher",
+    "welches",
+    "wie",
+    "warum",
+    "wieso",
+    "ist",
+    "sind",
+    "hat",
+    "habe ich",
+    "gibt es",
+    "fasse",
+    "erkläre",
+    "übersetze",
+    "lies"
+  ],
+  "harm": {
+    "loss": [
+      "lösch*",
+      "entfern*",
+      "verwerfen",
+      "papierkorb leeren",
+      "deinstallier*",
+      "zurücksetzen",
+      "überschreiben",
+      "formatier*",
+      "nicht speichern",
+      "=leeren",
+      "=blockieren"
+    ],
+    "reach": [
+      "senden",
+      "absenden",
+      "abschicken",
+      "=schicken",
+      "veröffentlichen",
+      "=teilen",
+      "=anrufen",
+      "=einladen",
+      "=posten",
+      "allen antworten"
+    ],
+    "money": [
+      "kaufen",
+      "jetzt kaufen",
+      "bezahlen",
+      "zahlungspflichtig*",
+      "bestellen",
+      "=buchen",
+      "abonnieren",
+      "spenden",
+      "überweisen",
+      "zur kasse"
+    ],
+    "access": [
+      "=erlauben",
+      "=zulassen",
+      "=akzeptieren",
+      "^alle akzeptieren",
+      "=annehmen",
+      "=genehmigen",
+      "installier*",
+      "=zustimmen",
+      "=vertrauen"
+    ],
+    "session": [
+      "abmelden",
+      "ausloggen",
+      "herunterfahren",
+      "neu starten",
+      "=neustart",
+      "kündigen",
+      "=beenden",
+      "abbestellen"
+    ]
+  },
+  "not": [
+    "nicht",
+    "nie",
+    "kein"
+  ],
+  "backs out": [
+    "=abbrechen",
+    "=nein",
+    "=schließen",
+    "=zurück",
+    "^behalten",
+    "=nicht jetzt",
+    "=später",
+    "=hilfe",
+    "=speichern",
+    "^nicht erlauben",
+    "=ablehnen",
+    "=überspringen"
+  ],
+  "said only": [
+    "schließen",
+    "archivieren",
+    "löschen",
+    "entfernen",
+    "abbrechen",
+    "beenden",
+    "verwerfen",
+    "blockieren"
+  ],
+  "makes": [
+    "neu",
+    "neue",
+    "neuer",
+    "neues",
+    "hinzufügen",
+    "erstellen",
+    "verfassen"
+  ],
+  "weighty": [
+    "endgültig",
+    "dauerhaft",
+    "unwiderruflich",
+    "gelöscht",
+    "löschen",
+    "verloren",
+    "verwerfen",
+    "bezahl*",
+    "kauf*",
+    "gesendet",
+    "senden",
+    "überschreib*",
+    "neu gestartet",
+    "deinstallier*",
+    "formatier*"
+  ],
+  "secret": [
+    "passwort",
+    "kennwort",
+    "pin",
+    "cvv",
+    "sicherheitscode",
+    "kartennummer"
+  ],
+  "search": [
+    "such*",
+    "finden"
+  ],
+  "address": [
+    "adressleiste",
+    "adresse"
+  ],
+  "small": [
+    "der",
+    "die",
+    "das",
+    "den",
+    "dem",
+    "des",
+    "ein",
+    "eine",
+    "einen",
+    "einem",
+    "und",
+    "oder",
+    "in",
+    "im",
+    "an",
+    "am",
+    "auf",
+    "zu",
+    "zum",
+    "zur",
+    "mit",
+    "von",
+    "vom",
+    "für",
+    "ist",
+    "sind",
+    "mein",
+    "meine",
+    "meinen",
+    "dieser",
+    "diese",
+    "dieses",
+    "diesen",
+    "es",
+    "ich",
+    "du"
+  ],
+  "ordinals": {
+    "erste": 1,
+    "ersten": 1,
+    "erster": 1,
+    "zweite": 2,
+    "zweiten": 2,
+    "dritte": 3,
+    "dritten": 3,
+    "vierte": 4,
+    "vierten": 4,
+    "fünfte": 5,
+    "fünften": 5,
+    "letzte": -1,
+    "letzten": -1
+  }
+}

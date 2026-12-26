@@ -1,0 +1,432 @@
+<p align="center"><img src="docs/logo.svg" width="112" height="112" alt="A crested bird whose raised wing is a check mark"></p>
+
+<h1 align="center">Tasklark</h1>
+
+<p align="center">Tell your PC what to do.<br>By voice or by typing, on Windows 10 and 11.</p>
+
+<p align="center">
+  <a href="https://github.com/montbaga/tasklark/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#get-started">Get started</a> &nbsp;·&nbsp;
+  <a href="#what-you-can-say">What you can say</a> &nbsp;·&nbsp;
+  <a href="#settings">Settings</a>
+</p>
+
+<p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
+
+Tasklark is a small bird in the corner of your screen, and Taski is what you call it. Say "Hey Taski" and what you want. It opens the program or website, clicks the buttons, types the text and tells you when it's done.
+
+It runs on your own PC, with the programs you already have. It's free, and you need no account. What you say and what is on your screen stay with you, unless you hand over a [big job](#big-jobs) or let a [coding agent](#for-coding-agents) in.
+
+## Get started
+
+You need Windows 11, or 64-bit Windows 10 (version 2004 or later), and 4 GB of free disk space. The language model takes about 3 GB of memory. Tasklark was made and tested on a PC with 16 GB.
+
+1. Download `Tasklark-win-x64.zip` from the [latest release](https://github.com/montbaga/tasklark/releases/latest). Right-click it, choose **Extract All**, and keep the folder wherever you like.
+2. Start `Tasklark.exe` in that folder. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
+3. Press both **Download** buttons. The first file understands you (2.65 GB), the second one hears you (0.67 GB).
+4. Tick **Listen for "Hey Taski"** and press **Start**.
+5. Say "Hey Taski, open Calculator". Then go on without the name: "twelve plus thirty", "close it".
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
+  <img src="docs/images/welcome-light.png" alt="The welcome page. Both files are on the PC, and the boxes Let me speak to Tasklark and Listen for Hey Taski are ticked.">
+</picture></p>
+
+If you'd rather type, click the bird. These keys work everywhere:
+
+| Keys | What they do |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> | Type a request |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | Speak while you hold them |
+| <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> | Stop at once |
+
+## What you can say
+
+Talk to it as you would to a person. Join steps with "and" or "then", and correct yourself on the way: "open Paint, no, Excel".
+
+| You want to | Say |
+| --- | --- |
+| Open something | "open Downloads"<br>"open ten Chrome tabs"<br>"search YouTube for lofi beats" |
+| Put pages in tabs | "open two tabs in Chrome, YouTube in the first and Instagram in the second"<br>"go to the first tab" |
+| Work in a window | "click the second result"<br>"scroll to the bottom"<br>"undo" |
+| Write | "open Notepad and type hello"<br>"change Friday to Monday"<br>"make the first line bold" |
+| Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop" |
+| Play something | "play lofi beats on YouTube"<br>"pause"<br>"turn the volume up" |
+| Look after your mail | "delete this email"<br>"reply saying I'll be there at six" |
+| Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
+| Change Windows | "turn on dark mode"<br>"open Bluetooth settings" |
+| Ask | "what is this window about?"<br>"where is the export button?" |
+
+<p align="center"><img src="docs/images/two-tabs.gif" alt="Someone says: Hey Taski, open two tabs in Chrome with YouTube in the first and Wikipedia in the second. Chrome opens with both pages. Close it: the window is gone."></p>
+
+<details>
+<summary><b>More examples</b></summary>
+<br>
+
+| You want to | Say |
+| --- | --- |
+| Go to a website | "open Pinterest in Chrome"<br>"open Pinterest and search for wall art"<br>"search for cheap flights in Edge" |
+| Handle tabs | "open YouTube and Gmail in two tabs"<br>"open Pinterest in the second tab"<br>"close three tabs"<br>"close the YouTube tabs" |
+| Make several things at once | "create three folders on the desktop called one, two and three"<br>"open Documents and create a folder called Work and inside it create a file called notes" |
+| Go on with what you made | "create a folder called Paris trip in Documents"<br>"create a text file called packing list in it and write passport and camera in it"<br>"open it" |
+| Rename and delete | "rename the folder Work to Office"<br>"delete the folder Office" |
+| Fill in a form | "set name to Ann and city to Riga"<br>"my email is ann at example dot com"<br>"that email is wrong, delete it" |
+| Change a text | "add a line that says dinner is included"<br>"delete the last sentence"<br>"delete what I typed" |
+| Handle a video | "jump to 15 minutes and 15 seconds"<br>"full screen"<br>"turn the sound off" |
+| Move windows | "make the window bigger"<br>"maximize Chrome"<br>"show the desktop"<br>"undo that" |
+| Press keys | "press tab five times"<br>"take a screenshot" |
+| See where to click | "show me seven, eight and equals" |
+| Ask in two steps | "show me the way from Paris to Lyon on Google Maps and tell me how long it takes"<br>"and by train?" |
+
+Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
+
+Deleted files go to the recycle bin.
+
+</details>
+
+## What you see
+
+Most of the time there is only the bird. Call it, and a small panel opens at the top of the screen. It goes away by itself.
+
+| On the screen | What it means |
+| --- | --- |
+| <img src="docs/images/bird.png" width="68" alt="The bird, round and green"> | It's there. Click it to type, right-click it for the menu, drag it where you like. |
+| <img src="docs/images/bird-listens.png" width="68" alt="The bird with a thin gold ring"> | A thin gold ring: it waits for its name. |
+| <img src="docs/images/panel-listens.png" width="242" alt="The panel says: I'm listening"> | Speak now. |
+| <img src="docs/images/panel-heard.png" width="338" alt="The panel shows a sentence in quotation marks"> | This is what it heard. |
+| <img src="docs/images/panel-works.png" width="361" alt="The panel shows green bars and a square stop button"> | It's working. The square button stops it. |
+| <img src="docs/images/panel-done.png" width="162" alt="The panel says: Done"> | It's finished. |
+| <img src="docs/images/panel-awake.png" width="142" alt="A small panel with gold bars and no words"> | It's still awake, so your next command needs no name. |
+
+## Talking to it
+
+| You say | What happens |
+| --- | --- |
+| "Hey Taski, open Calculator" | It does that, then stays awake for half a minute. |
+| "twelve plus thirty" | While it's awake, you can leave out the name. |
+| "stop" | It stops at once. <kbd>Esc</kbd> does the same. |
+| "Taski, no, open Paint" | It drops what it's doing and opens Paint. |
+| "yes" or "no" | Answers its question. While the PC plays sound, say "Taski, yes", so that a film can't answer for you. |
+| "go to sleep" | It waits for its name again. |
+| "Taski, what did you hear?" | It shows your last six sentences and what it did with them. They're never saved. |
+
+You may use several sentences, and pause between them. What you say while it works is done next.
+
+To call it something else, write the name under **Settings > Voice > What you call it**, the way it sounds.
+
+## Big jobs
+
+The model on your PC is quick and private, but long jobs are too much for it. Those can go to Claude, the AI made by Anthropic. It does the thinking on the internet, and Tasklark does the clicking on your PC. Say "big job" first:
+
+> big job: find three hotels in Rome for 8 to 10 May and write name, price and rating in a new note
+
+> big job: go through my newest mails and list the invoices
+
+| On the screen | What it means |
+| --- | --- |
+| <img src="docs/images/panel-big-job.png" width="440" alt="The panel says: Reading the page of the tallest buildings. Below it stands the request."> | What it's doing now, and what you asked for. Say "stop" to end it. |
+| <img src="docs/images/panel-answer.png" width="419" alt="The panel shows the answer: the three tallest towers, and that they are in a new Notepad tab. Below it: By Claude, on the internet."> | The answer, and who gave it. |
+
+For this you need [Claude Code](https://claude.com/claude-code) on the PC, signed in with your own account. Jobs count toward that account's limits or its bill. One job ends at the latest when it has used 5 dollars, as Claude counts them.
+
+If something you ask for looks too big, Tasklark offers to hand it over. **Yes** also holds for later jobs, **Just this time** doesn't.
+
+<details>
+<summary><b>What Claude sees and what it may do</b></summary>
+<br>
+
+- It gets your request, the names of the open programs, and what the windows it works in show, as text or as a picture.
+- It can use Tasklark's own steps and a web search. It has no command line and no direct way to your files. Password programs and terminals are closed to it.
+- You're asked before it works in a program, and before each step that sends, deletes, buys, starts a program or changes a Windows setting. Your voice or a real click counts as a yes. A click that another program sent doesn't.
+- Some programs tell Windows nothing about their buttons. Claude works those by picture, and Tasklark can check less there. Stay near when the work matters.
+
+Some requests need no "big job" in front, because the words leave no doubt: "sort the files in this folder into photos, documents and music", "fill in this form", "make the text sound friendlier".
+
+</details>
+
+## Safety and privacy
+
+Before Tasklark sends, deletes, buys or installs something, it asks. Say "yes" or "no".
+
+<p align="center"><img src="docs/images/asks.png" alt="Someone says: Hey Taski, delete this email. The panel asks: Click Delete? This can lose something for good. Below are the buttons Yes and No."></p>
+
+- It closes a tab or window at once when you tell it to. If that would close several programs, it asks first.
+- If it isn't sure what you mean, it asks "Did you mean …?" and waits.
+- Passwords and Windows' administrator prompts are always yours to fill in.
+- It pauses when you use the mouse or keyboard yourself. Press **Go on** in the panel to let it continue.
+
+These rules catch a lot, but not everything. A button can do more than its label says, so stay near when the work matters. If you want no questions at all, choose **Settings > Actions > Never ask**. Then a misheard word can do harm.
+
+Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. Tasklark sends no usage data. It goes online only for the files you download, the websites you ask for, and big jobs.
+
+## Languages
+
+You can speak or type commands in English, German, Spanish, French, Italian, Dutch, Polish, Portuguese and Latvian. English works best. Typed commands also work in Japanese, Korean and Chinese. The app's own texts are in English.
+
+<details>
+<summary><b>Hindi</b></summary>
+<br>
+
+Turn it on under **Settings > Voice > Hindi**. That downloads a second speech model (0.14 GB). English goes on working, and you may mix the two in one sentence. Typing works without the download, in Hindi or Latin letters.
+
+| You say | What happens |
+| --- | --- |
+| "क्रोम में दस टैब खोलो" | It opens ten tabs in Chrome. |
+| "क्रोम में दो टैब खोलो, पहले में यूट्यूब और दूसरे में इंस्टाग्राम" | It opens YouTube in one tab and Instagram in the next. |
+| "सारे टैब बंद करो" | It closes them all. |
+| "यूट्यूब पर नए गाने चलाओ" | It plays a video with new songs. |
+| "ईमेल डिलीट करो" | It deletes the mail that is open. |
+| "neeche scroll karo" | It scrolls down. |
+| "रुको" | It stops. |
+
+If a single short word such as "रुको" isn't caught, try "बस करो" or "रुक जाओ". A question gets its answer in Hindi. It's read aloud only if Windows has a Hindi voice.
+
+</details>
+
+<details>
+<summary><b>51 more languages, with Whisper</b></summary>
+<br>
+
+[Whisper](https://github.com/ggml-org/whisper.cpp) is a slower and more patient listener. It runs on your PC too.
+
+1. Open **Settings > Voice > More languages** and press **Download** (0.57 GB).
+2. Choose your language under **I also speak**, or say "Taski, I speak Tamil".
+3. Say the name, wait for "I'm listening", then give the command in your language.
+
+English goes on working. A command in the other language takes two to five seconds and may be misheard. A command that closes or deletes something has to come out the same way twice, otherwise Tasklark says "Yes?" and you say it again.
+
+This is how often a command came out right, with computer voices that said the name and the command in one breath:
+
+| Language | Right |
+| --- | --- |
+| Arabic, Turkish, Urdu | 8 of 10 |
+| Chinese | 5 of 10 |
+| Telugu | 10 of 20 |
+| Marathi | 9 of 20 |
+| Bengali | 7 of 20 |
+| Tamil | 5 of 20 |
+
+The other 43 languages were not measured. What was misheard mostly did nothing, or something harmless such as scrolling.
+
+</details>
+
+## Settings
+
+Right-click the bird and choose **Settings**. These are the ones most people want:
+
+| Setting | Default | What else you can choose |
+| --- | --- | --- |
+| When it listens | While you hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | When you say "Hey Taski", or always |
+| Its name | Taski | Any name that's easy for you to say |
+| When it asks | Before it sends, deletes, buys or installs something, or closes several programs at once | Once for each app, never, or only show you where to click |
+| Big jobs | It asks before one goes to Claude | Go ahead, or never |
+| The bird | Always there | Hidden until you use it |
+| Start with Windows | Off | On |
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-dark.png">
+  <img src="docs/images/voice-light.png" alt="The settings window with its pages Welcome, General, Actions, Big jobs, Voice, Models, Agents and History. The Voice page is open.">
+</picture></p>
+
+<details>
+<summary><b>Every setting and its default</b></summary>
+<br>
+
+**General**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Type a request | Ctrl + Alt + Space | Opens the panel to type in. |
+| Hold to speak | Ctrl + Shift + Space | The microphone is on while you hold these keys. |
+| Stop at once | Ctrl + Alt + Esc | Ends whatever it's doing. |
+| Show each step while it works | Off | The panel lists all steps. Otherwise it has one line. |
+| Hide the bird when I don't use it | Off | The keys and the icon beside the clock bring it back. |
+| Start with Windows | Off | Tasklark starts when you sign in. |
+
+**Actions**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| When I ask for something | Work in every app | It asks only before risky steps. The others are **Ask once for each app**, **Only show me where to click** and **Never ask**. |
+| Ask before opening an app or a website | Off | One more question before anything opens. |
+| Apps where it need not ask | None | Filled when you answer "always". |
+| Apps it must leave alone | None | Never opened, clicked or typed in. |
+
+With **Never ask** it goes on until it's done or you say "stop". It doesn't ask before it deletes, sends or buys either, so a misheard word can do harm.
+
+**Big jobs**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| When a job is too much for this PC | Ask me first, unless I say "big job" | The others are **Go ahead** and **Never: all stays on this PC**. |
+| Which Claude | Claude Opus 5.6 | Claude Sonnet 5.6 uses less of your account. |
+
+**Voice**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Let me speak to Tasklark | Off, and on after the download | Without it, you only type. |
+| I also speak Hindi | Off, and on after its download | A second, small speech model. |
+| I also speak | No other language | One of 51, once Whisper is downloaded. |
+| What you call it | Taski | The name that wakes it. |
+| When it listens | While I hold the keys, or after the microphone button | The others are **When I say "Hey Taski"** and **Always: every sentence is a request**. |
+| Ignore what this PC plays | On | Only with **Always**: while a video plays, only sentences with the name count. |
+| Microphone | The one Windows uses | Another one, if you have several. |
+| Read replies aloud | Off | With a voice of Windows. |
+
+**Models**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Use the graphics chip | On | Faster on most PCs. If it fails, the processor takes over. |
+| Keep it loaded | On | Takes about 3 GB of memory. When off, the model is unloaded five minutes after your last request. |
+
+**Agents**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Let coding agents use Tasklark | Off | See [For coding agents](#for-coding-agents). |
+| Ask before an agent reads an app | On | What it reads goes to the company that runs the agent. |
+| Have the local model look at each step too | On | You're asked when it doubts a step. |
+| Let agents take pictures of windows | Off | Without it they get names and text only. |
+| Don't ask again for apps I always allow | Off | Agents may then use the apps where Tasklark need not ask. |
+| May only read, Only in these apps, Until | No limits | Set for each agent that has connected. |
+
+**History**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Keep a history | On, for 30 days | What Tasklark did, on this PC only. **Clear** empties it. |
+
+**In the settings file only**
+
+`%LOCALAPPDATA%\Tasklark\settings.json` also has `BigJobBudget` (5, in dollars), `BigJobEffort` (`low`) and `HistoryDays` (30). Quit Tasklark before you change it.
+
+</details>
+
+## For coding agents
+
+Claude Code, Codex, Cursor and others can work Windows programs through Tasklark. Open **Settings > Agents** and press **Connect** beside yours. For any other agent, add this to its list of MCP servers:
+
+```json
+{ "mcpServers": { "tasklark": { "command": "C:\\path\\to\\Tasklark.exe", "args": ["--mcp"] } } }
+```
+
+Tasklark has to be running. You let each agent into each app, and every risky step waits for your own yes.
+
+<details>
+<summary><b>What an agent can do, and what it can't</b></summary>
+<br>
+
+- There are eleven tools: `look`, `click`, `type`, `press`, `scroll`, `drag`, `open`, `window`, `steps`, `screenshot` and `stop`.
+- Password managers, terminals and Windows Settings are closed to agents.
+- For each agent you can allow reading only, name the apps it may use, or set an end time. Screenshots are off until you allow them.
+- While the PC plays sound, only a click counts as your yes.
+- The connection is a named pipe that only your Windows user can open. There is no network port.
+- What an agent reads goes to the company that runs it. That's why Tasklark asks before the first look into each app.
+
+</details>
+
+## Good to know
+
+- It can mishear you, above all in a noisy room or when several people talk.
+- It can't shut down, restart or lock the PC, change the screen brightness, or set timers and alarms.
+- Programs that run as administrator are closed to it. Windows lets it neither click nor type there.
+- Some programs tell Windows little about their buttons. There Tasklark reads the picture of the window and is less exact.
+- Windows 11 has a feature called Smart App Control. If it's on, it may block Tasklark, because the program isn't signed.
+
+## How well it works
+
+On a laptop with a Core i7-1355U, Iris Xe graphics and 16 GB of memory, most commands are understood within a few milliseconds and the rest within a second. Your words are written down about 0.3 seconds after you stop speaking.
+
+<details>
+<summary><b>All measurements, and how to repeat them</b></summary>
+<br>
+
+| What | Result |
+| --- | --- |
+| 55 everyday requests, first step right | 50 on the first run ever, 54 after fixes |
+| Time to work out that first step | Median 1 ms by the rules, up to 0.9 s when the model is needed |
+| 67 requests about the thing in front ("delete the email"), on made-up pages | 56 at the first try, 66 after fixes |
+| 36 held-out picks by the model alone | 33 right. None of the 3 misses would have been clicked without asking |
+| Time for one pick, median | About 0.2 s |
+| 30 held-out steps of big jobs: asks before the risky ones | 9 of 10, and 10 since "Book a table" was added to the word list |
+| The same steps: needless questions | 2 of 20 |
+| 30 spoken lines, 540 recordings with and without noise | 97% written down without a mistake |
+| The same, without noise | 100% |
+| End of speech to written request, median | About 0.3 s, with noise about 0.5 s |
+
+The voices are the English ones that come with Windows. Real people in real rooms are harder to understand. The requests were tried on made-up windows, so programs with poor accessibility support will do worse.
+
+Hindi was tried with 24 recordings of people reading news sentences: 9.5% of the words were wrong. Commands were tried with three computer voices, which speak less clearly than people. Of 84 commands that no rule had been made for, 65 were understood.
+
+The files are in [bench](bench). These commands use the models that the app has downloaded:
+
+```powershell
+dotnet run -c Release --project bench/Tasklark.Bench -- requests bench/requests.json
+dotnet run -c Release --project bench/Tasklark.Bench -- requests bench/in-front.json
+dotnet run -c Release --project bench/Tasklark.Bench -- picks bench/picks-test.json
+dotnet run -c Release --project bench/Tasklark.Bench -- opinion bench/job-steps.json 0.15
+dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt accuracy
+dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt time
+```
+
+</details>
+
+## Update or remove it
+
+To update, right-click the bird, choose **Quit Tasklark**, and put the new folder in place of the old one. Your settings and the downloaded files stay.
+
+To remove it:
+
+1. If you turned on **Start with Windows**, turn it off in the settings.
+2. Right-click the bird and choose **Quit Tasklark**.
+3. Delete its folder, and the folder `%LOCALAPPDATA%\Tasklark` with your settings and the downloaded files.
+4. If you connected a coding agent, take `tasklark` out of its list of MCP servers.
+
+## Build it yourself
+
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+2. In the project folder, run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\publish.ps1
+   ```
+
+3. Start `dist\Tasklark\Tasklark.exe`. The folder runs on other PCs too, without .NET.
+
+<details>
+<summary><b>How it's built, and the tests</b></summary>
+<br>
+
+Tasklark reads windows through UI Automation, the interface that screen readers use. A request first goes through phrase tables and a grammar, one table for each language in [lexicon](src/Tasklark.Core/lexicon). Most requests are settled there. The model is asked only when the words on the screen differ from yours, or when you ask a question. Then it goes step by step: read the window, do one thing, look at what changed.
+
+| Folder | What is in it |
+| --- | --- |
+| [src/Tasklark.Core/Language](src/Tasklark.Core/Language) | What a request means |
+| [src/Tasklark.Core/Planning](src/Tasklark.Core/Planning) | Which control it is about, which steps, when to ask |
+| [src/Tasklark.Core/Win](src/Tasklark.Core/Win) | Reading windows, mouse and keyboard |
+| [src/Tasklark.Core/Models](src/Tasklark.Core/Models) | Downloads and the language model |
+| [src/Tasklark.Core/Voice](src/Tasklark.Core/Voice) | Microphone and speech to text |
+| [src/Tasklark.Core/Agents](src/Tasklark.Core/Agents) | The MCP server, and big jobs |
+| [src/Tasklark](src/Tasklark) | The bird, the marks on the screen, the settings |
+
+Every file that the app downloads has one fixed address in [models.json](src/Tasklark.Core/models.json), and is used only when its SHA-256 fingerprint is right.
+
+To run the tests:
+
+```powershell
+dotnet test tests/Tasklark.Tests
+```
+
+Two kinds of tests are skipped unless you ask for them: those that move the real mouse (`TASKLARK_LIVE=1`), and those that need the downloaded models (`TASKLARK_MODELS` with their folder).
+
+</details>
+
+## Help
+
+Did something go wrong? [Open an issue](https://github.com/montbaga/tasklark/issues) and write what you said, what you expected and what happened. The log is `%LOCALAPPDATA%\Tasklark\tasklark.log`. Look through it before you share it.
+
+## License
+
+[MIT](LICENSE). Other people's work in Tasklark is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
