@@ -353,6 +353,16 @@ public sealed class TaskPlan
         return null;
     }
 
+    private List<string> IsOpen(Command.Tell asked, ScreenState screen)
+    {
+        var windows = _desktop.Windows().Where(w => asked.Browser is null || (_keymap.IsBrowser(w.Exe) && (asked.Browser == "browser" || Urls.BrowserOf(w.Exe) == asked.Browser))).ToList();
+        if (asked.What == OpenThing.Windows) return [.. windows.Select(w => w.AppName)];
+        if (asked.What == OpenThing.Programs) return [.. windows.Select(w => w.AppName).Distinct()];
+        // Those of the folders or notes in front, else those of every browser window.
+        return [.. (HasTabs(screen.Window) && !_isBrowser && asked.Browser is null ? [screen.Window] : windows.Where(w => _keymap.IsBrowser(w.Exe)))
+            .SelectMany(w => TabsOf(w.Handle == screen.Window.Handle ? screen : _desktop.Read(w))).Select(t => TabWords.PageOf(t.Label))];
+    }
+
     /// <summary>To a window that is there, before something is done in it.</summary>
     private static Move.Do ToWindow(WindowInfo window) => Do(new Step.OpenApp(new AppRef(window.AppName, WindowsPlaces.WindowPrefix + window.Handle)));
 
@@ -515,6 +525,7 @@ public sealed class TaskPlan
                     _ => Plainly("Nothing is playing."),
                 };
             case Command.Play play: return Listen(job, play, screen);
+            case Command.Tell asked: return new Move.Known(OpenWords.Told(asked, IsOpen(asked, screen)));
             // On a page of a hotel site "find a hotel in Riga" is for its own search field.
             case Command.LookUp when _isBrowser && Job.Read(job.Clause) is { Kind: JobKind.Search } seek:
                 _jobs[_jobs.IndexOf(job)] = _now = seek;

@@ -106,7 +106,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
 | Change Windows | "turn on dark mode"<br>"make the screen brighter"<br>"open Bluetooth settings" |
-| Ask | "what is this window about?"<br>"where is the export button?"<br>"how much battery is left?" |
+| Ask | "what is this window about?"<br>"where is the export button?"<br>"how many tabs are open?"<br>"how much battery is left?" |
 
 <p align="center"><img src="docs/images/two-tabs.gif" alt="Someone says: Hey Taski, open two tabs in Chrome with YouTube in the first and Wikipedia in the second. Chrome opens with both pages. Close it: the window is gone."></p>
 

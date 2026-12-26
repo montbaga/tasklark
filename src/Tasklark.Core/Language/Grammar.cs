@@ -111,6 +111,12 @@ public abstract record Command
         public bool IsSought { get; init; }
     }
     public sealed record SkipAd : Command;
+    /// <summary>What is open, and how many.</summary>
+    public sealed record Tell(OpenThing What, bool Counts) : Command
+    {
+        /// <summary>"In Chrome", or "browser" for any of them.</summary>
+        public string? Browser { get; init; }
+    }
     /// <summary>`In`: a folder by its name, or "it" for the one made last; null for where the person is.</summary>
     public sealed record MakeFile(bool IsFolder, string Name, string? In) : Command
     {
@@ -176,6 +182,7 @@ public static class Grammar
         if (Counted(bare) is { } counted) return counted;
         if (MediaWords.Parse(bare) is { } media) return [media];
         if (PcWords.Parse(bare) is { } pc) return [pc];
+        if (OpenWords.Parse(bare) is { } asked) return [asked];
         if (PlayWords.Parse(bare) is { } play) return [play];
         if (OwnPage(bare) is { } own) return [own];
         if (NewDocument(bare) is { } document) return document;

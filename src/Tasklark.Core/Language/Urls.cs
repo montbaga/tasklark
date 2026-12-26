@@ -40,7 +40,7 @@ public static class Urls
 
     /// <summary>By the name on the tab, or by the title of the window that shows it.</summary>
     public static bool IsEmptyTab(string title) => EmptyTab.IsMatch(title);
-    private static readonly Regex EmptyTab = new(@"^(?:new (?:incognito |inprivate )?tab|jauna cilne|neuer tab|nouvel onglet|nueva pesta\u00F1a|nuova scheda|nieuw tabblad|nowa karta|nova guia|yeni sekme|\u041D\u043E\u0432\u0430\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0430|\u65B0\u3057\u3044\u30BF\u30D6|\u65B0\u6807\u7B7E\u9875|\u0928\u092F\u093E \u091F\u0948\u092C)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex EmptyTab = new(@"^(?:new (?:incognito |inprivate )?tab|about:blank|jauna cilne|neuer tab|nouvel onglet|nueva pesta\u00F1a|nuova scheda|nieuw tabblad|nowa karta|nova guia|yeni sekme|\u041D\u043E\u0432\u0430\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0430|\u65B0\u3057\u3044\u30BF\u30D6|\u65B0\u6807\u7B7E\u9875|\u0928\u092F\u093E \u091F\u0948\u092C)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>"Chrome", "the Chrome browser": which one it is; null when it is no browser.</summary>
     public static string? BrowserNamed(string said) => Browsers.GetValueOrDefault(Regex.Replace(Text.Normalized(said), "^(?:the|my|a) | browser$", ""));

@@ -58,6 +58,10 @@ public static class TabWords
         return ByName.Match(text) is { Success: true } name && IsName(name) && !(name.Groups["bare"].Success && Text.Words(text) is [var first, ..] && Lexicon.IsVerb(first)) ? [new Command.ToTabCalled(name.Groups["name"].Value)] : null;
     }
 
+    private static readonly Regex Added = new(@" [-\u2013] (?:Memory usage|High memory usage|Audio (?:playing|muted)|Pinned|Inactive|Sleeping|Crashed|Network error|Part of|Camera|Microphone|Tab content shared|Playing in picture).*$", Plain);
+    /// <summary>The page of a tab, without what the browser adds: "YouTube - Audio playing - Memory usage - 194 MB".</summary>
+    public static string PageOf(string label) => Added.Replace(label, "");
+
     /// <summary>Whether a tab shows what was named. Its label may go on, and a name may be said in two words: "you tube".</summary>
     public static bool Says(string label, string name)
     {

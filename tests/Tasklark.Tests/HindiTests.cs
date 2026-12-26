@@ -55,6 +55,9 @@ public class HindiTests
     [InlineData("पच्चीस गुणा चार कितना होता है", "what is 25 times 4")]
     [InlineData("दो सौ पचास गुणा चार", "what is 250 times 4")]
     [InlineData("कितने बजे हैं", "what time is it")]
+    [InlineData("कितने टैब खुले हैं", "how many tabs are open")]
+    [InlineData("क्रोम में कितने टैब खुले हैं", "how many tabs are open")]
+    [InlineData("कौन कौन से टैब खुले हैं", "which tabs are open")]
     // Answers.
     [InlineData("हाँ", "yes")]
     [InlineData("हां जी", "yes")]
