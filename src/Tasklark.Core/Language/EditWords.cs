@@ -22,7 +22,7 @@ public static class EditWords
     private static readonly Regex Swaps = new(@"^(?:replace|swap|substitute|exchange)\s+(?:the\s+words?\s+|the\s+name\s+)?(?<old>.+?)\s+(?:with|by|for|to)\s+(?<new>.+)$", Plain);
     private static readonly Regex Lines = new($@"^(?:add|write|insert|put|type|append)\s+(?:(?:a|an|another|one\s+more|the|this)\s+)(?:new\s+|last\s+|final\s+|short\s+)?(?:{Units[5..]})(?:\s+(?:at|to)\s+the\s+(?:end|bottom))?(?:\s+(?:that|which))?(?:\s+(?:says?|saying|reads|reading|with\s+the\s+(?:text|words)|with))?[\s:,]+(?<new>.+)$", Plain);
     private static readonly Regex Ends = new(@"^(?:add|write|type|insert|append|put)\s+(?<new>.+?)\s+(?:at|to|on)\s+the\s+(?:very\s+)?(?<where>end|bottom|top|beginning|start)(?:\s+of\s+(?:it|this|(?:the|my)\s+(?:text|note|document|page|file|mail|email|message|letter)))?$", Plain);
-    private static readonly Regex Parts = new($@"^(?:delete|remove|erase|cut|take\s+out|get\s+rid\s+of)\s+the\s+(?<part>(?:last|first)\s+(?:{Units}))$", Plain);
+    private static readonly Regex Parts = new($@"^(?:delete|remove|erase|cut|clear|take\s+out|get\s+rid\s+of)\s+(?:the\s+|my\s+)?(?<part>(?:last|first)\s+(?:(?:{Units})|(?<count>\w+)\s+words))$", Plain);
     private static readonly Regex Words = new(@"^(?:delete|remove|erase|take\s+out|get\s+rid\s+of)\s+the\s+(?:words?|phrase)\s+(?<old>.+)$", Plain);
     private static readonly Regex Styles = new($@"^(?:make|set|put|turn)\s+(?:the\s+(?:words?|phrase)\s+)?(?<old>.+?)\s+(?:in(?:to)?\s+)?(?<style>bold|italics?|underlined?)$|^(?<style>bold|underline|italici[sz]e)\s+(?:the\s+(?:words?|phrase)\s+)?(?<old>.+)$", Plain);
     private static readonly Regex Part = new($@"^(?:the\s+)?(?<part>(?:last|first)\s+(?:{Units}))$", Plain);
@@ -48,7 +48,7 @@ public static class EditWords
         if (Lines.Match(said) is { Success: true } line) return new(EditAct.Append, "", Sentence(Bare(line.Groups["new"].Value)));
         if (Ends.Match(said) is { Success: true } end && !Describes.IsMatch(end.Groups["new"].Value))
             return new(end.Groups["where"].Value.ToLowerInvariant() is "end" or "bottom" ? EditAct.Append : EditAct.Prepend, "", Sentence(Bare(end.Groups["new"].Value)));
-        if (Parts.Match(said) is { Success: true } part) return new(EditAct.Cut, part.Groups["part"].Value.ToLowerInvariant()) { IsPart = true };
+        if (Parts.Match(said) is { Success: true } part && (!part.Groups["count"].Success || CountOf(part.Groups["count"].Value) is not null)) return new(EditAct.Cut, part.Groups["part"].Value.ToLowerInvariant()) { IsPart = true };
         if (Words.Match(said) is { Success: true } words) return new(EditAct.Cut, Bare(words.Groups["old"].Value));
         if (Styles.Match(said) is { Success: true } style && !Pointing(style.Groups["old"].Value))
         {
@@ -58,10 +58,20 @@ public static class EditWords
         return null;
     }
 
+    private static int? CountOf(string word) => int.TryParse(word, out var n) || Lexicon.English.Numbers.TryGetValue(word.ToLowerInvariant(), out n) ? n is > 0 and < 100 ? n : null : null;
+
     /// <summary>The "last line" of a text: the words of it, and nothing around them.</summary>
     public static string? PartOf(string text, string part)
     {
         var (last, unit) = (part.StartsWith("last", StringComparison.Ordinal), part[(part.IndexOf(' ') + 1)..]);
+        // "Last three words", as they stand there
+        if (unit.EndsWith(" words", StringComparison.Ordinal) && CountOf(unit.Split(' ')[0]) is { } count)
+        {
+            var words = Regex.Matches(text, @"\S+").ToList();
+            if (words.Count == 0) return null;
+            var (from, to) = last ? (words[Math.Max(0, words.Count - count)], words[^1]) : (words[0], words[Math.Min(count, words.Count) - 1]);
+            return text[from.Index..(to.Index + to.Length)];
+        }
         var all = (unit switch
         {
             "word" => Regex.Matches(text, @"\S+").Select(m => m.Value),

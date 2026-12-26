@@ -12,7 +12,7 @@ public static class CloseWords
         @"^(?:close|shut|quit|exit|kill)\s+(?:down\s+)?(?:(?<other>(?:(?:all|every)\s+(?:of\s+)?)?(?:the\s+|my\s+)?other)|all(?:\s+of)?|every(?:\s+single)?|each(?:\s+of)?)\b(?:\s+(?:the|my|these|those|this|open(?:ed)?|remaining|new|empty|\d+|ten|twenty))*(?<about>(?:\s+(?!(?:" + Things + @")\b)[\w.'-]+){0,3}?)\s+(?<thing>" + Things + @")\b(?<rest>.*)$", Plain);
     /// <summary>"Close the YouTube tabs": more than one, so it needs no "all".</summary>
     private static readonly Regex Several = new(@"^(?:close|shut)\s+(?:the\s+|my\s+)?(?<about>(?!the\b|my\b)[\w.'-]+(?:\s+[\w.'-]+)?)\s+(?<thing>tabs)(?<rest>)$", Plain);
-    private static readonly Regex Them = new(@"^(?:close|shut)\s+(?:down\s+)?(?:them(?:\s+all)?|those|all(?:\s+of\s+(?:them|it|these|those))?|all\s+(?:these|those)|(?<everything>everything))(?:\s+(?:down|now|open))*$", Plain);
+    private static readonly Regex Them = new(@"^(?:close|shut)\s+(?:down\s+)?(?:them(?:\s+all)?|those|all(?:\s+of\s+(?:them|it|this|that|these|those))?|all\s+(?:these|those|this|that)|it\s+all|(?<everything>everything))(?:\s+(?:down|now|open))*$", Plain);
     private static readonly Regex But = new(@"^\s*,?\s*(?:but|except(?:\s+for)?|apart\s+from|other\s+than|besides|excluding|and\s+(?:keep|leave))\s+(?:only\s+)?(?:the\s+|my\s+)?(?<what>.+?)(?:\s+(?:tab|window|page|one))?(?:\s+open)?$", Plain);
     private static readonly Regex Where = new(@"^\s*(?:in|on|of|from|inside)\s+(?:the\s+|my\s+)?(?<app>[\w .'-]+?)(?:\s+(?:window|browser|app))?$", Plain);
     private static readonly Regex Fits = new(@"^(?:\s*(?:now|down|please|that\s+are\s+open|which\s+are\s+open|open|at\s+once|together|here|too|also|in\s+one\s+go))*\s*$", Plain);

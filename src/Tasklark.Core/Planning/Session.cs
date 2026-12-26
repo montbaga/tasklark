@@ -52,6 +52,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
 
     /// <summary>Whether somebody stands ready for what the small planner can't do.</summary>
     public Func<bool> HasHelp { get; set; } = () => false;
+    /// <summary>Whether a request that the window has nothing for may go to the web as a search.</summary>
+    public Func<bool> MayLookUp { get; set; } = () => true;
 
     public event Action<SessionEvent>? Happened;
     public bool IsRunning { get; private set; }
@@ -110,6 +112,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             lock (_gate) { _pause?.TrySetResult(); _pause = null; }
             _one.Release();
         }
+        history.Asked(request, outcome);
         Happened?.Invoke(new SessionEvent.Ended(outcome));
         return outcome;
     }
@@ -126,7 +129,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     /// Runs a job that somebody else thinks through. To the person it is one request like any other: one card,
     /// one Stop. Its steps come in through `AgentStepAsync`, and none is taken once it is over.
     /// </summary>
-    public async Task<Outcome> JobAsync(string request, Func<CancellationToken, Task<Outcome>> work, CancellationToken ct)
+    public async Task<Outcome> JobAsync(string request, Func<CancellationToken, Task<Outcome>> work, CancellationToken ct, bool byClaude = true)
     {
         await _one.WaitAsync(ct);
         var job = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -155,6 +158,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             lock (_gate) { _pause?.TrySetResult(); _pause = null; }
             _one.Release();
         }
+        history.Asked(request, outcome, byClaude);
         Happened?.Invoke(new SessionEvent.Ended(outcome));
         return outcome;
     }
@@ -201,7 +205,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         ScreenState? read = null;
         // A Hindi name for a thing on the screen: how it is written there, nobody knows before it is read.
         if (Hindi.NamesAThing(request) && window.Handle != 0) request = Hindi.OnScreen(request, (read = await FirstLookAsync(window)).Items.Select(i => i.Label));
-        var plan = new TaskPlan(request, apps(), keymap, model, desktop, _recall, HasHelp());
+        var plan = new TaskPlan(request, apps(), keymap, model, desktop, _recall, HasHelp(), settings.Policy == ActingPolicy.NeverAsk, MayLookUp());
         var did = 0;
         Step? last = null;
         var lastChanged = true;
@@ -221,7 +225,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                     return new(OutcomeKind.Done, finished.Note ?? "Done.");
                 case Move.Known known: return new(OutcomeKind.Answered, known.Text);
                 case Move.Ask ask: return new(OutcomeKind.Asked, ask.Question);
-                case Move.Stuck stuck: return new(OutcomeKind.Failed, did > 0 ? $"{stuck.Reason} I stopped there." : stuck.Reason) { CanPassOn = true };
+                case Move.Stuck stuck: return new(OutcomeKind.Failed, did > 0 && !stuck.IsPlain ? $"{stuck.Reason} I stopped there." : stuck.Reason) { CanPassOn = !stuck.IsPlain };
                 case Move.Answer answer:
                     var question = Prompts.Asked(answer.Question, _question is { } earlier && DateTime.Now - earlier.At < TimeSpan.FromMinutes(3) ? earlier.Text : null);
                     if (question == answer.Question) _question = (answer.Clause ?? answer.Question, DateTime.Now);
@@ -232,6 +236,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                         await Task.Delay(1500, ct);
                         told = await AnswerAsync(question, Look(window), ct);
                     }
+                    if (NotThere.IsMatch(told) && plan.LooksUp(answer)) continue;
                     // Somebody who knows more than this window may still have the answer.
                     return HasHelp() && NotThere.IsMatch(told) ? new(OutcomeKind.Failed, told) { CanPassOn = true } : new(OutcomeKind.Answered, told);
             }

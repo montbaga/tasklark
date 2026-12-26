@@ -8,7 +8,7 @@ public static class WindowsPlaces
     private static readonly Dictionary<string, string> Folders = new()
     {
         ["downloads"] = "Downloads", ["documents"] = "Personal", ["pictures"] = "My Pictures", ["music folder"] = "My Music", ["videos"] = "My Video", ["desktop folder"] = "Desktop",
-        ["recycle bin"] = "RecycleBinFolder", ["trash"] = "RecycleBinFolder", ["startup"] = "Startup", ["this pc"] = "MyComputerFolder", ["my computer"] = "MyComputerFolder", ["home folder"] = "Profile",
+        ["recycle bin"] = "RecycleBinFolder", ["trash"] = "RecycleBinFolder", ["startup"] = "Startup", ["this pc"] = "MyComputerFolder", ["my computer"] = "MyComputerFolder", ["this computer"] = "MyComputerFolder", ["computer"] = "MyComputerFolder", ["pc"] = "MyComputerFolder", ["home folder"] = "Profile",
     };
 
     /// <summary>Names of a page of the settings, its address, and whether that page turns on or off what the name says.</summary>

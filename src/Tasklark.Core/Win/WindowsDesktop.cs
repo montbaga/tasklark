@@ -176,6 +176,26 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return null; }
     }
 
+    private static StepResult Arrange(Step.Arrange arrange, WindowInfo window)
+    {
+        var column = arrange.By switch { "size" => "System.Size", "type" => "System.ItemTypeText", "date" => "System.DateModified", "date created" => "System.DateCreated", _ => "System.ItemNameDisplay" };
+        try
+        {
+            dynamic shell = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")!)!;
+            var shown = Shown(window);
+            foreach (var tab in shell.Windows())
+            {
+                if ((nint)(long)tab.HWND != window.Handle || !string.Equals((string)tab.Document.Folder.Self.Path, shown, StringComparison.OrdinalIgnoreCase)) continue;
+                // In groups of days, as Downloads comes, the biggest file is not the first one.
+                if (!arrange.By.StartsWith("date", StringComparison.Ordinal) && (string)tab.Document.GroupBy != "System.Null") tab.Document.GroupBy = "System.Null";
+                tab.Document.SortColumns = $"prop:{(arrange.IsDown ? "-" : "+")}{column};";
+                return StepResult.Done;
+            }
+        }
+        catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        return StepResult.Failed("This window can't be sorted.");
+    }
+
     /// <summary>A window that shows that folder already is used again, with the new thing picked in it.</summary>
     private static bool ShowIn(string at)
     {
@@ -329,7 +349,14 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
     public static bool Activate(nint window)
     {
         if (Native.IsIconic(window)) Native.ShowWindow(window, 9);
-        if (Native.Root(Native.GetForegroundWindow()) == window) return true;
+        if (Native.Root(Native.GetForegroundWindow()) == window)
+        {
+            // The one with the keyboard may still lie under another: up it goes, in its place and size. Its frame counts as new then:
+            // a browser would not notice that it is seen again, and leave its page white.
+            if (Native.TopWindows().TakeWhile(w => w != window).Any(w => Native.IsAppWindow(w) && !Native.IsIconic(w) && !Native.IsTopmost(w) && Native.GetWindow(w, 4) == 0))
+                Native.SetWindowPos(window, 0, 0, 0, 0, 0, 0x0033);
+            return true;
+        }
         var left = LeavePanel();
         // More than once, as the person may touch another window in between.
         for (var i = 0; i < 24; i++)
@@ -414,6 +441,15 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         catch (COMException) { return false; }
     }
 
+    private (string? Name, long At) _browser;
+
+    /// <summary>Looked up at most every few seconds.</summary>
+    public string? LastBrowser()
+    {
+        if (_browser.At == 0 || Environment.TickCount64 - _browser.At > 5000) _browser = (Win.LastBrowser.Find(), Environment.TickCount64);
+        return _browser.Name;
+    }
+
     public bool HasPlayer => Player.IsThere;
     public bool IsPlaying => Player.IsPlaying;
 
@@ -439,10 +475,11 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             Step.Press press => Press(press.Keys, press.Times, window, ct),
             Step.Scroll scroll => Scroll(scroll, window, ct),
             Step.OpenApp open => Open(open.App),
-            Step.OpenUrl { At: { } tab, In: { } browser } url => InTab(url, tab, browser, ct),
+            Step.OpenUrl { At: { } tab, In: { } browser } url => InTab(url, tab, browser, ct) is var into && (into.Ok || !url.OrNew) ? into : OpenUrl(url),
             Step.OpenUrl url => OpenUrl(url),
             Step.CloseWindow close => Close(close.App, window),
             Step.MakeFile or Step.OpenFile or Step.WriteFile or Step.DeleteFile or Step.MoveFile => OnDisk(step, window),
+            Step.Arrange arrange => Arrange(arrange, window),
             Step.CloseTabs tabs => CloseTabs(tabs, ct),
             Step.CloseWindows many => CloseWindows(many.All, ct),
             Step.Place place => Place(place.Where, window),
@@ -450,6 +487,7 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             Step.Choose choose => Choose(choose, window),
             Step.Edit edit => Edit(edit, window, ct),
             Step.Media media => Player.Do(media.Act, media.Amount, ct),
+            Step.Pc pc => PcState.Do(pc.Act, pc.Amount),
             Step.Point => StepResult.Done,
             _ => StepResult.Failed("I can't do that yet."),
         };
@@ -610,6 +648,8 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
 
     private static StepResult Press(KeyCombo keys, int times, WindowInfo window, CancellationToken ct)
     {
+        // Windows takes these from a real keyboard only.
+        if (keys is { Win: true, Ctrl: false, Alt: false, Shift: false, Key: "l" }) return Native.LockWorkStation() ? StepResult.Done : StepResult.Failed("Windows did not lock the PC.");
         if (!Activate(window.Handle)) return StepResult.Failed($"I could not bring {window.AppName} to the front.");
         for (var i = 0; i < times; i++)
         {
@@ -764,12 +804,12 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step.IsAll && isBrowser) return CloseWindows([window], ct);
         if (Keymap.Default.Find(window.Exe, "close_tab") is not { } keys) return StepResult.Failed($"{window.AppName} has no tabs that I know of.");
         List<Element> Tabs() => [.. Read(window).Items.Where(i => i is { Role: "tab", InPage: false })];
-        bool Says(Element tab, string words) => Text.HasPhrase(tab.Label, words) || Text.Normalized(tab.Label).Replace(" ", "").Contains(Text.Normalized(words).Replace(" ", ""), StringComparison.Ordinal);
+        static bool Says(Element tab, string words) => Urls.NamesOf(words).Any(n => TabWords.Says(tab.Label, n));
 
         var tabs = Tabs();
-        var stays = step.ButThis ? tabs.FirstOrDefault(t => t.Selected) : null;
+        var (stays, front) = (step.ButThis ? tabs.FirstOrDefault(t => t.Selected) : null, tabs.FirstOrDefault(t => t.Selected));
         if (tabs.Count == 0 || (step.ButThis && stays is null)) return StepResult.Failed($"I see no tabs in {window.AppName}.");
-        var those = tabs.Where(t => t.RuntimeId != stays?.RuntimeId && (step.About is null || Says(t, step.About)) && (step.Except is null || !Says(t, step.Except))).ToList();
+        var those = step.Only is { } only ? tabs.Where(t => t.RuntimeId == only.RuntimeId).ToList() : tabs.Where(t => t.RuntimeId != stays?.RuntimeId && (step.About is null || Says(t, step.About)) && (step.Except is null || !Says(t, step.Except))).ToList();
         if (step.Except is { } kept && those.Count == tabs.Count) return StepResult.Failed($"I see no tab called \u201C{kept}\u201D, so I closed none.");
         if (those.Count == 0) return step.About is { } about ? StepResult.Failed($"I see no tab called \u201C{about}\u201D.") : StepResult.Done;
         if (those.Count == tabs.Count && isBrowser) return CloseWindows([window], ct);
@@ -779,14 +819,29 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             ct.ThrowIfCancellationRequested();
             var left = Tabs();
             if (left.FirstOrDefault(t => t.RuntimeId == tab.RuntimeId) is not { } now) continue;
+            bool HasGone() => IsGone(window.Handle) || Tabs().All(t => t.RuntimeId != tab.RuntimeId);
+            // By its own X, so that what the person looks at stays in front.
+            if (!now.Selected && CloserOf(now) is { } closer && Within(closer.Invoke, 1500) && Until(HasGone, 1200, ct)) continue;
             if (!now.Selected && (!Click(new Step.Click(now), window).Ok || !Until(() => Tabs().Any(t => t.RuntimeId == tab.RuntimeId && t.Selected), 1200, ct))) return StepResult.Failed($"The tab \u201C{tab.Label}\u201D did not come to the front, so I stopped there.");
             // Never into another window: a person may have clicked there meanwhile.
             if (Native.GetForegroundWindow() != window.Handle) return StepResult.Failed("Another window came to the front, so I stopped.");
             Native.SendKeys(keys);
-            if (!Until(() => IsGone(window.Handle) || Tabs().All(t => t.RuntimeId != tab.RuntimeId), 2000, ct)) return StepResult.Failed($"{window.AppName} asks something about \u201C{tab.Label}\u201D first.");
+            if (!Until(HasGone, 2000, ct)) return StepResult.Failed($"{window.AppName} asks something about \u201C{tab.Label}\u201D first.");
         }
-        if (stays is not null && Tabs().FirstOrDefault(t => t.RuntimeId == stays.RuntimeId) is { Selected: false } back) Click(new Step.Click(back), window);
+        if (front is not null && Tabs().FirstOrDefault(t => t.RuntimeId == front.RuntimeId) is { Selected: false } back) Click(new Step.Click(back), window);
         return StepResult.Done;
+    }
+
+    /// <summary>The small X on a tab. A narrow one in the background has none.</summary>
+    private static IUIAutomationInvokePattern? CloserOf(Element tab)
+    {
+        try
+        {
+            if (tab.Handle is not IUIAutomationElement element) return null;
+            var buttons = element.FindAll(TreeScope.TreeScope_Descendants, new CUIAutomation8().CreatePropertyCondition(30003, 50000));
+            return buttons.Length == 1 ? Pattern<IUIAutomationInvokePattern>(buttons.GetElement(0), 10000) : null;
+        }
+        catch (COMException) { return null; }
     }
 
     /// <summary>How a window was before Tasklark moved it.</summary>
@@ -960,7 +1015,7 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
     public async Task<WindowInfo?> SettleAsync(WindowInfo before, Step step, CancellationToken ct)
     {
         // No window has to come to rest for that.
-        if (step is Step.Media) return FrontWindow();
+        if (step is Step.Media or Step.Pc) return FrontWindow();
         // Time for the app to take the key, and for a game to move its pieces.
         if (step is Step.Press { Flows: true }) { await Task.Delay(140, ct); return FrontWindow(); }
         var opens = step is Step.OpenApp or Step.OpenUrl or Step.OpenFile or Step.MakeFile or Step.MoveFile;
@@ -983,10 +1038,13 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             if (clock.ElapsedMilliseconds > 900 && AppCatalog.Windows().FirstOrDefault(w => Urls.BrowserOf(w.Exe) is { } name && name == (((Step.OpenUrl)step).Browser ?? name)) is { } browser && Activate(browser.Handle)) break;
             await Task.Delay(120, ct);
         }
+        // The page from before stays until the new one answers, and an empty tab keeps its name for as long.
+        while (step is Step.OpenUrl && FrontWindow() is { } front && (clock.ElapsedMilliseconds < 1500 && front.Handle == before.Handle && front.Title == before.Title || clock.ElapsedMilliseconds < 2500 && Urls.IsEmptyTab(front.Title))) await Task.Delay(60, ct);
+        if (step is Step.OpenUrl { IsAwaited: true }) return FrontWindow();
         // Two pictures alike in a row: nothing moves any more.
         var limit = opens ? 6000 : 2200;
         ulong last = 0;
-        var same = 0;
+        var (same, size, still) = (0, -1, 0);
         var start = clock.ElapsedMilliseconds;
         while (clock.ElapsedMilliseconds - start < limit && same < 2)
         {
@@ -994,6 +1052,15 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             var now = front is null ? 0 : (Fingerprint(front.Handle) ^ (ulong)front.Handle);
             same = now == last && now != 0 ? same + 1 : 0;
             last = now;
+            if (step is Step.OpenUrl && front is not null)
+            {
+                // A page that is still empty stands still too, and one with a video on it never does: that is there once it has stopped to grow.
+                var page = Read(front).Items.Count(i => i.InPage);
+                still = page >= 12 && Math.Abs(page - size) <= 2 ? still + 1 : 0;
+                size = page;
+                if (page < 3) same = 0;
+                if (still >= 3) break;
+            }
             await Task.Delay(opens ? 140 : 80, ct);
         }
         return FrontWindow();

@@ -54,6 +54,14 @@ public class PageTests
     [InlineData("open Pinterest and search for wall art in Chrome", "https://www.pinterest.com/search/pins/?q=wall%20art")]
     public async Task ManyKindsOfPages(string said, string pages) => Assert.Equal(pages.Split(' ').Select(p => "open " + p), (await Run(null, said)).Did);
 
+    [Theory]
+    [InlineData("New Tab", true)]
+    [InlineData("New tab - Memory usage - 41.2 MB", true)]
+    [InlineData("about:blank - Memory usage - 19.0 MB", true)]
+    [InlineData("YouTube", false)]
+    [InlineData("What is new in tabs", false)]
+    public void ATabWithoutAPage(string title, bool isEmpty) => Assert.Equal(isEmpty, Urls.IsEmptyTab(title));
+
     [Fact]
     public async Task WhatIsLeftAreEmptyTabs()
     {
@@ -156,7 +164,8 @@ public class PageTests
     [InlineData("move the window to the left", "move the window to the left half")]
     [InlineData("show the desktop", "press Win+M")]
     [InlineData("take a screenshot and save it", "press Win+Printscreen")]
-    [InlineData("close Notepad and Calculator", "close Notepad|close Calculator")]
+    [InlineData("close Notepad and Chrome", "close Google Chrome")]
+    [InlineData("close Chrome and Visual Studio Code", "close Google Chrome|close Visual Studio Code")]
     [InlineData("reload the page", "open Google Chrome|press Ctrl+R")]
     public async Task WindowsByName(string said, string did) => Assert.Equal(did, string.Join('|', (await Run(null, said)).Did));
 

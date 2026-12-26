@@ -555,6 +555,7 @@ public sealed class SettingsWindow : Window
     {
         Title_("History", "What Tasklark did, kept on this PC only. Text it typed is not kept.");
         Toggle("KeepHistory", "Keep a history", S.KeepHistory, on => S.KeepHistory = on, $"For {S.HistoryDays} days.");
+        Toggle("KeepRequests", "Keep what I asked for too", S.KeepRequests, on => S.KeepRequests = on, "In your own words, with what came of it. It helps to find out why something went wrong.");
         var all = _host.History.Read();
         if (all.Count == 0) { Note("Nothing yet.", 20); return; }
         Press("Clear", () => { _host.History.Clear(); Draw(); });
@@ -573,6 +574,11 @@ public sealed class SettingsWindow : Window
                     return cell;
                 }
                 Cell(entry.Time.ToString("t"), 76, true);
+                if (entry.Said is { } said)
+                {
+                    Cell($"\u201C{said}\u201D" + (entry.Agent is null ? "" : $", by {entry.Agent}") + (entry.Note is { } came ? $": {came}" : ""), 0, false).FontWeight = FontWeights.SemiBold;
+                    continue;
+                }
                 Cell(entry.App, 150, true).Margin = new Thickness(0, 0, 12, 0);
                 Cell(entry.Step + (entry.Agent is null ? "" : $", for {entry.Agent}") + (entry.Ok ? "" : entry.Note is { } note ? $" (not done: {note})" : " (did not work)"), 0, false);
             }

@@ -13,6 +13,7 @@ public static partial class Native
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll")] public static extern bool IsWindow(nint window);
+    [DllImport("user32.dll")] public static extern bool LockWorkStation();
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] public static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] public static extern bool IsHungAppWindow(nint window);
@@ -82,6 +83,8 @@ public static partial class Native
 
     /// <summary>Hidden by Windows although it says it is visible: a suspended Store app, or on another desktop.</summary>
     public static bool IsCloaked(nint window) => DwmGetWindowAttribute(window, 14, out int cloaked, 4) == 0 && cloaked != 0;
+
+    public static bool IsTopmost(nint window) => ((long)GetWindowLongPtrW(window, -20) & 0x8) != 0;
 
     public static bool IsAppWindow(nint window) =>
         IsWindowVisible(window) && !IsCloaked(window) && TitleOf(window).Length > 0
@@ -256,6 +259,13 @@ public static partial class Native
     [StructLayout(LayoutKind.Sequential)]
     private struct ThreadWindows { public int Size, Flags; public nint Active, Focus, Capture, Menu, Move, Caret; public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref ThreadWindows info);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PowerStatus { public byte ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag; public int BatteryLifeTime, BatteryFullLifeTime; }
+    [DllImport("kernel32.dll")] public static extern bool GetSystemPowerStatus(out PowerStatus status);
+
+    /// <summary>A setting of Windows was changed: every window may look at it again. One that hangs is not waited for.</summary>
+    public static void TellAll(string setting) => Task.Run(() => SendMessageTimeoutW(0xFFFF, 0x1A, 0, setting, 2, 300, out _));
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessageTimeoutW(nint window, uint message, nint w, string text, uint flags, uint wait, out nint result);
 
     /// <summary>

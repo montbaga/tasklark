@@ -262,6 +262,7 @@ public static class Hindi
     // Requests -------------------------------------------------------------------------------
 
     private static readonly Regex Clock = new("(?:कितने|क्या).*(?:बजे|समय|टाइम|वक्त)|(?:समय|टाइम|वक्त).*(?:क्या|कितना|बता|बोल)", Plain);
+    private static readonly Regex Tabs = new("^(?:\\S+ ){0,2}(?:(?<many>कितन\\S)|कौन\\S* कौन\\S*|कौन स\\S|कोन स\\S) (?:\\S+ )?(?:टैब|टेब|कैब)(?:\\S*)(?: \\S+){0,3}? (?:खुल|ओपन)\\S*(?: \\S+)?$", Plain);
     private static readonly Regex Today = new("(?:आज|आज की|आज कि).*(?:तारिख|डेट)|(?:तारिख|डेट).*(?:क्या|बता)", Plain);
     private static readonly Regex Weekday = new("आज.*(?:कोन सा|कोनसा|कौन सा|कौनसा) (?:दिन|वार)|आज क्या (?:दिन|वार)", Plain);
     private static readonly Regex Sum = new(@"^(?<a>\d+(?:\.\d+)?)(?: (?<op>गुणा|इंटु|टाइम्स|मल्टिप्लाइ|जोड|प्लस|धन|और|घटा|माइनस|<lower>|भाग|डिवाइड|बटा|डिवाइडेड बाइ|परसेंट ऑफ)(?: बाइ)? (?<b>\d+(?:\.\d+)?))+(?: (?:कितना|कितने|क्या|बराबर|कितनि).*| <tell>)?$", Plain);
@@ -369,7 +370,7 @@ public static class Hindi
     }
 
     private static string? AsTime(string bare, string request) =>
-        Clock.IsMatch(bare) && Text.Words(bare).Count <= 6 ? Remember("what time is it", request) : Weekday.IsMatch(bare) ? Remember("what day is it today", request) : Today.IsMatch(bare) ? Remember("what is the date today", request) : null;
+        Clock.IsMatch(bare) && Text.Words(bare).Count <= 6 ? Remember("what time is it", request) : Tabs.Match(bare) is { Success: true } tabs ? Remember(tabs.Groups["many"].Success ? "how many tabs are open" : "which tabs are open", request) : Weekday.IsMatch(bare) ? Remember("what day is it today", request) : Today.IsMatch(bare) ? Remember("what is the date today", request) : null;
 
     private static string? SumOf(List<Token> tokens)
     {

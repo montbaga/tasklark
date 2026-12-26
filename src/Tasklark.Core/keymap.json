@@ -1,30 +1,47 @@
 {
   "groups": {
     "browsers": ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "librewolf"],
-    "editors": ["code", "cursor", "windsurf", "vscodium"]
+    "editors": ["code", "cursor", "windsurf", "vscodium"],
+    "chats": ["whatsapp", "whatsapp.root", "telegram", "slack", "discord", "teams", "ms-teams", "signal"],
+    "mails": ["outlook", "olk", "onenote", "wordpad"],
+    "office": ["winword", "wps", "excel", "et", "powerpnt", "wpp"],
+    "documents": ["winword", "wps"],
+    "sheets": ["excel", "et"],
+    "slides": ["powerpnt", "wpp"]
   },
   "commands": {
     "*": {
       "undo": "ctrl+z", "redo": "ctrl+y", "find": "ctrl+f", "select_all": "ctrl+a", "save": "ctrl+s",
-      "print": "ctrl+p", "copy": "ctrl+c", "paste": "ctrl+v", "cut": "ctrl+x"
+      "print": "ctrl+p", "copy": "ctrl+c", "paste": "ctrl+v", "cut": "ctrl+x", "lock": "win+l", "enter": "enter", "new_line": "enter"
     },
     "browsers": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+t", "close_tab": "ctrl+w", "reopen_tab": "ctrl+shift+t",
-      "bookmark": "ctrl+d", "bookmarks": "ctrl+shift+o", "history": "ctrl+h",
+      "bookmark": "ctrl+d", "bookmarks": "ctrl+shift+o", "history": "ctrl+h", "downloads": "ctrl+j", "clear_data": "ctrl+shift+delete", "address": "ctrl+l",
       "private_window": "ctrl+shift+n", "new_window": "ctrl+n", "reload": "ctrl+r", "back": "alt+left", "forward": "alt+right",
-      "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
+      "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0", "new_line": "shift+enter"
     },
+    "chats": { "new_line": "shift+enter" },
+    "mails": { "bold": "ctrl+b", "italic": "ctrl+i", "underline": "ctrl+u" },
+    "office": {
+      "new_window": "ctrl+n", "new_file": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "f12",
+      "bold": "ctrl+b", "italic": "ctrl+i", "underline": "ctrl+u"
+    },
+    "documents": { "new_page": "ctrl+enter" },
+    "sheets": { "new_sheet": "shift+f11" },
+    "slides": { "new_slide": "ctrl+m", "slideshow": "f5" },
     "editors": {
-      "next_tab": "ctrl+pagedown", "prev_tab": "ctrl+pageup", "new_tab": "ctrl+n", "close_tab": "ctrl+w",
+      "next_tab": "ctrl+pagedown", "prev_tab": "ctrl+pageup", "new_file": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "ctrl+shift+s", "close_tab": "ctrl+w",
       "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
     },
     "explorer": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+t", "close_tab": "ctrl+w",
       "new_window": "ctrl+n", "reload": "f5", "back": "alt+left", "forward": "alt+right",
-      "new_folder": "ctrl+shift+n", "delete": "delete", "rename": "f2"
+      "new_folder": "ctrl+shift+n", "delete": "delete", "rename": "f2", "up": "alt+up",
+      "view_large": "ctrl+shift+2", "view_medium": "ctrl+shift+3", "view_small": "ctrl+shift+4", "view_list": "ctrl+shift+5", "view_details": "ctrl+shift+6", "view_tiles": "ctrl+shift+7"
     },
     "notepad": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+n", "close_tab": "ctrl+w",
+      "new_file": "ctrl+n", "new_note": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "ctrl+shift+s",
       "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
     },
     "windowsterminal": {
@@ -33,8 +50,8 @@
       "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
     },
     "firefox": { "private_window": "ctrl+shift+p" },
-    "winword": { "new_window": "ctrl+n", "find": "ctrl+f" },
-    "excel": { "new_window": "ctrl+n" },
+    "wps": { "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "close_tab": "ctrl+w" },
+    "mspaint": { "new_file": "ctrl+n", "open_file": "ctrl+o", "save_as": "f12", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus" },
     "acrobat": { "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+1" },
     "slack": { "back": "alt+left", "forward": "alt+right", "reload": "ctrl+r", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" }
   }

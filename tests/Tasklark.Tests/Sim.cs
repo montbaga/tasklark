@@ -29,6 +29,58 @@ public sealed class SimWindow(string app, string exe, string title)
     }
 
     public string? ValueOf(string label) => Items.First(i => i.Label == label).Value;
+
+    // A browser whose tabs come and go ------------------------------------------------------
+
+    /// <summary>The addresses of its tabs, in their order; null for a window that stays as it was made.</summary>
+    public List<string>? Pages { get; private set; }
+    public int At { get; private set; }
+    /// <summary>What was closed, the last one on top.</summary>
+    public Stack<string> Lost { get; } = [];
+
+    public static SimWindow Browser(string app, string exe, params string[] pages)
+    {
+        var window = new SimWindow(app, exe, "") { Pages = [.. pages] };
+        window.Show(pages.Length - 1);
+        return window;
+    }
+
+    /// <summary>"YouTube", or "cats - YouTube" for a search there.</summary>
+    public static string NameOf(string page)
+    {
+        if (!Uri.TryCreate(page, UriKind.Absolute, out var at)) return page;
+        var site = Urls.NameFor(page) switch { "youtube" => "YouTube", var other => char.ToUpperInvariant(other[0]) + other[1..] };
+        var words = System.Text.RegularExpressions.Regex.Match(at.Query, "(?:q|query)=([^&]+)");
+        return words.Success ? $"{Uri.UnescapeDataString(words.Groups[1].Value)} - {site}" : site;
+    }
+
+    public void Show(int at)
+    {
+        At = Math.Clamp(at, 0, Pages!.Count - 1);
+        Items.Clear();
+        foreach (var (n, page) in Pages.Index()) Items.Add(new Element("tab", NameOf(page)) { Bounds = new Box(n * 200, 0, 190, 30), RuntimeId = $"{Info.Handle}.tab.{n}.{page}", Selected = n == At });
+        Items.Add(new Element("button", "New Tab") { Bounds = new Box(Pages.Count * 200, 0, 30, 30), RuntimeId = $"{Info.Handle}.new" });
+        Items.Add(new Element("edit", "Address and search bar") { Bounds = new Box(100, 40, 900, 30), RuntimeId = $"{Info.Handle}.address", Value = Pages[At].Contains("://", StringComparison.Ordinal) ? Pages[At] : "" });
+        Info = Info with { Title = $"{NameOf(Pages[At])} - {Info.AppName}" };
+    }
+
+    public void Go(string page, int? at = null)
+    {
+        if (at is { } there) Pages![there] = page;
+        else Pages!.Insert(At + 1, page);
+        Show(at ?? At + 1);
+    }
+
+    /// <summary>False once no tab is left.</summary>
+    public bool Close(Func<int, bool> which)
+    {
+        var (front, kept) = (Pages![At], Pages.Where((_, n) => !which(n)).ToList());
+        var at = which(At) ? Math.Max(0, At - 1) : kept.IndexOf(front);
+        foreach (var (n, page) in Pages.Index()) if (which(n)) Lost.Push(page);
+        Pages = kept;
+        if (kept.Count > 0) Show(at);
+        return kept.Count > 0;
+    }
 }
 
 public sealed class SimDesktop : IDesktop
@@ -77,13 +129,58 @@ public sealed class SimDesktop : IDesktop
     public string? Exactly(string name, bool isFolder, string? folder, string? near) =>
         Files.FirstOrDefault(f => (folder is null || Path.GetDirectoryName(f) == folder) && Path.GetFileNameWithoutExtension(f).Equals(name, StringComparison.OrdinalIgnoreCase) && Path.HasExtension(f) != isFolder);
 
+    /// <summary>The browser that was used last, though none is open now.</summary>
+    public string? UsedLast { get; set; }
+    public string? LastBrowser() => UsedLast;
+    public bool HasPlayer { get; set; }
+    public bool IsPlaying { get; set; }
+
+    /// <summary>Browsers come up when a page is opened, and windows go when they are closed.</summary>
+    public bool Lives { get; set; }
+
+    /// <summary>What a step does to the tabs of a browser made by `SimWindow.Browser`, and to windows that are closed.</summary>
+    private void Live(Step step)
+    {
+        if (!Lives) return;
+        SimWindow? Of(WindowInfo? info) => Windows.FirstOrDefault(w => w.Info.Handle == info?.Handle);
+        int Nth(SimWindow w, Element tab) => w.Items.FindIndex(i => i.RuntimeId == tab.RuntimeId);
+        void Gone(SimWindow w) { Windows.Remove(w); if (Front == w) Front = Windows.FirstOrDefault(); }
+        switch (step)
+        {
+            case Step.OpenUrl { At: { } tab, In: { } there } page when Of(there) is { Pages: not null } w: w.Go(page.Url, Nth(w, tab)); Front = w; break;
+            case Step.OpenUrl page:
+                var (app, exe) = page.Browser?.Contains("edge", StringComparison.OrdinalIgnoreCase) == true ? ("Microsoft Edge", "msedge.exe") : ("Google Chrome", "chrome.exe");
+                if (Windows.FirstOrDefault(w => w.Info.AppName == app) is { Pages: not null } open) { open.Go(page.Url); Front = open; }
+                else Windows.Insert(0, Front = SimWindow.Browser(app, exe, page.Url));
+                break;
+            case Step.Click { Element: { Role: "tab" } tab } when Front?.Pages is not null: Front.Show(Nth(Front, tab)); break;
+            case Step.Click { Element.Label: "New Tab" } when Front?.Pages is not null: Front.Go("New Tab", null); break;
+            case Step.OpenApp when Front is { Pages: null } made && Keymap.Default.IsBrowser(made.Info.Exe): Windows[Windows.IndexOf(made)] = Front = SimWindow.Browser(made.Info.AppName, made.Info.Exe, "New Tab"); break;
+            case Step.Press { Keys: { Key: "enter", Ctrl: false } } when Front is { Pages: not null } w && w.Items[^1] is { Focused: true, Value: { Length: > 0 } typed }: w.Go(Urls.Validate(typed) ?? Urls.WebSearch(typed), w.At); break;
+            case Step.Press { Keys: { Ctrl: true, Win: false } keys } press when Front is { Pages: not null } w:
+                for (var i = 0; i < press.Times && Windows.Contains(w); i++)
+                    if (keys is { Key: "t", Shift: true }) w.Go(w.Lost.Count > 0 ? w.Lost.Pop() : "New Tab");
+                    else if (keys.Key == "t") { w.Show(w.Pages.Count - 1); w.Go("New Tab"); }
+                    else if (keys.Key == "w") { var at = w.At; if (!w.Close(n => n == at)) Gone(w); }
+                    else if (keys.Key == "tab") w.Show((w.At + (keys.Shift ? w.Pages.Count - 1 : 1)) % w.Pages.Count);
+                    else if (keys.Key.Length == 1 && char.IsDigit(keys.Key[0])) w.Show(keys.Key == "9" ? w.Pages.Count - 1 : keys.Key[0] - '1');
+                break;
+            case Step.CloseTabs tabs when Of(tabs.Of) is { Pages: { } pages } w:
+                bool Goes(int n) => tabs.Only is { } only ? n == Nth(w, only) : !(tabs.ButThis && n == w.At) && (tabs.About is null || TabWords.Says(SimWindow.NameOf(pages[n]), tabs.About)) && !(tabs.Except is { } kept && TabWords.Says(SimWindow.NameOf(pages[n]), kept));
+                if (!w.Close(Goes)) Gone(w);
+                break;
+            case Step.CloseWindow one when Windows.FirstOrDefault(w => w.Info.AppName == one.App) is { } closed: Gone(closed); break;
+            case Step.CloseWindows many: foreach (var w in many.All.Select(Of).OfType<SimWindow>()) Gone(w); break;
+        }
+    }
+
     public int Readings { get; private set; }
 
     public ScreenState Read(WindowInfo window)
     {
         Readings++;
         BeforeRead?.Invoke();
-        var w = Windows.First(w => w.Info.Handle == window.Handle);
+        if (Windows.FirstOrDefault(w => w.Info.Handle == window.Handle) is not { } w) return new ScreenState(window, []);
         return new ScreenState(w.Info, [.. w.Items.Select(i => i with { Dialog = w.Dialog })]) { Dialog = w.Dialog, Partial = w.Partial };
     }
 
@@ -117,7 +214,7 @@ public sealed class SimDesktop : IDesktop
                 Focus(w, choose.Elements[0].Label);
                 break;
             case Step.Press press: w.OnKey?.Invoke(w, press.Keys); break;
-            case Step.OpenUrl { At: { } tab } page:
+            case Step.OpenUrl { At: { } tab, In: var its } page when Windows.All(x => x.Pages is null || x.Info.Handle != its?.Handle):
                 var tabs = Windows.First(x => x.Items.Any(i => i.RuntimeId == tab.RuntimeId)).Items;
                 tabs[tabs.FindIndex(i => i.RuntimeId == tab.RuntimeId)] = tab with { Label = new Uri(page.Url).Host };
                 break;
@@ -132,6 +229,7 @@ public sealed class SimDesktop : IDesktop
                 else Windows.Add(Front = new SimWindow(open.App.Name, open.App.Id + ".exe", open.App.Name));
                 break;
         }
+        Live(step);
         return Task.FromResult(StepResult.Done);
     }
 

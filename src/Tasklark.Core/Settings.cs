@@ -75,6 +75,8 @@ public sealed class Settings
     public double BigJobBudget { get; set; } = 5;
 
     public bool KeepHistory { get; set; } = true;
+    /// <summary>What was asked for is kept too, in its own words.</summary>
+    public bool KeepRequests { get; set; }
     public int HistoryDays { get; set; } = 30;
     public bool SetupDone { get; set; }
 
@@ -128,11 +130,13 @@ public sealed class Settings
 
 public sealed record HistoryEntry(DateTime Time, string App, string Step, string? Agent, bool Ok)
 {
-    /// <summary>Why it was not done.</summary>
+    /// <summary>Why it was not done, or what came of a request.</summary>
     public string? Note { get; init; }
+    /// <summary>What was asked for; null for a step.</summary>
+    public string? Said { get; init; }
 }
 
-/// <summary>What Tasklark did, on this PC only. Text typed into fields is not kept.</summary>
+/// <summary>What Tasklark did, on this PC only. Text typed into fields is not kept, and what was asked for only when Settings says so.</summary>
 public sealed class History(Settings settings, string? path = null)
 {
     private readonly string _path = path ?? Path.Combine(Log.Folder, "history.jsonl");
@@ -142,10 +146,22 @@ public sealed class History(Settings settings, string? path = null)
     {
         if (!settings.KeepHistory) return;
         var title = step is Step.Type { Empties: false } type ? $"Type {type.Text.Length} characters" + (type.Into is { } into ? $" in {into.Label}" : "") : step.Title;
+        Write(new(DateTime.Now, app, title, agent, ok) { Note = note });
+    }
+
+    /// <summary>A request, once it is over: its steps stand before it.</summary>
+    public void Asked(string said, Outcome outcome, bool byClaude = false)
+    {
+        if (!settings.KeepHistory || !settings.KeepRequests) return;
+        Write(new(DateTime.Now, "", byClaude ? "Big job" : "Request", byClaude ? "Claude" : null, outcome.Kind is not (OutcomeKind.Failed or OutcomeKind.Stopped)) { Said = said, Note = outcome.Message.Length > 0 ? Text.OneLine(outcome.Message, 200) : null });
+    }
+
+    private void Write(HistoryEntry entry)
+    {
         lock (_gate)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.AppendAllText(_path, JsonSerializer.Serialize(new HistoryEntry(DateTime.Now, app, title, agent, ok) { Note = note }) + "\n");
+            File.AppendAllText(_path, JsonSerializer.Serialize(entry) + "\n");
         }
     }
 

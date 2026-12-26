@@ -45,7 +45,7 @@
     ["shop", "scroll down a little", ["scroll down"]],
     ["shop", "look up copper cleaning tips on youtube", ["url youtube.com"]],
     ["settings", "turn on the night light", ["click Night light"]],
-    ["settings", "make the screen brighter", ["click Brightness"]],
+    ["settings", "make the screen brighter", ["click Brightness", "make the screen brighter"]],
     ["settings", "I want bigger text on everything", ["click Scale", "click Accessibility"]],
     ["settings", "take me to the update page", ["click Windows Update", "open Windows Update"]],
     ["settings", "change the time zone", ["click Time & language"]],

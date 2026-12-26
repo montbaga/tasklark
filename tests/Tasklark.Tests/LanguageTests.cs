@@ -78,7 +78,6 @@ public class LanguageTests
     [InlineData("show me the total")]
     [InlineData("type blue into the search box")]
     [InlineData("answer the first mail and archive it")]
-    [InlineData("open the Sound tab")]
     [InlineData("open file:///c:/secrets.txt")]
     public void NotForTheRules(string said) => Assert.True(Grammar.Parse(said) is null or [Command.Open], Read(said));
 
@@ -229,7 +228,8 @@ public class LanguageTests
     [InlineData("close three tabs", "close_tab x3")]
     [InlineData("press tab five times", "press Tab x5")]
     [InlineData("go back twice", "back x2")]
-    [InlineData("open the downloads tab", null)]
+    [InlineData("open the downloads tab", "ToTabCalled")]
+    [InlineData("open the Sound tab", "ToTabCalled")]
     public void CountedThings(string said, string? commands) => Assert.Equal(commands, Grammar.Parse(said) is not { } all ? null : string.Join('|', all.Select(c => c switch
     {
         Command.Open open => "open " + string.Join(',', open.Names),

@@ -51,6 +51,9 @@ public sealed class Job
 
     public static Job Of(Command command, string clause) => new() { Clause = clause, Kind = JobKind.Command, Command = command, Named = command is Command.Type ? FieldWords.Named(clause) : null };
 
+    /// <summary>A search by the field of the page in front.</summary>
+    public static Job Seek(string words) => new() { Clause = $"search for {words}", Kind = JobKind.Search, Words = words };
+
     public static bool IsQuestion(string text)
     {
         if (Hindi.IsQuestion(text) || Foreign.IsQuestion(text)) return true;
@@ -94,6 +97,9 @@ public sealed class Job
     private static Match? Match(string text, string pattern) => Regex.Match(text, pattern, RegexOptions.IgnoreCase) is { Success: true } match ? match : null;
     private static string Clean(string words) => Text.Unquoted(words.Trim().TrimEnd('.', ','));
 
+    /// <summary>"Insert a picture": what an editor can put in, and no words to type.</summary>
+    private const string Inserts = @"^insert (?:an? |the |some |another |new |one more )*(?:\w+ )?(?:tables?|pictures?|images?|photos?|charts?|graphs?|diagrams?|shapes?|icons?|links?|hyperlinks?|comments?|notes?|breaks?|pages?|numbers?|headers?|footers?|rows?|columns?|cells?|sheets?|slides?|emojis?|gifs?|symbols?|equations?|formulas?|boxes|box|videos?|audio|files?|attachments?|signatures?|bookmarks?|footnotes?|text ?box|date|time|function|line|bullets?|lists?|objects?|screenshots?|drawings?)(?: (?:here|below|above|there|with .+|of .+|from .+|to .+|at .+|on .+|after .+|before .+|in .+))?$";
+
     /// <summary>Every way to ask for words to be written down somewhere.</summary>
     private static Job? Writing(string clause, string said)
     {
@@ -128,6 +134,7 @@ public sealed class Job
             };
 
         if (Text.Quoted(said) is { } quoted && words[0] is "type" or "write" or "enter" or "add" or "put" or "say" or "insert") return new() { Clause = clause, Kind = JobKind.Write, Words = Text.Quoted(said) };
+        if (Match(said, Inserts) is not null) return null;
         if (Match(said, "^(?:type|enter|say|insert|dictate)(?: in)? (.+)$") is { } type) return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(type.Groups[1].Value) };
         // "Write a note about the weather" says what, not the words; "write hello" does.
         if (Match(said, "^write (.+)$") is { } write)

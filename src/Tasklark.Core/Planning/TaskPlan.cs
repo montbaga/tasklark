@@ -25,7 +25,11 @@ public abstract record Move
     public sealed record Finished(string? Note = null) : Move;
     /// <summary>Something is missing in the request, and guessing would be wrong.</summary>
     public sealed record Ask(string Question) : Move;
-    public sealed record Stuck(string Reason) : Move;
+    public sealed record Stuck(string Reason) : Move
+    {
+        /// <summary>That is how it is, and nobody else could do more: "There are only two tabs."</summary>
+        public bool IsPlain { get; init; }
+    }
 }
 
 /// <summary>What the requests of one sitting pass on to the next: "more", "give it a star".</summary>
@@ -39,9 +43,28 @@ public sealed class Recall
     /// <summary>The last step moved or sized a window: "undo that" means it, and no Ctrl+Z.</summary>
     public bool HasPlaced { get; set; }
     /// <summary>The folder or file that was made last: "open it", "write bread in it".</summary>
-    public string? Made { get; set; }
+    public string? Made { get => _made; set => (_made, _madeAt) = (value, DateTime.Now); }
+    private string? _made;
+    private DateTime _madeAt;
+    /// <summary>The same, as long as "call it Bills" can only be about that.</summary>
+    public string? JustMade => DateTime.Now - _madeAt < TimeSpan.FromMinutes(5) ? _made : null;
     /// <summary>The folder that was made last: "a file in it" goes there, also when other files were made since.</summary>
     public string? MadeFolder { get; set; }
+    /// <summary>The page that was opened last, and in which browser: "in Chrome", "in the second tab" may still be about it, for a minute.</summary>
+    public (string Url, string? Browser)? Page
+    {
+        get => _page is { } page && DateTime.Now - page.At < TimeSpan.FromMinutes(1) ? (page.Url, page.Browser) : null;
+        set => _page = value is { } page ? (page.Url, page.Browser, DateTime.Now) : null;
+    }
+    private (string Url, string? Browser, DateTime At)? _page;
+    /// <summary>The names of the two pages that were opened last: "close both" is about them, for some minutes.</summary>
+    public (string First, string Second)? Pair => _went.Where(w => DateTime.Now - w.At < TimeSpan.FromMinutes(5)).Select(w => Urls.NameFor(w.Url)).Distinct().Take(2).ToList() is [var last, var before] ? (before, last) : null;
+    private readonly List<(string Url, DateTime At)> _went = [];
+    public void Went(string url)
+    {
+        _went.Insert(0, (url, DateTime.Now));
+        if (_went.Count > 8) _went.RemoveAt(8);
+    }
     /// <summary>So many tabs were just opened: "close them" means these, for a minute.</summary>
     public int Tabs => HasNewTabs ? _tabs : 0;
     /// <summary>So many of them still wait for a page: "YouTube in the first and Gmail in the second" is about these.</summary>
@@ -75,42 +98,77 @@ public sealed class TaskPlan
     private bool _changed = true;
     private string? _note;
     private string _window = "";
+    private bool _isBrowser;
     /// <summary>The app that was opened last had no window before.</summary>
     private bool _startsApp;
     /// <summary>Somebody who thinks better takes over what this plan can't do: no searching about, and no guessing.</summary>
     private readonly bool _hasHelp;
+    /// <summary>The person wants no questions: of several things with one name the first will do, as long as nothing is lost by it.</summary>
+    private readonly bool _neverAsks;
+    /// <summary>What the window doesn't have may be looked up in the web. What was only overheard may not.</summary>
+    private readonly bool _looksUp;
 
     /// <summary>True when words alone decide every step, so that nothing has to be loaded.</summary>
     public bool IsInstant => _jobs.All(j => j.Kind is JobKind.Command or JobKind.Sum && j.Command is not Command.Point);
 
-    public TaskPlan(string request, AppIndex apps, Keymap keymap, IModel model, IDesktop desktop, Recall recall, bool hasHelp = false)
+    public TaskPlan(string request, AppIndex apps, Keymap keymap, IModel model, IDesktop desktop, Recall recall, bool hasHelp = false, bool neverAsks = false, bool looksUp = true)
     {
-        _hasHelp = hasHelp;
-        (_apps, _keymap, _model, _desktop, _recall) = (apps, keymap, model, desktop, recall);
-        _goal = FileWords.PlaceFirst(Corrections.Apply(Phrasing.WithoutOpening(request)).Trim());
+        (_hasHelp, _neverAsks, _looksUp) = (hasHelp, neverAsks, looksUp);
+        (_apps, _keymap, _model, _desktop, _recall) = (apps.WithBrowser(() => BrowserInUse(desktop, desktop.FrontWindow())), keymap, model, desktop, recall);
+        _goal = FileWords.PlaceFirst(Sayings.AsMeant(Corrections.Apply(Phrasing.WithoutOpening(request)).Trim()));
         _jobs = Read();
     }
 
     private List<Job> Read()
     {
-        if (_recall.EmptyTabs > 0 && PageWords.Parse(_goal, tabsWait: true) is { } pages) return [.. pages.Select(c => Job.Of(c, _goal))];
-        if (Grammar.Parse(_goal) is { } all && all.All(IsClear)) return Joined([.. Ready(all).SelectMany(Spread).Select(c => Job.Of(c, _goal))]);
+        if (_recall.EmptyTabs > 0 && TabWords.Parse(_goal) is null && PageWords.Parse(_goal, tabsWait: true) is { } pages) return [.. pages.Select(c => Job.Of(c, _goal))];
+        if (Grammar.Parse(_goal)?.Select(Parted).ToList() is { } all && all.All(IsClear)) return Joined([.. Ready(all).SelectMany(Spread).Select(c => JobOf(c, _goal))]);
         if (Job.IsQuestion(_goal)) return [Job.Read(_goal)];
         var jobs = new List<Job>();
         foreach (var clause in Sayings.WithoutRemarks(Clauses.Split(_goal)))
         {
             var made = jobs.LastOrDefault(j => j.Command is Command.MakeFile or Command.WriteFile);
-            if (FileWords.IsIt(clause) && (made is not null || _recall.Made is not null)) jobs.Add(Job.Of(new Command.OpenFile("", false), clause));
+            if (FileWords.Naming(clause) is { } its && (made?.Command is Command.MakeFile || made is null && _recall.JustMade is not null))
+            {
+                // Said in one go, it has that name from the start.
+                if (made?.Command is Command.MakeFile { IsUnnamed: true } bare) jobs[jobs.IndexOf(made)] = Job.Of(bare with { Name = bare.IsFolder || Path.HasExtension(its) ? its : its + ".txt", IsUnnamed = false }, $"{made.Clause} {clause}");
+                else jobs.Add(Job.Of(new Command.MoveFile("", made?.Command is Command.MakeFile { IsFolder: true } || made is null && !Path.HasExtension(_recall.JustMade), its) { Renames = true }, clause));
+            }
+            else if (FileWords.IsIt(clause) && (made is not null || _recall.Made is not null)) jobs.Add(Job.Of(new Command.OpenFile("", false), clause));
             else if (FileWords.Writing(clause) is { } words && (made is { Command: Command.WriteFile or Command.MakeFile { IsFolder: false } } || made is null && _recall.Made is { } last && Path.HasExtension(last)))
             {
                 // Said in one go, it is in the file from the start.
                 if (made?.Command is Command.MakeFile { Text: "" } file && ReferenceEquals(made, jobs[^1])) jobs[^1] = Job.Of(file with { Text = words }, $"{made.Clause} {clause}");
                 else jobs.Add(Job.Of(new Command.WriteFile(words), clause));
             }
-            else if (Grammar.Clause(clause) is { } own && own.All(IsClear)) jobs.AddRange((jobs.Count == 0 ? Ready(own) : own).SelectMany(Spread).Select(c => Job.Of(c, clause)));
+            else if (Grammar.Clause(clause)?.Select(Parted).ToList() is { } own && own.All(IsClear)) jobs.AddRange((jobs.Count == 0 ? Ready(own) : own).SelectMany(Spread).Select(c => JobOf(c, clause)));
+            // "Show me Chrome", "bring up WhatsApp"
+            else if (Shows.Match(clause) is { Success: true } shown && shown.Groups["name"].Value is var name && (_apps.Named(name) is not null || Urls.HomeOf(name) is not null || WindowsPlaces.Find(name)?.Id.StartsWith("shell:", StringComparison.Ordinal) == true))
+                jobs.AddRange(Spread((Command?)Urls.ParseOpen("go to " + name) ?? new Command.Open([name])).Select(c => Job.Of(c, clause)));
             else jobs.Add(Job.Read(clause));
         }
         return Joined(jobs);
+    }
+
+    private static readonly Regex Shows = new("^(?:(?:show|give|get|see|view|watch)(?: me)?(?: back)?|bring(?: me)?(?: up| back| to)?|pull up|take me(?: back)? to|i (?:want|need)(?: to see)?) (?:the |my )?(?<name>.+?)(?: (?:window|app|program|site|website))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static Job JobOf(Command command, string clause) => command is Command.Search { Text: { Length: > 0 } words } ? Job.Seek(words) : Job.Of(command, clause);
+
+    /// <summary>"Open Facebook Instagram and Twitter": names that were said without a pause between them.</summary>
+    private Command Parted(Command command)
+    {
+        if (command is not Command.Open open || !open.Names.Any(n => n.Contains(' ') && !IsName(n))) return command;
+        var names = open.Names.SelectMany(n => IsName(n) ? [n] : Parts(n.Split(' '), 0) ?? [n]).ToList();
+        return names.Count == open.Names.Count ? command : new Command.Open(names);
+
+        bool IsName(string name) => IsHere(name) || Urls.HomeOf(name) is not null || name is "google";
+        List<string>? Parts(string[] words, int from)
+        {
+            if (from == words.Length) return [];
+            for (var to = words.Length; to > from; to--)
+                if (string.Join(' ', words[from..to]) is var name && name.Length > 2 && (_apps.Named(name) is not null || Urls.HomeOf(name) is not null || name is "google") && Parts(words, to) is { } rest) return [name, .. rest];
+            return null;
+        }
     }
 
     /// <summary>
@@ -120,18 +178,48 @@ public sealed class TaskPlan
     private IEnumerable<Command> Spread(Command command)
     {
         if (command is Command.OpenUrl { Site: { } site } && IsHere(site)) return [new Command.Open([site])];
+        // "New file" in an editor is one of its own. A page has none, and an unseen one on the desktop is of no use to anybody.
+        if (command is Command.MakeFile { In: null, IsFolder: false, IsUnnamed: true } && _desktop.FrontWindow() is { } editor && !IsApp(editor, "explorer")) return [new Command.Shortcut("new_file")];
+        if (command is Command.Note note)
+        {
+            Command[] written = [new Command.Shortcut("new_file"), new Command.Type(note.Text)];
+            return _desktop.FrontWindow() is { } inFront && IsApp(inFront, "notepad") ? written : written.Prepend(new Command.Open(["notepad"]));
+        }
+        // No address that Windows could open, so it is typed.
+        if (command is Command.OwnPage own)
+        {
+            var front = _desktop.FrontWindow();
+            var its = own.Browser is null or "browser" ? BrowserInUse(_desktop, front) ?? "chrome" : own.Browser;
+            var address = its == "firefox" ? own.Page is "extensions" ? "about:addons" : "about:preferences" : $"{(its == "edge" ? "edge" : "chrome")}://{(own.Page is "update" ? "settings/help" : own.Page)}";
+            Command[] typed = [new Command.Shortcut("new_tab"), new Command.Type(address), new Command.Press(Enter)];
+            return front is not null && Urls.BrowserOf(front.Exe) == its ? typed : typed.Prepend(new Command.Open([its]));
+        }
+        // The browser has it in its address bar, whatever the page offers.
+        if (command is Command.Shortcut { Name: "copy_link" } && _desktop.FrontWindow() is { } browserInFront && _keymap.IsBrowser(browserInFront.Exe))
+            return [new Command.Press(new KeyCombo(true, false, false, false, "l")), new Command.Press(new KeyCombo(true, false, false, false, "c")), new Command.Press(new KeyCombo(false, false, false, false, "escape")) { Times = 2 }];
         if (command is not Command.Open { Names.Count: > 1 } open || open.Names.All(IsHere)) return [command];
         var all = open.Names.Select(n => IsHere(n) ? new Command.Open([n]) : (Command?)Urls.ParseOpen("open " + n)).ToList();
         var browser = all.OfType<Command.OpenUrl>().LastOrDefault()?.Browser;
         return all.Select(c => c is Command.OpenUrl { Browser: null } page ? page with { Browser = browser } : c!);
     }
 
-    /// <summary>"Open ten tabs" while an app without tabs is in front: the browser goes first.</summary>
-    private IEnumerable<Command> Ready(IReadOnlyList<Command> all) =>
-        (all is [Command.Shortcut { Name: "new_tab", Times: > 1 }, ..] or [Command.Shortcut { Name: "new_tab" }, _, ..] or [Command.ToTab, ..]) && _desktop.FrontWindow() is { } front && !HasTabs(front) ? all.Prepend(new Command.Open([BrowserInUse(_desktop, front) ?? "browser"]))
+    /// <summary>What nobody means but in a browser, so that one is opened for it.</summary>
+    private static readonly HashSet<string> OfBrowsers = ["new_tab", "reopen_tab", "private_window", "history", "bookmarks"];
+
+    /// <summary>"Open ten tabs" while an app without tabs is in front, or nothing at all: the browser goes first.</summary>
+    private IEnumerable<Command> Ready(IReadOnlyList<Command> all)
+    {
+        var front = _desktop.FrontWindow();
+        var key = (all[0] as Command.Shortcut)?.Name;
+        if (front is null) return key is "new_window" || key is not null && OfBrowsers.Contains(key) ? WithBrowser() : all;
+        if ((all is [Command.Shortcut { Name: "new_tab", Times: > 1 }, ..] or [Command.Shortcut { Name: "new_tab" }, _, ..] or [Command.ToTab { Number: > 0 }, ..]) && !HasTabs(front)) return WithBrowser();
+        if (key is null || _keymap.Find(front.Exe, key) is not null) return all;
         // "Reload the page" with an editor in front, that has no pages
-        : all is [Command.Shortcut { Name: var key }, ..] && _desktop.FrontWindow() is { } other && _keymap.Find(other.Exe, key) is null && _desktop.Windows().FirstOrDefault(w => _keymap.IsBrowser(w.Exe)) is { } browser && _keymap.Find(browser.Exe, key) is not null
-            ? all.Prepend(new Command.Open([Urls.BrowserOf(browser.Exe) ?? browser.AppName])) : all;
+        if (_desktop.Windows().FirstOrDefault(w => _keymap.IsBrowser(w.Exe)) is { } browser && _keymap.Find(browser.Exe, key) is not null) return all.Prepend(new Command.Open([Urls.BrowserOf(browser.Exe) ?? browser.AppName]));
+        return OfBrowsers.Contains(key) ? WithBrowser() : all;
+
+        IEnumerable<Command> WithBrowser() => all.Prepend(new Command.Open([BrowserInUse(_desktop, front) ?? "browser"]));
+    }
 
     /// <summary>In a mail or a cloud drive a new folder is one of theirs.</summary>
     private static readonly Regex HasFolders = new(@"\b(?:drive|gmail|e?mail|outlook|dropbox|onedrive|sharepoint|box|notion|photos|bookmarks)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -139,6 +227,15 @@ public sealed class TaskPlan
     private string? Folder(string name) => name == "it" ? _recall.MadeFolder : _desktop.FolderOf(name, null) ?? _desktop.FindFile(name, true, _recall.MadeFolder) ?? _desktop.Exactly(name, true, null, _recall.MadeFolder);
     private string? Found(Command.OpenFile file) => file.In is null ? _desktop.FindFile(file.Name, file.IsFolder, _recall.MadeFolder) : Folder(file.In) is { } folder ? _desktop.Exactly(file.Name, file.IsFolder, folder, null) : null;
     private string? Exactly(string name, bool isFolder, string? place) => place is null ? _desktop.Exactly(name, isFolder, null, _recall.MadeFolder) : Folder(place) is { } folder ? _desktop.Exactly(name, isFolder, folder, null) : null;
+
+    /// <summary>"New folder", or "New folder (2)" next to one of that name, as Windows does it.</summary>
+    private string FreeName(Command.MakeFile make, string folder)
+    {
+        var (name, ending) = (Path.GetFileNameWithoutExtension(make.Name), Path.GetExtension(make.Name));
+        for (var n = 1; n < 100; n++)
+            if ((n == 1 ? name : $"{name} ({n})") is var free && _desktop.Exactly(free, make.IsFolder, folder, null) is null) return free + ending;
+        return make.Name;
+    }
 
     private bool IsHere(string name) => _apps.Resolve(name) is AppMatch.Found || WindowsPlaces.Find(name) is not null;
 
@@ -153,16 +250,23 @@ public sealed class TaskPlan
                 jobs[i + 1] = next = Job.Of(make with { In = place }, next.Clause);
             var words = next is { Kind: JobKind.Search, Site: null, About: null, Words: { } said } && next.Verb != "find" ? said : null;
             // "Open YouTube and play lofi music"
-            if (first.Command is Command.OpenUrl { Url: YouTube } && Plays.Match(next.Clause) is { Success: true } play && !Matcher.IsAboutVideos(next.Clause)) words = play.Groups["text"].Value;
+            if (first.Command is Command.OpenUrl { Url: YouTube } && next.Command is Command.Play tune) words = tune.What;
+            if (first.Command is Command.OpenUrl { Url: "https://chatgpt.com" or "https://claude.ai" or "https://www.perplexity.ai" } && AsksIt.Match(next.Clause) is { Success: true } asks) words = asks.Groups["what"].Value;
             var browser = first.Command is Command.Open { Names: [var name] } ? Urls.BrowserNamed(name) : null;
             Command? one = (first.Command, next.Command) switch
             {
                 (Command.Open, Command.OpenUrl { Browser: null } page) when browser is not null => page with { Browser = browser },
-                (Command.Shortcut { Name: "new_tab", Times: 1 }, Command.OpenUrl { IsNew: false } page) => page,
-                (Command.ToTab { Number: < 9 } tab, Command.OpenUrl { IsNew: false } page) => page with { Tab = tab.Number, IsAlone = true, Site = null, Searches = null },
+                (Command.Shortcut { Name: "new_tab", Times: 1 }, Command.OpenUrl { IsNew: false } page) => page with { Name = null },
+                (Command.ToTab { Number: > 0 and < 9 } tab, Command.OpenUrl { IsNew: false } page) => page with { Tab = tab.Number, IsAlone = true, Site = null, Searches = null, Name = null },
+                (Command.ToTab { Number: 0 }, Command.OpenUrl { IsNew: false } page) => page with { Here = true, Site = null, Searches = null, Name = null },
                 (Command.Shortcut { Name: "new_tab", Times: 1 }, _) when words is not null && _desktop.FrontWindow() is var front && (front is null || _keymap.IsBrowser(front.Exe) || !HasTabs(front)) => new Command.OpenUrl(Urls.WebSearch(words), null),
                 (Command.OpenUrl { Words: null } site, Command.OpenUrl { Words: { } seek } web) when Urls.SearchAt(site.Url, seek) is { } found => site with { Url = found, Browser = site.Browser ?? web.Browser },
-                (Command.OpenUrl site, _) when words is not null && Urls.SearchAt(site.Url, words) is { } results => site with { Url = results },
+                (Command.OpenUrl site, _) when words is not null && Urls.SearchAt(site.Url, words) is { } results => site with { Url = results, IsFound = true },
+                // "Open Google and go to YouTube": nobody wants the first of these for itself.
+                (Command.OpenUrl { Url: Google, IsNew: false }, Command.OpenUrl { IsNew: false } page) when ThenGoes.IsMatch(_goal) => page,
+                // "Search for lofi and play it"
+                (null, _) when first is { Kind: JobKind.Search, Words: { } sung, Site: null, About: null } && first.Verb != "find" && PlaysThat.IsMatch(next.Clause) => new Command.Play(sung) { IsSought = true },
+                (Command.OpenUrl { Url: var list } sought, _) when list.StartsWith(YouTube + "/results", StringComparison.Ordinal) && PlaysThat.IsMatch(next.Clause) => sought,
                 (Command.Open, _) when words is not null && browser is not null => new Command.OpenUrl(Urls.WebSearch(words), browser),
                 _ => null,
             };
@@ -182,33 +286,133 @@ public sealed class TaskPlan
         return jobs;
     }
 
-    private const string YouTube = "https://www.youtube.com";
-    private static readonly Regex Plays = new("^(?:play|watch|listen to|put on) (?:me |some )?(?<text>.+)$", RegexOptions.IgnoreCase);
+    private const string YouTube = "https://www.youtube.com", Google = "https://www.google.com";
+    private static readonly Regex AsksIt = new("^(?:ask|tell|type|write|search|say)(?: (?:it|him|her|chat ?gpt|claude|perplexity|there))?(?: (?:to|about|for|in|that))? (?<what>.+)$", RegexOptions.IgnoreCase);
+    private static readonly Regex ThenGoes = new(@"\bgoogle\b[\s,]+(?:(?:and|then)\s+)+(?:go to|open|visit|search|look|find)\b", RegexOptions.IgnoreCase);
+    private static readonly Regex PlaysThat = new("^(?:play|watch|start|open|click)(?: (?:it|that|this|one|(?:the )?(?:first|top) (?:one|video|song|result|track|clip)))?$", RegexOptions.IgnoreCase);
+
+    private bool HasOpenedPage => _jobs.Any(j => j.IsOver && j.Steps.Any(s => s is Step.OpenUrl));
 
     /// <summary>A page that this request has just opened takes a moment: the window as it is once `isThere`, or as it is in the end.</summary>
-    private async Task<ScreenState> LoadedAsync(ScreenState screen, Func<Matcher, bool> isThere, CancellationToken ct, int most = 16)
+    private async Task<ScreenState> LoadedAsync(ScreenState screen, Func<Matcher, bool> isThere, CancellationToken ct, int most = 16, int pause = 500)
     {
-        for (var i = 0; i < most && !isThere(new Matcher(screen.Controls, screen.Items)); i++)
+        for (var i = 0; i < most && !(isThere(new Matcher(screen.Controls, screen.Items)) && (HasCome(screen) || i * pause >= 3000)); i++)
         {
-            await Task.Delay(500, ct);
+            await Task.Delay(pause, ct);
             if (_desktop.FrontWindow() is { } window) screen = _desktop.Read(window);
         }
         return screen;
     }
 
-    /// <summary>Where a page opens when no browser was named: in the one that the person has open, and not in one they never use.</summary>
-    private Move.Do Page(string address, string? browser, WindowInfo front) => Do(new Step.OpenUrl(address, browser ?? BrowserInUse(_desktop, front)));
+    /// <summary>Whether a page has stopped to grow; asked at each look at it. The frame around videos comes long before them, and their filters come with them.</summary>
+    private static Func<Matcher, bool> Grown()
+    {
+        var (seen, still) = (0, 0);
+        return page =>
+        {
+            (seen, still) = (page.InPage, page.InPage > 0 && page.InPage == seen ? still + 1 : 0);
+            return still >= (page.Called("search filters").Count > 0 ? 2 : page.Links > 25 ? 6 : 12);
+        };
+    }
 
-    internal static string? BrowserInUse(IDesktop desktop, WindowInfo front) => new[] { front }.Concat(desktop.Windows()).Select(w => Urls.BrowserOf(w.Exe)).FirstOrDefault(b => b is not null)
-        ?? new[] { "Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera", "Vivaldi" }.Where(b => desktop.WindowOf(b) is not null).Select(Urls.BrowserNamed).FirstOrDefault();
+    /// <summary>What was searched for stands in the title of the page. Without it that is still the page from before.</summary>
+    private bool HasCome(ScreenState screen) =>
+        _jobs.SelectMany(j => j.Steps).OfType<Step.OpenUrl>().LastOrDefault() is not { } last || Regex.Match(last.Url, @"^https://www\.youtube\.com/results\?search_query=(?<words>[^&]+)$") is not { Success: true } sought
+        || Text.Normalized(screen.Window.Title).Contains(Text.Normalized(Uri.UnescapeDataString(sought.Groups["words"].Value.Replace('+', ' '))), StringComparison.Ordinal);
+
+    /// <summary>Where a page opens when no browser was named: in the one that the person has open, and not in one they never use.</summary>
+    private Move.Do Page(string address, string? browser, ScreenState screen, bool here = false)
+    {
+        var (front, name) = (screen.Window, browser ?? BrowserInUse(_desktop, screen.Window));
+        // An empty tab in front waits for just this, and a search on the site in front stays there.
+        var tab = Urls.BrowserOf(front.Exe) is { } own && own == name ? TabsOf(screen).FirstOrDefault(t => t.Selected) : null;
+        return tab is not null && (here || Urls.IsEmptyTab(tab.Label) || StaysOn(address, screen)) ? Do(new Step.OpenUrl(address, name) { At = tab, In = front, OrNew = true }) : Do(new Step.OpenUrl(address, name));
+    }
+
+    private static bool StaysOn(string address, ScreenState screen) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var to) && to.PathAndQuery.Length > 1 && !address.StartsWith(Google, StringComparison.Ordinal) && AddressOf(screen) is { } at && Bare(at.Host) == Bare(to.Host);
+
+    private static string Bare(string host) => host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : host;
+
+    /// <summary>The address of the page in front, as its browser shows it.</summary>
+    private static Uri? AddressOf(ScreenState screen) =>
+        screen.Items.FirstOrDefault(c => c is { InPage: false, IsField: true } && Safety.IsSearchOrAddress(c))?.Value is { Length: > 3 } said && Urls.Validate(said) is { } address ? new Uri(address) : null;
+
+    private static List<Element> TabsOf(ScreenState screen) => [.. screen.Items.Where(i => i is { Role: "tab", InPage: false })];
+
+    /// <summary>The tab that shows this, of the window in front or of a browser that can be seen; the one in front goes first.</summary>
+    private (WindowInfo Window, Element Tab)? TabCalled(string name, ScreenState screen, string? browser = null)
+    {
+        var names = Urls.NamesOf(name);
+        var others = _desktop.Windows().Where(w => w.Handle != screen.Window.Handle && _keymap.IsBrowser(w.Exe)).Take(3);
+        foreach (var window in (HasTabs(screen.Window) ? [screen.Window] : Array.Empty<WindowInfo>()).Concat(others).Where(w => browser is null || Urls.BrowserOf(w.Exe) == browser))
+        {
+            var tabs = TabsOf(window.Handle == screen.Window.Handle ? screen : _desktop.Read(window));
+            if (tabs.Where(t => names.Any(n => TabWords.Says(t.Label, n))).OrderByDescending(t => t.Selected).FirstOrDefault() is { } tab) return (window, tab);
+        }
+        return null;
+    }
+
+    private List<string> IsOpen(Command.Tell asked, ScreenState screen)
+    {
+        var windows = _desktop.Windows().Where(w => asked.Browser is null || (_keymap.IsBrowser(w.Exe) && (asked.Browser == "browser" || Urls.BrowserOf(w.Exe) == asked.Browser))).ToList();
+        if (asked.What == OpenThing.Windows) return [.. windows.Select(w => w.AppName)];
+        if (asked.What == OpenThing.Programs) return [.. windows.Select(w => w.AppName).Distinct()];
+        // Those of the folders or notes in front, else those of every browser window.
+        return [.. (HasTabs(screen.Window) && !_isBrowser && asked.Browser is null ? [screen.Window] : windows.Where(w => _keymap.IsBrowser(w.Exe)))
+            .SelectMany(w => TabsOf(w.Handle == screen.Window.Handle ? screen : _desktop.Read(w))).Select(t => TabWords.PageOf(t.Label))];
+    }
+
+    /// <summary>To a window that is there, before something is done in it.</summary>
+    private static Move.Do ToWindow(WindowInfo window) => Do(new Step.OpenApp(new AppRef(window.AppName, WindowsPlaces.WindowPrefix + window.Handle)));
+
+    private static Move.Stuck Plainly(string reason) => new(reason) { IsPlain = true };
+
+    /// <summary>
+    /// "Close Instagram": an app that is open, else a tab that shows it. Null when that is over, since it is not open
+    /// at all, or when it is something else, such as a button of the window.
+    /// </summary>
+    private Move? CloseNamed(string name, bool isTab, Job job, ScreenState screen)
+    {
+        var app = isTab ? null : (_apps.Resolve(name) as AppMatch.Found)?.App;
+        if (app is not null && (IsAbout(screen.Window, app.Name) || _desktop.WindowOf(app.Name) is not null)) return Do(new Step.CloseWindow(app.Name));
+        if (TabCalled(name, screen) is { } there)
+            return there.Tab.Selected && there.Window.Handle == screen.Window.Handle && _keymap.Find(there.Window.Exe, "close_tab") is { } keys ? Do(new Step.Press(keys)) : Do(new Step.CloseTabs(there.Window) { About = name, Only = there.Tab });
+        if (app is null && new Matcher(screen.Controls, screen.Items).Called(job.Clause) is { Count: > 0 }) return null;
+        if (_desktop.Windows().FirstOrDefault(w => IsAbout(w, name)) is { } window) return Do(new Step.CloseWindows([window]));
+        if (app is null && !isTab && Urls.HomeOf(name) is null) return null;
+        // As it should be, and whatever comes next can go on.
+        job.IsOver = true;
+        _note = $"{app?.Name ?? char.ToUpperInvariant(name[0]) + name[1..]} is not open.";
+        return null;
+    }
+
+    /// <summary>Of several with one name: which one, unless the person wants no questions and the first does no harm.</summary>
+    private Move OneOf(IReadOnlyList<Element> twins, Job job, ScreenState screen)
+    {
+        var first = twins.OrderByDescending(t => t.InPage).ThenBy(t => t.Bounds.Y).ThenBy(t => t.Bounds.X).First();
+        // "Close" stands on every tab and on the window itself.
+        return _neverAsks && Text.Normalized(first.Label) != "close" && Safety.Of(job.Clause, new Step.Click(first), screen) == Harm.None ? Click(first, job) : new Move.Ask(TooMany(twins));
+    }
+
+    /// <summary>The one in front, else one that is open, else the one that was used last. Null leaves it to Windows.</summary>
+    internal static string? BrowserInUse(IDesktop desktop, WindowInfo? front) => new[] { front }.Concat(desktop.Windows()).Select(w => w is null ? null : Urls.BrowserOf(w.Exe)).FirstOrDefault(b => b is not null)
+        ?? new[] { "Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera", "Vivaldi" }.Where(b => desktop.WindowOf(b) is not null).Select(Urls.BrowserNamed).FirstOrDefault()
+        ?? desktop.LastBrowser();
+
+    private static readonly Regex PartOfWindow = new(@"\b(?:menu|dialog|pop-?up|banner|ad|ads|advert\w*|panel|pane|chat|side ?bar|keyboard|message|mail|email|notification|box|file(?! explorer)|document|it|this|that)\b", RegexOptions.IgnoreCase);
 
     /// <summary>"Open calculator" is clear; "open the budget" has to be looked for in the window.</summary>
     private bool IsClear(Command command) => command switch
     {
         Command.Open open => open.Names.All(n => IsHere(n) || (open.Names.Count > 1 && Urls.ParseOpen("open " + n) is not null)),
         Command.OpenUrl { Searches: { } site } => _apps.Named(site) is null,
-        Command.Quit { Name.Length: > 0 } quit => _apps.Resolve(quit.Name) is AppMatch.Found,
-        Command.MakeFile { In: null, IsFolder: true } => _desktop.FrontWindow() is not { } front || !HasFolders.IsMatch(front.AppName + " " + front.Title),
+        // A page, a tab or an app; what is none of these is looked for in the window after all.
+        Command.Quit { Name.Length: > 0 } quit => !PartOfWindow.IsMatch(quit.Name),
+        // An app for notes has its own way.
+        Command.Note => _desktop.FrontWindow() is not { } notes || !Regex.IsMatch(notes.AppName + " " + notes.Title, @"\b(?:sticky notes|onenote|keep|evernote|notion|obsidian|simplenote)\b", RegexOptions.IgnoreCase),
+        Command.OwnPage { Browser: null } => _desktop.FrontWindow() is { } window && _keymap.IsBrowser(window.Exe),
+        Command.MakeFile { In: null, IsFolder: true } or Command.MakeFile { In: null, IsUnnamed: true } => _desktop.FrontWindow() is not { } front || !HasFolders.IsMatch(front.AppName + " " + front.Title),
         Command.OpenFile { Name.Length: > 0 } file => Found(file) is not null,
         Command.DeleteFile file => Exactly(file.Name, file.IsFolder, file.In) is not null,
         Command.MoveFile file => Exactly(file.Name, file.IsFolder, file.In) is not null && (file.Renames || Folder(file.To) is not null),
@@ -228,6 +432,8 @@ public sealed class TaskPlan
             _ => (0, 0),
         };
         _recall.Opened(tabs, empty);
+        if (step is Step.OpenUrl { Url: var gone, Browser: var where }) { _recall.Page = (gone, where); _recall.Went(gone); }
+        else if (step is not (Step.Scroll or Step.Place)) _recall.Page = null;
         if (step is Step.MakeFile made) (_recall.Made, _recall.MadeFolder) = (made.At, made.IsFolder ? made.At : _recall.MadeFolder);
         // Once it is open, "write" is about the window.
         else if (step is Step.MoveFile { To: var to }) (_recall.Made, _recall.MadeFolder) = (to, Path.HasExtension(to) ? _recall.MadeFolder : to);
@@ -243,6 +449,10 @@ public sealed class TaskPlan
             null => job.IsOver,
             Command.Open open => job.Steps.Count >= open.Names.Count,
             Command.Find find => find.Text.Length == 0 || step is Step.Type,
+            // The window came first, or the quiet.
+            Command.ToTabCalled or Command.OpenUrl { Name: not null } or Command.ClosePage when step is Step.OpenApp => false,
+            Command.Play when step is Step.Media => false,
+            Command.SaveAs => false,
             _ => true,
         };
     }
@@ -252,9 +462,11 @@ public sealed class TaskPlan
 
     public async Task<Move> NextAsync(ScreenState screen, CancellationToken ct)
     {
-        _window = screen.Window.AppName;
-        foreach (var job in _jobs)
+        (_window, _isBrowser) = (screen.Window.AppName, _keymap.IsBrowser(screen.Window.Exe));
+        // A job may add others after itself, or make way for one.
+        for (var n = 0; n < _jobs.Count; n++)
         {
+            var job = _jobs[n];
             if (job.IsOver) continue;
             _now = job;
             if (job.Steps.Count >= StepsPerJob + job.Looks) return new Move.Stuck($"\u201C{Text.OneLine(job.Clause, 80)}\u201D takes more steps than I expected.");
@@ -274,9 +486,14 @@ public sealed class TaskPlan
                 JobKind.Write => await WriteAsync(job, screen, ct),
                 _ => await ActAsync(job, screen, ct),
             };
-            if (move is Move.Do step) return step with { Clause = job.Clause };
+            if (move is Move.Do step)
+            {
+                // The job after this one looks itself for what it needs of that page.
+                var isAwaited = _jobs.Skip(n + 1).FirstOrDefault(j => !j.IsOver) is { } next && Matcher.IsAboutVideos(next.Clause);
+                return step with { Clause = job.Clause, Step = isAwaited && step.Step is Step.OpenUrl page ? page with { IsAwaited = true } : step.Step };
+            }
             if (move is not null) return move;
-            job.IsOver = true;
+            job.IsOver = _now.IsOver = true;
         }
         return new Move.Finished(_note);
     }
@@ -288,6 +505,9 @@ public sealed class TaskPlan
     private async Task<Move?> AtOnceAsync(Job job, ScreenState screen, CancellationToken ct)
     {
         var window = screen.Window;
+        // There is no window at all that it could be done to.
+        if (window.Handle == 0 && job.Command is Command.Scroll or Command.Repeat or Command.Place or Command.CloseWindow { AppName: null } or Command.Quit { Name.Length: 0 } or Command.ClosePage or Command.Find or Command.Search or Command.Type or Command.ToTab { Number: 0 }
+            or Command.SaveAs or Command.Shortcut { Name: not ("lock" or "new_file" or "new_note" or "new_sheet" or "new_slide") } or Command.Media { Act: MediaAct.FullScreen or MediaAct.LeaveFullScreen }) return Plainly("Nothing is open.");
         switch (job.Command)
         {
             case Command.Scroll scroll: return Do(new Step.Scroll(scroll.Direction, scroll.Amount));
@@ -295,49 +515,149 @@ public sealed class TaskPlan
             case Command.Press press: return Do(new Step.Press(press.Keys) { Times = press.Times });
             case Command.Place place: return Do(new Step.Place(place.Where));
             case Command.Media { Act: MediaAct.FullScreen or MediaAct.LeaveFullScreen } full: return FullScreen(full.Act == MediaAct.FullScreen, screen);
-            // Nothing plays yet: then "play the video" is about a button in the window.
+            case Command.Media { Act: MediaAct.Next or MediaAct.Previous } turn when Turn(turn.Act == MediaAct.Next, job, screen) is { } other: return other;
+            // Nothing plays yet: then "play the video" is about a button in the window, or about the first video there is.
             case Command.Media { Act: not (MediaAct.Mute or MediaAct.Unmute or MediaAct.Volume or MediaAct.Louder) } media when !_desktop.HasPlayer && !_jobs.Any(j => j.IsOver && j.Command is not Command.Media):
-                return media.Act is MediaAct.Play or MediaAct.Pause or MediaAct.Next or MediaAct.Previous ? await ActAsync(job, screen, ct) : new Move.Stuck("Nothing is playing.");
+                return media.Act switch
+                {
+                    MediaAct.Play => Start(job, screen),
+                    MediaAct.Pause when new Matcher(screen.Controls, screen.Items).Called("pause") is [var pause, ..] => Click(pause, job),
+                    _ => Plainly("Nothing is playing."),
+                };
+            case Command.Play play: return Listen(job, play, screen);
+            case Command.Tell asked: return new Move.Known(OpenWords.Told(asked, IsOpen(asked, screen)));
+            // On a page of a hotel site "find a hotel in Riga" is for its own search field.
+            case Command.LookUp when _isBrowser && Job.Read(job.Clause) is { Kind: JobKind.Search } seek:
+                _jobs[_jobs.IndexOf(job)] = _now = seek;
+                return Search(seek, screen);
+            case Command.LookUp look:
+                if (look.About.Length > 0 && Text.HasPhrase($"{window.Title} {window.AppName}", look.About))
+                    return Job.IsQuestion(job.Clause) ? await AnswerAsync(job, screen, ct) : await ActAsync(job, screen, ct);
+                return new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items).Called(job.Clause) is [{ IsField: false } itself] ? Click(itself, job) : Page(look.Url, null, screen);
+            case Command.SkipAd: return await SkipAdAsync(job, screen, ct);
             // In a call "mute" is about its microphone. While something plays, and for "turn the sound off", it is about the PC.
             case Command.Media { Act: MediaAct.Mute or MediaAct.Unmute } when !_desktop.IsPlaying && Text.Words(job.Clause) is [var mute, ..] and { Count: <= 2 }
                 && new Matcher(screen.Controls, screen.Items).Called(mute) is [{ Role: "button" or "check box" or "menu item" } own, ..]: return Do(new Step.Click(own));
-            case Command.Media { Act: MediaAct.Next } when new Matcher(screen.Controls, screen.Items).Called("next") is [{ InPage: true } next, ..]: return Do(new Step.Click(next));
             case Command.Media media: return Do(new Step.Media(media.Act, media.Amount));
+            // The window has a switch of its own for it.
+            case Command.Pc { Act: PcAct.Dark or PcAct.Light } mode when Job.Read($"turn on {(mode.Act == PcAct.Dark ? "dark" : "light")} mode") is { Switch: { } wanted } flips
+                && (wanted.Find(screen.Controls) is not null || wanted.Choice is not null && SwitchTo.ListOfModes(screen.Controls) is not null):
+                _jobs[_jobs.IndexOf(job)] = _now = flips;
+                return await SwitchAsync(flips, screen, ct);
+            case Command.Pc pc: return Do(new Step.Pc(pc.Act, pc.Amount));
+            case Command.OtherWindow: return _desktop.Windows().FirstOrDefault(w => w.Handle != window.Handle) is { } before ? ToWindow(before) : Plainly("No other window is open.");
+            case Command.TranslatePage translate:
+                return _isBrowser && AddressOf(screen) is { } shownNow ? Page($"https://translate.google.com/translate?sl=auto&tl={translate.To}&u={Uri.EscapeDataString(shownNow.AbsoluteUri)}", null, screen) : await ActAsync(job, screen, ct);
             case Command.Type type:
-                var into = ForAddress(type.Text, screen) ?? (screen.Focused is { IsField: true } ? null : MainField(screen, job));
+                // On a page that has only a search field it is that one: YouTube takes single letters for commands.
+                var into = ForAddress(type.Text, screen) ?? (screen.Focused is { IsField: true } ? null : MainField(screen, job) ?? (_isBrowser ? SearchField(screen) : null));
                 var text = Spoken.For(into ?? screen.Focused, type.Text);
                 return Do(new Step.Type(text, into) { Replaces = !string.IsNullOrEmpty(into?.Value) && text.Contains('@') && TakesOneAddress(into) });
-            case Command.OpenUrl { Tab: { } nth } url: return InTab(url, nth, screen) ?? Page(url.Url, url.Browser, window);
-            case Command.OpenUrl url: return Page(url.Url, url.Browser, window);
+            case Command.OpenUrl { Tab: { } nth } url: return InTab(url, nth, screen) ?? Page(url.Url, url.Browser, screen);
+            // "Go to YouTube" with YouTube in a tab: that one, and no second.
+            case Command.OpenUrl { Name: { } name, Here: false } url when TabCalled(name, screen, url.Browser) is { } known:
+                if (url.IsFound) return Do(new Step.OpenUrl(url.Url, Urls.BrowserOf(known.Window.Exe)) { At = known.Tab, In = known.Window, OrNew = true });
+                if (known.Window.Handle != window.Handle) return ToWindow(known.Window);
+                if (!known.Tab.Selected) return Do(new Step.Click(known.Tab));
+                if (!url.IsBack && job.Steps.Count == 0) return Page(url.Url, url.Browser, screen, true);
+                _note = "That tab is in front.";
+                return null;
+            case Command.OpenUrl url: return Page(url.Url, url.Browser, screen, url.Here);
+            case Command.ToTabCalled called:
+                if (TabCalled(called.Name, screen) is { } its)
+                {
+                    if (its.Window.Handle != window.Handle) return ToWindow(its.Window);
+                    if (!its.Tab.Selected) return Do(new Step.Click(its.Tab));
+                    _note = "That tab is in front.";
+                    return null;
+                }
+                // The page may have tabs of its own, such as "Videos" of a channel; and other windows have only such.
+                if (!HasTabs(window)) return await ActAsync(job, screen, ct);
+                if (BySaying(job, new Matcher(screen.Controls.Where(c => c.InPage), screen.Items), screen) is Move.Do inPage) return inPage;
+                if (Urls.ParseOpen("open " + called.Name) is not { Words: null } unopened) return Plainly($"I see no tab called \u201C{called.Name}\u201D.");
+                _note = $"There was no such tab, so I opened one.";
+                return Page(unopened.Url, unopened.Browser, screen);
+            case Command.InBrowser wanted:
+                // "Open Instagram" went to another browser, and this puts it right.
+                if (_recall.Page is { } wrong && wrong.Browser != wanted.Browser) return Do(new Step.OpenUrl(wrong.Url, wanted.Browser));
+                return Open(wanted.Browser) ?? Plainly($"I don't find {char.ToUpperInvariant(wanted.Browser[0]) + wanted.Browser[1..]} on this PC.");
+            case Command.ToTab { Number: 0 }: _note = "That tab is in front."; return null;
+            case Command.ToTab { Amends: true } nthTab when _recall.Page is { } shown && TabsOf(screen) is var row && row.ElementAtOrDefault(nthTab.Number < 9 ? nthTab.Number - 1 : row.Count - 1) is { Selected: true } && AddressOf(screen) is { } on && Bare(on.Host) == Bare(new Uri(shown.Url).Host):
+                _note = "It is in that tab.";
+                return null;
+            case Command.ToTab { Amends: true } amends when _recall.Page is { } page && InTab(new Command.OpenUrl(page.Url, page.Browser) { Tab = amends.Number, IsAlone = true }, amends.Number, screen) is { } moved: return moved;
             // In a window without such tabs it is something to click.
             case Command.ToTab when !HasTabs(window): return await ActAsync(job, screen, ct);
             case Command.ToTab tab:
                 // The keys do nothing for a tab that isn't there, and what comes next would be done to another one.
-                var tabs = screen.Items.Count(i => i is { Role: "tab", InPage: false });
-                if (tabs > 0 && tab.Number < 9 && tab.Number > tabs) return new Move.Stuck(tabs == 1 ? "There is only one tab." : $"There are only {tabs} tabs.");
+                var tabs = TabsOf(screen).Count;
+                if (tabs > 0 && tab.Number < 9 && tab.Number > tabs)
+                {
+                    // "Search in the second tab for cats": then it gets one.
+                    if (_jobs.SkipWhile(j => j != job).ElementAtOrDefault(1) is { Kind: JobKind.Search, Words: { } words } seek) { seek.IsOver = true; return Do(new Step.OpenUrl(Urls.WebSearch(words), BrowserInUse(_desktop, window))); }
+                    return Plainly(tabs == 1 ? "There is only one tab." : $"There are only {tabs} tabs.");
+                }
                 return Do(new Step.Press(new KeyCombo(true, false, false, false, $"{tab.Number}")));
+            case Command.Search: return SearchField(screen) is { } empty ? Do(new Step.Click(empty)) : Plainly("I see no search field here. Say \u201Csearch for\u201D and what you want.");
             case Command.Open open:
                 _startsApp = _apps.Resolve(open.Names[job.Steps.Count]) is AppMatch.Found { App: var started } && _desktop.WindowOf(started.Name) is null;
                 return Open(open.Names[job.Steps.Count]);
             case Command.Quit { Name.Length: 0 }: return Do(new Step.CloseWindow(window.AppName));
-            case Command.Quit quit: return _apps.Resolve(quit.Name) is AppMatch.Found app ? Do(new Step.CloseWindow(app.App.Name)) : null;
+            case Command.Quit quit: return CloseNamed(quit.Name, false, job, screen) ?? (job.IsOver ? null : await ActAsync(job, screen, ct));
+            case Command.CloseCalled page: return CloseNamed(page.Name, true, job, screen);
+            case Command.ClosePage { IsFolder: true }:
+                if (IsApp(window, "explorer")) return Do(new Step.Press(_keymap.Find(window.Exe, "close_tab")!));
+                return _desktop.Windows().FirstOrDefault(w => IsApp(w, "explorer")) is { } folderWindow ? Do(new Step.CloseWindows([folderWindow])) : Plainly("No folder is open.");
+            case Command.ClosePage:
+                if (_keymap.IsBrowser(window.Exe)) return Do(new Step.Press(_keymap.Find(window.Exe, "close_tab")!));
+                return _desktop.Windows().FirstOrDefault(w => _keymap.IsBrowser(w.Exe)) is { } inBrowser ? ToWindow(inBrowser) : Do(new Step.CloseWindow(window.AppName));
             case Command.CloseWindow close:
+                // "Close this" with ten tabs open is about the one that can be seen.
+                if (close.IsThis && _keymap.IsBrowser(window.Exe) && TabsOf(screen).Count > 1) return Do(new Step.Press(_keymap.Find(window.Exe, "close_tab")!));
                 if (close.AppName is not { } named || IsAbout(window, named)) return Do(new Step.CloseWindow(window.AppName));
-                return _desktop.Windows().FirstOrDefault(w => IsAbout(w, named)) is { } other ? Do(new Step.CloseWindow(other.AppName)) : new Move.Stuck($"I see no {named} window.");
+                return _desktop.Windows().FirstOrDefault(w => IsAbout(w, named)) is { } another ? Do(new Step.CloseWindow(another.AppName)) : Plainly($"I see no {named} window.");
             case Command.CloseAll { IsThem: true } when _recall.Tabs > 0 && _keymap.Find(window.Exe, "close_tab") is { } closes: return Do(new Step.Press(closes) { Times = _recall.Tabs });
+            case Command.CloseAll { AreTwo: true }:
+                if (TabsOf(screen).Count == 2) return Do(new Step.CloseTabs(window));
+                if (_recall.Tabs == 2 && _keymap.Find(window.Exe, "close_tab") is { } twice) return Do(new Step.Press(twice) { Times = 2 });
+                if (_recall.Pair is { } pages && TabCalled(pages.First, screen) is { } former && TabCalled(pages.Second, screen) is { } latter && former.Tab.RuntimeId != latter.Tab.RuntimeId)
+                {
+                    _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Of(new Command.CloseCalled(pages.Second), job.Clause));
+                    return Do(new Step.CloseTabs(former.Window) { About = pages.First, Only = former.Tab });
+                }
+                if (!HasTabs(window) && _desktop.Windows() is { Count: 2 } pair) return Do(new Step.CloseWindows(pair));
+                return Plainly(HasTabs(window) ? $"There are {TabsOf(screen).Count} tabs. Say which ones, such as \u201Cclose the second tab\u201D." : "I don't know which two you mean. Say their names.");
             case Command.CloseAll all: return CloseAll(all, window);
             case Command.MakeFile make:
                 var folder = make.In is "it" or "here" && _recall.MadeFolder is { } newest ? newest
                     : make.In is null or "it" or "here" ? _desktop.FolderOf(null, window) : _desktop.FolderOf(make.In, window) ?? _desktop.FindFile(make.In, true, _recall.MadeFolder);
-                return folder is null ? new Move.Stuck($"I found no folder called \u201C{make.In}\u201D.") : Do(new Step.MakeFile(Path.Combine(folder, make.Name), make.IsFolder, make.Text) { Quiet = _jobs.SkipWhile(j => j != job).ElementAtOrDefault(1)?.Command is Command.MakeFile or Command.OpenFile { Name.Length: 0 } });
+                return folder is null ? new Move.Stuck($"I found no folder called \u201C{make.In}\u201D.") : Do(new Step.MakeFile(Path.Combine(folder, make.IsUnnamed ? FreeName(make, folder) : make.Name), make.IsFolder, make.Text) { Quiet = _jobs.SkipWhile(j => j != job).ElementAtOrDefault(1)?.Command is Command.MakeFile or Command.OpenFile { Name.Length: 0 } });
             case Command.DeleteFile gone: return Exactly(gone.Name, gone.IsFolder, gone.In) is { } old ? Do(new Step.DeleteFile(old)) : new Move.Stuck($"I found nothing called \u201C{gone.Name}\u201D.");
             case Command.MoveFile move:
-                if (Exactly(move.Name, move.IsFolder, move.In) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
+                if ((move.Name.Length == 0 ? _recall.Made : Exactly(move.Name, move.IsFolder, move.In)) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
                 if (move.Renames) return Do(new Step.MoveFile(from, Path.Combine(Path.GetDirectoryName(from)!, move.IsFolder || Path.HasExtension(move.To) ? move.To : move.To + Path.GetExtension(from)), false));
                 return Folder(move.To) is { } aim ? Do(new Step.MoveFile(from, Path.Combine(aim, Path.GetFileName(from)), move.Copies)) : new Move.Stuck($"I found no folder called \u201C{move.To}\u201D.");
             case Command.OpenFile open: return (open.Name.Length == 0 ? _recall.Made : Found(open)) is { } there ? Do(new Step.OpenFile(there)) : new Move.Stuck("I don't see what to open.");
             case Command.WriteFile write: return _recall.Made is { } target ? Do(new Step.WriteFile(target, write.Text)) : new Move.Stuck("I don't know which file you mean.");
             case Command.Shortcut { Name: "undo" } when _recall.HasPlaced: return Do(new Step.Place(WindowPlace.Restore));
+            // Up one folder where there are folders, and up the page everywhere else.
+            case Command.Shortcut { Name: "up" } when _keymap.Find(window.Exe, "up") is null: return Do(new Step.Scroll(Direction.Up, 1));
+            // A document on a page of the browser is that page, and an app that shows one file closes with it.
+            case Command.Shortcut { Name: "close_file" } when _keymap.Find(window.Exe, "close_file") is null: return Do(_keymap.IsBrowser(window.Exe) ? new Step.Press(_keymap.Find(window.Exe, "close_tab")!) : new Step.CloseWindow(window.AppName));
+            // Only once: when its window doesn't come to the front, another try won't bring it there either.
+            case Command.Shortcut { Name: "new_file" or "new_note" or "new_sheet" or "new_slide" } fresh when _keymap.Find(window.Exe, fresh.Name) is null && !_jobs.TakeWhile(j => j != job).Any(j => j.Steps.Any(s => s is Step.OpenApp))
+                && DocumentApp(job.Clause) is { } writer && !MakesOne(job.Clause, screen):
+                _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Of(new Command.Shortcut("new_file"), job.Clause));
+                return Do(new Step.OpenApp(writer));
+            // Without keys for it the window may have a button. But nobody who closes a tab wants a button called "Close".
+            case Command.Shortcut { Name: not ("close_tab" or "next_tab" or "prev_tab" or "new_tab" or "reopen_tab" or "private_window") } act when _keymap.Find(window.Exe, act.Name) is null:
+                if (act.Name.StartsWith("view_", StringComparison.Ordinal)) return ToFolder(job);
+                // Where there is neither a key nor a button for it, nobody else could do more.
+                var found = await ActAsync(job, screen, ct);
+                return found is Move.Stuck || (_hasHelp && found is Move.Do { Question: not null, P: < Sure }) ? Plainly($"There is no \u201C{Text.OneLine(job.Clause, 40)}\u201D in {window.AppName}.") : found;
+            case Command.SaveAs save: return await SaveAsync(job, save, screen, ct);
+            case Command.Shortcut { Name: "copy" or "cut" or "delete" } when IsApp(window, "explorer") && OfAFile.IsMatch(job.Clause) && !screen.Items.Any(i => i is { Selected: true, Role: "list item" }):
+                return Plainly("No file is picked. Say \u201Cselect\u201D and its name first.");
             case Command.Shortcut shortcut:
                 // A browser that was just started brings the first tab along.
                 var times = shortcut.Times - (_startsApp && shortcut.Name is "new_tab" or "new_window" ? 1 : 0);
@@ -357,6 +677,137 @@ public sealed class TaskPlan
         }
     }
 
+    /// <summary>"New document" on a page, "Add note" in an app.</summary>
+    private bool MakesOne(string clause, ScreenState screen)
+    {
+        var telling = Text.Words(clause).Where(w => !Lexicon.IsSmall(w) && !Lexicon.IsMaker(w) && !Lexicon.IsVerb(w)).ToList();
+        return screen.Controls.Any(c => c.Enabled && (c.InPage || !_isBrowser) && Text.Words(c.Label) is { Count: > 1 and < 5 } label && Lexicon.IsMaker(label[0]) && label.Skip(1).Any(telling.Contains));
+    }
+
+    /// <summary>What "a new document" is made with, when nothing in front makes any.</summary>
+    private AppRef? DocumentApp(string clause)
+    {
+        string[] names = Regex.IsMatch(clause, @"\b(?:spread ?sheet|workbook|(?:work)?sheet)\b", RegexOptions.IgnoreCase) ? ["excel", "wps spreadsheets"] : Regex.IsMatch(clause, @"\b(?:presentation|slide)\b", RegexOptions.IgnoreCase) ? ["powerpoint", "wps presentation"]
+            : Regex.IsMatch(clause, @"\bdoc(?:ument)?\b", RegexOptions.IgnoreCase) ? ["word", "wps writer", "wps office", "notepad"] : ["notepad"];
+        return names.Select(_apps.Named).FirstOrDefault(a => a is not null);
+    }
+
+    /// <summary>
+    /// "That is not on the screen", for a question about the world: the web is asked, and no page is needed in between.
+    /// False when it is about this PC or this person.
+    /// </summary>
+    public bool LooksUp(Move.Answer answer)
+    {
+        var asked = answer.Clause ?? answer.Question;
+        if (!_looksUp || _now is not { Kind: JobKind.Question } job || !WebWords.IsOfTheWorld(asked)) return false;
+        job.IsOver = true;
+        _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Of(new Command.OpenUrl(Urls.WebSearch(asked.Trim().TrimEnd('?')), null), asked));
+        _note = "Here is what the web says.";
+        return true;
+    }
+
+    /// <summary>First the window that asks for a name, then the name, then Enter.</summary>
+    private async Task<Move?> SaveAsync(Job job, Command.SaveAs save, ScreenState screen, CancellationToken ct)
+    {
+        const string Field = "file name";
+        if (job.Steps.Count > 2) return null;
+        if (job.Steps.Count == 2) return Do(new Step.Press(Enter));
+        if (job.Steps.Count == 0) return _keymap.Find(screen.Window.Exe, "save_as") is { } keys ? Do(new Step.Press(keys)) : await ActAsync(job, screen, ct);
+        screen = await LoadedAsync(screen, m => m.Called(Field).Count > 0, ct, 10);
+        if (FieldEntry.FieldCalled(Field, screen.Controls) is not { } field) return new Move.Stuck("No window came up that asks for a name.");
+        // With its folder in front the name says where, whatever folder that window shows.
+        return Do(new Step.Type(save.In is { } place && (place is "it" or "here" ? _recall.MadeFolder : Folder(place)) is { } folder ? Path.Combine(folder, save.Name) : save.Name, field) { Replaces = true });
+    }
+
+    // Videos and music -----------------------------------------------------------------------
+
+    /// <summary>The page of one video, which has keys for the next one.</summary>
+    private static bool IsVideoSite(ScreenState screen) => AddressOf(screen) is { } at && at.Host.EndsWith("youtube.com", StringComparison.Ordinal);
+    private static bool IsVideoPage(ScreenState screen) => IsVideoSite(screen) && AddressOf(screen)!.AbsolutePath is "/watch";
+
+    /// <summary>"Next video", "another song". Null leaves it to the keys that every player knows.</summary>
+    private Move? Turn(bool next, Job job, ScreenState screen)
+    {
+        var matcher = new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items);
+        if (matcher.Called(next ? "next" : "previous") is [var button, ..]) return Click(button, job);
+        if (IsVideoPage(screen) && screen.Focused is not { IsField: true }) return Do(new Step.Press(new KeyCombo(false, false, true, false, next ? "n" : "p")));
+        if (_desktop.HasPlayer) return null;
+        return next && matcher.Videos() is [var video, ..] ? Click(video, job) : Plainly("Nothing is playing.");
+    }
+
+    /// <summary>"Play", "play the video" while nothing plays: its button, or the first video there is.</summary>
+    private Move? Start(Job job, ScreenState screen)
+    {
+        var matcher = new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items);
+        if (matcher.Called("play") is [var button, ..]) return Click(button, job);
+        if (matcher.Called("pause") is [_, ..]) { _note = "It is playing already."; return null; }
+        if (UnderMouse(screen) is { InPage: true, Role: "link" } pointed && matcher.Videos().Contains(pointed)) return Click(pointed, job);
+        if (matcher.Videos() is [var video, ..]) return Click(video, job);
+        if (!_isBrowser && BySaying(job, matcher, screen) is Move.Do named) return named;
+        // On the site of a player its own music is meant.
+        var isPlayer = Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Name == "music" && IsHere(t, screen));
+        return !isPlayer && Regex.IsMatch(job.Clause, @"\b(?:music|song|songs)\b", RegexOptions.IgnoreCase) ? OnYouTube(job, "music", screen) : Plainly("Nothing is playing. Say \u201Cplay\u201D and a name.");
+    }
+
+    /// <summary>"Play Last Christmas": what is in sight, else the first one YouTube finds.</summary>
+    private Move? Listen(Job job, Command.Play play, ScreenState screen)
+    {
+        var matcher = new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items);
+        if (!play.IsSought && matcher.Titled(job.Clause) is { } own) return Click(own, job);
+        if (play.IsAnything)
+        {
+            // What was paused goes on.
+            if (_desktop.HasPlayer && !_desktop.IsPlaying) { job.IsOver = true; return Do(new Step.Media(MediaAct.Play, 0)); }
+            if (play.What == "video" && matcher.Videos() is [var some, ..]) return Click(some, job);
+        }
+        // "The Rainy Sunday playlist" is called "Rainy Sunday" in the list of a music app. On the web an album is another thing than its song.
+        var title = _isBrowser ? play.What : OfAKind.Replace(play.What, "");
+        var words = Text.Words(title).Where(w => !Lexicon.IsSmall(w)).ToList();
+        // "Last Christmas song": the title hardly says that it is one.
+        if (words.Where(w => w is not ("song" or "songs" or "video" or "videos" or "music" or "movie" or "film")).ToList() is { Count: > 0 } telling) words = telling;
+        bool Says(string label) => Text.Words(label) is var said && words.All(w => said.Any(l => Matcher.Closeness(w, l) >= 0.95));
+        if (!play.IsAnything && words.Count > 0)
+        {
+            // It is that very video.
+            if (!play.IsSought && IsVideoPage(screen) && Says(screen.Window.Title))
+            {
+                job.IsOver = true;
+                if (_desktop.HasPlayer && !_desktop.IsPlaying) return Do(new Step.Media(MediaAct.Play, 0));
+                if (_desktop.IsPlaying || matcher.Called("pause").Count > 0) { _note = "It is playing already."; return null; }
+            }
+            if (matcher.Videos().FirstOrDefault(v => Says(v.Label)) is { } seen) return Click(seen, job);
+            // An album in Spotify, a film in a folder.
+            if (!_isBrowser && (matcher.Titled(title) ?? (matcher.OnlyOne(title) is { } only && Says(only.Label) ? only : null)) is { } here) return Click(here, job, opens: true);
+        }
+        if (!_isBrowser && Players.Contains(Path.GetFileNameWithoutExtension(screen.Window.Exe).ToLowerInvariant()) && SearchField(screen) is { } field && !job.HasWritten) return Write(job, play.What, field, true);
+        // Not two of them at once.
+        if (_desktop.IsPlaying && job.Steps.Count == 0 && !StaysOn(YouTube + "/results", screen)) return Do(new Step.Media(MediaAct.Pause, 0));
+        return OnYouTube(job, play.What, screen);
+    }
+
+    private static readonly Regex OfAKind = new("^(?:playlist|album|podcast|station) (?:called |named )?|(?<=\\S) (?:playlist|album|podcast|station)$", RegexOptions.IgnoreCase);
+    private static readonly HashSet<string> Players = ["spotify", "applemusic", "music.ui", "itunes", "deezer", "tidal", "amazon music"];
+
+    private Move.Do OnYouTube(Job job, string what, ScreenState screen)
+    {
+        _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Read("click the first video"));
+        job.IsOver = true;
+        return Page(Urls.SearchAt(YouTube, what)!, null, screen);
+    }
+
+    /// <summary>The button comes up some seconds after the advertisement began.</summary>
+    private async Task<Move> SkipAdAsync(Job job, ScreenState screen, CancellationToken ct)
+    {
+        static Element? Button(ScreenState on) => on.Controls.FirstOrDefault(c => c is { InPage: true, Enabled: true, Role: "button" or "link" } && Text.Words(c.Label) is ["skip"] or ["skip", "ad" or "ads" or "advert" or "advertisement" or "in", ..]);
+        for (var i = 0; i < 16 && Button(screen) is null && IsVideoPage(screen); i++)
+        {
+            await Task.Delay(500, ct);
+            if (_desktop.FrontWindow() is { } window) screen = _desktop.Read(window);
+        }
+        // Such a button takes only a click of the mouse itself.
+        return Button(screen) is { } skip ? Do(new Step.Click(skip) { ByMouse = true }) : Plainly("I see nothing to skip.");
+    }
+
     /// <summary>
     /// "Open YouTube in the first tab and Instagram in the second" after "open two tabs": into the empty ones that
     /// wait for it. A tab with a page in it is used only when that one tab was asked for.
@@ -368,17 +819,15 @@ public sealed class TaskPlan
         if ((Fits(screen.Window) ? screen.Window : _desktop.Windows().FirstOrDefault(Fits)) is not { } window) return null;
         var tabs = (window.Handle == screen.Window.Handle ? screen : _desktop.Read(window)).Items.Where(i => i is { Role: "tab", InPage: false }).ToList();
         var there = tabs.ElementAtOrDefault(nth - 1);
-        var tab = there is not null && EmptyTab.IsMatch(there.Label) ? there : tabs.FirstOrDefault(t => EmptyTab.IsMatch(t.Label)) ?? (url.IsAlone ? there : null);
+        var tab = there is not null && Urls.IsEmptyTab(there.Label) ? there : tabs.FirstOrDefault(t => Urls.IsEmptyTab(t.Label)) ?? (url.IsAlone ? there : null);
         return tab is null ? null : Do(new Step.OpenUrl(url.Url, name) { At = tab, In = window });
     }
-
-    private static readonly Regex EmptyTab = new(@"^(?:new (?:incognito |inprivate )?tab|jauna cilne|neuer tab|nouvel onglet|nueva pesta\u00F1a|nuova scheda|nieuw tabblad|nowa karta|nova guia|yeni sekme|\u041D\u043E\u0432\u0430\u044F \u0432\u043A\u043B\u0430\u0434\u043A\u0430|\u65B0\u3057\u3044\u30BF\u30D6|\u65B0\u6807\u7B7E\u9875|\u0928\u092F\u093E \u091F\u0948\u092C)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Which window or windows "close all …" is about. Tabs are the browser's, also when something else is in front.</summary>
     private Move CloseAll(Command.CloseAll all, WindowInfo front)
     {
         var windows = _desktop.Windows();
-        if (windows.All(w => w.Handle != front.Handle)) windows = [front, .. windows];
+        if (front.Handle != 0 && windows.All(w => w.Handle != front.Handle)) windows = [front, .. windows];
         var tabs = all.Tabs;
         // "Close them all" in an app without tabs is about the app.
         if (all.IsThem && !HasTabs(front)) return Do(new Step.CloseWindow(front.AppName));
@@ -388,11 +837,13 @@ public sealed class TaskPlan
         if (tabs)
         {
             var one = app is null ? HasTabs(front) ? front : windows.FirstOrDefault(w => _keymap.IsBrowser(w.Exe)) : IsApp(front, app) ? front : windows.FirstOrDefault(w => IsApp(w, app));
-            if (one is null) return new Move.Stuck(app is null ? "I see no tabs that are open." : $"I see no {app} window.");
+            // One that was put away has tabs all the same.
+            one ??= BrowserInUse(_desktop, front) is { } used && (app is null || Text.HasPhrase(used, app) || Text.HasPhrase(app, used)) ? _desktop.WindowOf(used) : null;
+            if (one is null) return Plainly(app is null ? "No tabs are open." : $"I see no {app} window.");
             return Do(new Step.CloseTabs(one) { About = about, ButThis = all.ButThis, Except = all.Except });
         }
         var those = windows.Where(w => (app is null || IsApp(w, app)) && (about is null || IsAbout(w, about)) && !(all.ButThis && w.Handle == front.Handle) && !(all.Except is { } kept && IsAbout(w, kept))).ToList();
-        if (those.Count == 0) return new Move.Stuck((about ?? app) is { } named ? $"I see no {named} window." : "No other window is open.");
+        if (those.Count == 0) return Plainly((about ?? app) is { } named ? $"I see no {named} window." : windows.Count == 0 ? "Nothing is open." : "No other window is open.");
         return Do(new Step.CloseWindows(those));
     }
 
@@ -410,8 +861,9 @@ public sealed class TaskPlan
         return Do(new Step.Press(new KeyCombo(false, false, false, false, "escape")));
     }
 
+    /// <summary>A place of Windows goes before an app that is only called something like it: "my computer" is no "Computer Management".</summary>
     private Move? Open(string name) =>
-        _apps.Resolve(name) is AppMatch.Found found ? Do(new Step.OpenApp(found.App)) : WindowsPlaces.Find(name) is { } place ? Do(new Step.OpenApp(place)) : null;
+        _apps.Named(name) is null && WindowsPlaces.Find(name) is { } place ? Do(new Step.OpenApp(place)) : _apps.Resolve(name) is AppMatch.Found found ? Do(new Step.OpenApp(found.App)) : null;
 
     private static bool IsAbout(WindowInfo window, string name) =>
         Text.HasPhrase(window.AppName, name) || Text.HasPhrase(window.Title, name) || Text.HasPhrase(name, window.AppName);
@@ -453,11 +905,11 @@ public sealed class TaskPlan
     {
         // About a page that this request opened: not before it is filled.
         var seen = -1;
-        if (_jobs.Any(j => j.IsOver && j.Command is Command.OpenUrl)) await LoadedAsync(screen, m => m.Count > 25 && m.Count == seen || (seen = m.Count) < 0, ct, 10);
+        if (HasOpenedPage) await LoadedAsync(screen, m => m.Count > 25 && m.Count == seen || (seen = m.Count) < 0, ct, 10);
         return Answer(job, screen);
     }
 
-    private Move Answer(Job job, ScreenState screen) => Implied(job, screen) is { } app ? Do(new Step.OpenApp(app)) : new Move.Answer(_jobs.Count == 1 ? job.Clause : $"{job.Clause} (said after: {_goal})") { Clause = job.Clause };
+    private Move Answer(Job job, ScreenState screen) => SiteOf(job, screen) is { } site ? Page(site, null, screen) : Implied(job, screen) is { } app ? Do(new Step.OpenApp(app)) : new Move.Answer(_jobs.Count == 1 ? job.Clause : $"{job.Clause} (said after: {_goal})") { Clause = job.Clause };
 
     private Move? Calculate(Job job, ScreenState screen)
     {
@@ -570,6 +1022,13 @@ public sealed class TaskPlan
             var here = typed?.Field is { } name ? screen.Controls.FirstOrDefault(c => c.IsField && c.Enabled && c.Label == name) : null;
             here ??= screen.Focused is { IsField: true, Enabled: true } focused ? focused : null;
             if (here is null && what.IsSure) here = MainField(screen, job);
+            // Nothing is there to delete, and no button for it either.
+            if (here is not null && !HasText(here) && !Safety.IsSearchOrAddress(here) && (what.IsSure || what.IsAll || IsPointing(job.Clause)) && !screen.Controls.Any(c => c is { Enabled: true, IsField: false } && Text.Words(c.Label) is [var own, ..] && Text.SameWord(own, job.Verb)))
+            {
+                job.IsOver = true;
+                _note = "There is no text here.";
+                return null;
+            }
             // "Delete it" is about the row that is marked, unless something was typed just now.
             if (here is null || !HasText(here) || (typed is null && !what.IsSure && (!here.InPage || screen.Items.Any(i => i.Selected && i.Role is "list item" or "data item" or "tree item")))) return null;
             if (!what.IsAll && typed is { } just && _desktop.TextOf(here) is { } all && all.Trim() != just.Text.Trim())
@@ -636,7 +1095,7 @@ public sealed class TaskPlan
             return Edit(job, new Step.Edit(field, "", words) { AtStart = start });
         }
         var old = edit.IsPart ? EditWords.PartOf(text, edit.Old) : edit.Old;
-        if (old is null) return new Move.Stuck("There is no text yet.");
+        if (old is null) return Plainly("There is no text yet.");
         if (!edit.IsPart && !EditWords.Has(text, old))
             return edit.Act == EditAct.Swap && FieldEntry.FieldCalled(old, screen.Controls) is { } named ? Write(job, edit.New, named) : new Move.Stuck($"I don't see \u201C{Text.OneLine(old, 60)}\u201D in the text.");
         var step = new Step.Edit(field, old, edit.Act == EditAct.Swap ? edit.New : "") { Last = edit.IsPart ? edit.Old.StartsWith("last", StringComparison.Ordinal) : null };
@@ -659,6 +1118,12 @@ public sealed class TaskPlan
     private Move? Search(Job job, ScreenState screen)
     {
         if (job.HasWritten) return job.Steps[^1] is Step.Type ? Do(new Step.Press(Enter)) : null;
+        // An editor, or nothing at all: whoever says "search" there means the web. "Find" is about the text.
+        if (job.Steps.Count == 0 && job.About is null && job.Site is null && (screen.Window.Handle == 0 || job.Verb is "search" or "google" or "look" && NoSearch.Contains(Path.GetFileNameWithoutExtension(screen.Window.Exe).ToLowerInvariant())) && !(Text.Words(job.Words!) is ["the" or "my" or "our", ..] && Implied(job, screen) is not null))
+        {
+            job.IsOver = true;
+            return Page(Urls.WebSearch(job.Words!), null, screen);
+        }
         // "Search Spotify for jazz"
         if (job.Steps.Count == 0 && (job.About ?? job.Site) is { } place && _apps.Named(place) is { } own && !IsAbout(screen.Window, own.Name)) return Do(new Step.OpenApp(own));
         // "Look up the flight confirmation email" means a mail there is; "search for email tips" does not.
@@ -666,7 +1131,7 @@ public sealed class TaskPlan
         if (job.Site is { } site && _apps.Named(site) is null && job.Steps.Count == 0 && !Text.HasPhrase(screen.Window.AppName, site))
         {
             job.HasWritten = job.IsOver = true;
-            return Page(Urls.WebSearch($"{job.Words} {site}"), null, screen.Window);
+            return Page(Urls.WebSearch($"{job.Words} {site}"), null, screen);
         }
         // "Find the wifi password" with that very row in the window.
         if (job.Verb == "find")
@@ -674,23 +1139,32 @@ public sealed class TaskPlan
             if (job.Clicks > 0 && screen.Focused is not { IsField: true }) return null;
             if (job.Clicks == 0 && new Matcher(screen.Controls.Where(c => !c.IsField), screen.Items).OnlyOne(job.Clause) is { } there) return Click(there, job);
         }
-        var fields = screen.Controls.Where(c => c is { Enabled: true, IsField: true }).ToList();
-        var field = FieldEntry.FieldCalled("search", fields) ?? fields.FirstOrDefault(f => f.Focused && Safety.IsSearchOrAddress(f)) ?? fields.FirstOrDefault(Safety.IsSearchOrAddress);
-        if (field is not null) return Write(job, job.Words!, field, true);
+        if (SearchField(screen) is { } field) return Write(job, job.Words!, field, true);
         if (job.Steps.Count > 0) return Write(job, job.Words!, screen.Focused is { IsField: true } focused ? focused : null);
         // A magnifying glass that opens the field.
         if (screen.Controls.FirstOrDefault(c => c is { Enabled: true, Role: "button" or "menu item" or "tab" } && Safety.IsSearch(c) && Text.Words(c.Label).Count <= 3) is { } opener) return Click(opener, job);
-        if (job.Verb is "google" or "look" || _keymap.IsBrowser(screen.Window.Exe) || (job.IsOver = (job.Verb == "search" && NoSearch.Contains(Path.GetFileNameWithoutExtension(screen.Window.Exe).ToLowerInvariant()) && Regex.IsMatch(job.Clause, @"\bsearch for\b", RegexOptions.IgnoreCase)))) return Page(Urls.WebSearch(job.Words!), null, screen.Window);
+        if (job.Verb is "google" or "look" || _keymap.IsBrowser(screen.Window.Exe))
+        {
+            job.IsOver = true;
+            return Page(Urls.WebSearch(job.Words!), null, screen);
+        }
         return _keymap.Find(screen.Window.Exe, "find") is { } keys ? Do(new Step.Press(keys)) : new Move.Ask($"I see no search field in {screen.Window.AppName}. Where should I search?");
     }
 
+    private static Element? SearchField(ScreenState screen)
+    {
+        var fields = screen.Controls.Where(c => c is { Enabled: true, IsField: true }).ToList();
+        return FieldEntry.FieldCalled("search", fields) ?? fields.FirstOrDefault(f => f.Focused && Safety.IsSearchOrAddress(f)) ?? fields.FirstOrDefault(Safety.IsSearchOrAddress);
+    }
+
     /// <summary>Editors and terminals: "search for" is about the web there, and "find" about the text.</summary>
-    private static readonly HashSet<string> NoSearch = ["code", "cursor", "windsurf", "devenv", "notepad", "notepad++", "windowsterminal", "cmd", "powershell", "pwsh", "calculatorapp", "applicationframehost"];
+    private static readonly HashSet<string> NoSearch = ["code", "cursor", "windsurf", "devenv", "notepad", "notepad++", "windowsterminal", "cmd", "powershell", "pwsh", "calculatorapp", "applicationframehost", "winword", "excel", "powerpnt", "wps", "et", "wpp", "mspaint", "photos"];
 
     // Writing ---------------------------------------------------------------------------------
 
     private async Task<Move?> WriteAsync(Job job, ScreenState screen, CancellationToken ct)
     {
+        if (SiteOf(job, screen) is { } site) return Page(site, null, screen);
         if (job.Steps.Count == 0 && Implied(job, screen) is { } app) return Do(new Step.OpenApp(app));
         // "Put the glass kettle in my bag" is a button in a shop and nothing to type.
         if (job.WordsUnclear && job.Steps.Count == 0 && new Matcher(screen.Controls, screen.Items).Inside(job.Clause) is { } inside) { job.IsOver = true; return Click(inside, job); }
@@ -788,24 +1262,37 @@ public sealed class TaskPlan
     {
         if (job.Clicks > 0) return await FollowAsync(job, screen, ct);
         if (job.Steps.LastOrDefault() is Step.OpenApp && LeftOver(job, screen).Count == 0) return null;
-        if (Matcher.IsAboutVideos(job.Clause) && _jobs.Any(j => j.IsOver && j.Command is Command.OpenUrl))
+        if (Matcher.IsAboutVideos(job.Clause) && (HasOpenedPage || IsVideoSite(screen)))
         {
-            var links = 0;
             // There already, or the page is and has none in view.
-            screen = await LoadedAsync(screen, m => m.Videos().Count > 0 || (m.Links is var now && now > 25 && now == links) || (links = now) < 0, ct, job.Looks == 0 ? 9 : 2);
+            var (isFull, least) = (Grown(), Math.Max(1, Wanted.Of(job.Clause).Nth ?? 1));
+            screen = await LoadedAsync(screen, m => m.Videos().Count >= least || isFull(m), ct, job.Looks > 0 ? 4 : HasOpenedPage ? 40 : 8, 200);
             // An advertisement can fill the first screen.
-            if (job.Looks < Scrolls && _keymap.IsBrowser(screen.Window.Exe) && new Matcher(screen.Controls, screen.Items).Videos().Count == 0)
+            if (job.Looks < Scrolls && _keymap.IsBrowser(screen.Window.Exe) && new Matcher(screen.Controls, screen.Items).Videos().Count < least)
             {
                 job.Looks++;
-                return Do(new Step.Scroll(Direction.Down, 1) { Seeks = true });
+                return Do(new Step.Scroll(Direction.Down, job.Looks == 1 ? 1 : 2) { Seeks = true });
             }
         }
 
-        var usable = screen.Controls.Where(c => !_refused.Contains(new Step.Click(c).Done)).ToList();
+        else if (HasOpenedPage && _isBrowser && job is { Looks: 0, Steps.Count: 0 })
+        {
+            // What is called that may come a moment after the rest of the page.
+            var isFull = Grown();
+            screen = await LoadedAsync(screen, m => m.Called(job.Clause).Count > 0 || m.Nth(job.Clause) is not null || isFull(m), ct, 20, 200);
+        }
+
+        // The tab of a site that was opened for this says its name too, and has nothing to do with the rest.
+        var cameHere = job.Steps.Any(s => s is Step.OpenUrl);
+        var usable = screen.Controls.Where(c => !_refused.Contains(new Step.Click(c).Done) && !IsMenuOfBrowser(c, job, screen.Window) && !(cameHere && c is { Role: "tab", InPage: false })).ToList();
         var matcher = new Matcher(usable, screen.Items);
         // "The email about the invoice" is no file that happens to be called invoice.
-        var elsewhere = job.Steps.Count == 0 && !matcher.Called(job.Clause).Any(e => Text.Normalized(e.Label) == Text.Normalized(Wanted.NameIn(job.Clause))) ? Named(job.Clause, screen) ?? Implied(job, screen) : null;
-        if (elsewhere is not null) return Do(new Step.OpenApp(elsewhere));
+        if (job.Steps.Count == 0 && !matcher.Called(job.Clause).Any(e => Text.Normalized(e.Label) == Text.Normalized(Wanted.NameIn(job.Clause))))
+        {
+            if (Named(job.Clause, screen) is { } itsApp) return Do(new Step.OpenApp(itsApp));
+            if (SiteOf(job, screen) is { } itsSite) return Page(itsSite, null, screen);
+            if (Implied(job, screen) is { } implied) return Do(new Step.OpenApp(implied));
+        }
         // "Pause Spotify", now that Spotify is in front.
         if (job.Steps is [Step.OpenApp went] && _apps.Named(string.Join(' ', Text.Words(job.Clause).Skip(1))) == went.App && matcher.Called(job.Verb) is [var own, ..]) return Click(own, job);
         // "Show me the downloads" opens them, but nobody wants several things pressed by "show me seven and eight".
@@ -817,18 +1304,23 @@ public sealed class TaskPlan
             job.Looks++;
             return Do(new Step.Scroll(Direction.Down, 2) { Seeks = true });
         }
+        if (OfFiles(job, screen) is { } ofFiles) return ofFiles;
+        if (FileWords.Order(job.Clause) is not null && !HasOwnFolder.IsMatch(job.Clause) && !screen.Items.Any(i => OwnOrder.IsMatch(i.Label))) return ToFolder(job);
         if (BySaying(job, matcher, screen) is { } said) return said;
+        if (HomeOfSite(job, screen) is { } start) return start;
+        if (job.Steps.Count == 0 && IsVideoPage(screen) && Comments.IsMatch(job.Clause)) { job.IsOver = true; return Do(new Step.Scroll(Direction.Down, 1)); }
         if (ThatOne(job, matcher) is { } first) return first;
         // "Taski, Pinterest": the name and no more.
         if (job.Steps.Count == 0 && _apps.Named(job.Clause) is { } called) return Do(new Step.OpenApp(called));
-        if (job.Steps.Count == 0 && Urls.HomeOf(job.Clause) is { } home) { job.IsOver = true; return Page(home, null, screen.Window); }
+        if (job.Steps.Count == 0 && (Urls.HomeOf(job.Clause) ?? (Text.Normalized(job.Clause) == "google" ? Google : null)) is { } home) { job.IsOver = true; return Page(home, null, screen); }
         // "Open Khan Academy" in a browser, and nothing on the page is called that: the web knows it.
         var name = Urls.NameIn(job.Clause);
         if (name is not null && Text.Words(name).Where(w => !Lexicon.IsSmall(w)).ToList() is var parts && !screen.Items.Any(i => i.InPage && Text.Words(i.Label).Any(parts.Contains)) && _keymap.IsBrowser(screen.Window.Exe) && !job.Steps.Any(s => s is Step.OpenUrl) && _keymap.Find(screen.Window.Exe, Text.Normalized(name).Replace(' ', '_')) is null)
         {
             job.IsOver = true;
-            _note = $"I searched for \u201C{Text.OneLine(name, 60)}\u201D. Say \u201Copen the first result\u201D.";
-            return Page(Urls.WebSearch(name), null, screen.Window);
+            var isOnYouTube = StaysOn(YouTube + "/results", screen);
+            _note = $"I searched for \u201C{Text.OneLine(name, 60)}\u201D. Say \u201Copen the first {(isOnYouTube ? "video" : "result")}\u201D.";
+            return Page(isOnYouTube ? Urls.SearchAt(YouTube, name)! : Urls.WebSearch(name), null, screen);
         }
 
         // A menu of the classic kind tells Windows all its commands, open or not.
@@ -839,7 +1331,7 @@ public sealed class TaskPlan
         if (await PickAsync(matcher, job.Clause, e => Fits(e, job), ct) is { P: >= Likely } pick)
         {
             var twins = usable.Where(u => u.Enabled && u.Role == pick.Element.Role && u.Label == pick.Element.Label).ToList();
-            if (Which(twins, matcher, job.Clause, screen) is not { } one) return new Move.Ask(TooMany(twins));
+            if (Which(twins, matcher, job.Clause, screen) is not { } one) return OneOf(twins, job, screen);
             var isOther = IsOther(one, job);
             isNear = !isOther && Text.Words(one.Label).Any(l => Wanted.Of(job.Clause).Words.Any(w => Matcher.Closeness(w, l) >= 0.6));
             if (IsOnlyTheThing(one, job))
@@ -852,6 +1344,8 @@ public sealed class TaskPlan
             }
             // "Make it louder" may well be Sound. But "click the rocket" gives a name, and a control without a word of it is a guess.
             var isGuess = !isNear && (name is not null || JustClick.Contains(job.Verb));
+            // "Cricket score" says of nothing in the window what to do with it.
+            if (!isNear && !isOther && !Lexicon.IsVerb(job.Verb) && WebWords.Sought(job.Clause) is not null) isGuess = true;
             maybe = Click(one, job, isOther || isGuess ? Math.Min(pick.P, Sure - 0.01) : pick.P);
             // A pick that has nothing in common with the words waits until the rest of the list was seen.
             if (pick.P >= Sure && !isOther && !isGuess && (isNear || pick.P >= 0.9 || !(screen.Partial || screen.HasAbove) || job.Looks >= Scrolls)) return maybe;
@@ -864,14 +1358,39 @@ public sealed class TaskPlan
         if (lines.Count == 1) return Do(new Step.ClickPoint(lines[0].Bounds.CenterX, lines[0].Bounds.CenterY, lines[0].Text));
         if (maybe is not null && isNear) return maybe;
         if (LookOn(job, screen) is { } way) return Do(new Step.Scroll(way, 2) { Seeks = true });
+        if (_looksUp && job.Clicks == 0 && WebWords.Sought(job.Clause) is { } sought)
+        {
+            job.IsOver = true;
+            _note = $"I looked up \u201C{Text.OneLine(sought, 60)}\u201D.";
+            return Page(Urls.WebSearch(sought), null, screen);
+        }
         if (maybe is not null) return maybe;
         if (job.Aside < 3 && usable.FirstOrDefault(c => c.Enabled && c.Role is "button" or "link" && Lexicon.All.Any(l => l.More.Contains(Text.Normalized(c.Label)))) is { } more)
         {
             job.Aside++;
             return Do(new Step.Click(more));
         }
+        if (_isBrowser && Matcher.IsAboutVideos(job.Clause)) return Plainly("I see no video here.");
         return Elsewhere(job, screen) ?? new Move.Stuck($"I don't see \u201C{Text.OneLine(Wanted.NameIn(job.Clause), 60)}\u201D in {screen.Window.AppName}.");
     }
+
+    private static readonly Regex Comments = new("^(?:(?:go|scroll|jump)(?: down)? to|open|show(?: me)?|see|view)(?: (?:the|all|all the))? comments?(?: section)?$", RegexOptions.IgnoreCase);
+    private static readonly Regex GoesHome = new("^(?:(?:go|get|take me|come)(?: back)?(?: to)?|open|show(?: me)?|back to)? ?(?:the |my |its |this )?(?:home|home ?page|main page|start page|front page)(?: page)?(?: of (?:this|the) (?:site|website|page))?$", RegexOptions.IgnoreCase);
+
+    /// <summary>"Go to home" on a page that has no button for it: the start of that site.</summary>
+    private Move? HomeOfSite(Job job, ScreenState screen)
+    {
+        if (job.Steps.Count > 0 || !_isBrowser || !GoesHome.IsMatch(job.Clause)) return null;
+        // "YouTube Home" is as good as "Home".
+        if (screen.Controls.Where(c => c is { InPage: true, Enabled: true, Role: "link" or "button" or "tab" } && Text.Words(c.Label) is { Count: <= 3 } words && words.Contains("home")).ToList() is [var button, ..]) return Click(button, job);
+        if (AddressOf(screen) is not { } at) return null;
+        job.IsOver = true;
+        return Page(at.GetLeftPart(UriPartial.Authority), null, screen, true);
+    }
+
+    /// <summary>The button with the three dots is called "Chrome", but whoever says "Chrome" means the browser.</summary>
+    private bool IsMenuOfBrowser(Element element, Job job, WindowInfo window) =>
+        element is { InPage: false, IsField: false } && element.Role != "tab" && _keymap.IsBrowser(window.Exe) && Urls.BrowserNamed(element.Label) is not null && !Regex.IsMatch(job.Clause, @"\b(?:menu|button|dots|settings|options)\b", RegexOptions.IgnoreCase);
 
     /// <summary>"Control Center" for "Game Center": one word is right and one is wrong, so it is another thing.</summary>
     private static bool IsOther(Element element, Job job)
@@ -903,6 +1422,33 @@ public sealed class TaskPlan
         return job.LooksGo;
     }
 
+    private static readonly Regex OfAFile = new(@"\b(?:files?|folders?|items?)\b", RegexOptions.IgnoreCase);
+
+    /// <summary>What the file manager has for its files: an order of its own, and a folder is no file.</summary>
+    private Move? OfFiles(Job job, ScreenState screen)
+    {
+        if (job.Steps.Any(s => s is not Step.OpenApp) || !IsApp(screen.Window, "explorer")) return null;
+        if (FileWords.Order(job.Clause) is { } order) { job.IsOver = true; return Do(new Step.Arrange(order.By, order.IsDown)); }
+        if (Text.Words(job.Clause).FirstOrDefault(w => w is "file" or "folder" or "document") is not { } kind || Wanted.Of(job.Clause) is not { Nth: not null, Words.Count: 0 }) return null;
+        bool IsFolder(Element row) => screen.Items.Any(i => i.Label == "Type" && row.Bounds.Contains(i.Bounds.CenterX, i.Bounds.CenterY) && i.Value?.Contains("folder", StringComparison.OrdinalIgnoreCase) == true);
+        var rows = screen.Controls.Where(c => c.Role == "list item" && IsFolder(c) == (kind == "folder")).ToList();
+        return rows.Count > 0 && new Matcher(rows, screen.Items).Nth(job.Clause) is { } one ? Click(one, job) : null;
+    }
+
+    /// <summary>A list, a table or a shop that can be sorted by itself.</summary>
+    private static readonly Regex OwnOrder = new(@"\b(?:sort|sorted|order|arrange|filters?|newest|oldest|latest|recent)\b", RegexOptions.IgnoreCase);
+    /// <summary>"Sort my photos by date" is about a folder of its own, and not about any that is open.</summary>
+    private static readonly Regex HasOwnFolder = new(@"\b(?:documents?|pictures?|photos?)\b", RegexOptions.IgnoreCase);
+    /// <summary>"Sort by size" and "large icons" are about a folder, also when another window is in front.</summary>
+    private Move ToFolder(Job job)
+    {
+        // Only once: when the folder doesn't come to the front, another try won't bring it there either.
+        if (_jobs.TakeWhile(j => j != job).Append(job).Any(j => j.Steps.Any(s => s is Step.OpenApp)) || _desktop.Windows().FirstOrDefault(w => IsApp(w, "explorer")) is not { } folder) return Plainly("No folder is open.");
+        // A command is over with its first step, so it comes again after this one.
+        if (job.Command is { } command) _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Of(command, job.Clause));
+        return ToWindow(folder);
+    }
+
     /// <summary>What the words alone settle.</summary>
     private static readonly Regex Mails = new(@"^(?:(?:go\s+to|open|show(?:\s+me)?|read)\s+)?(?:the\s+)?(?<way>next|previous)\s+(?:e-?mail|mail|message|conversation|one)$", RegexOptions.IgnoreCase);
 
@@ -916,7 +1462,7 @@ public sealed class TaskPlan
             if (Which(called, matcher, job.Clause, screen) is { } one) return Click(one, job);
             // The same command in a menu and on a button does the same.
             if (called.Where(c => c.Role == "button").ToList() is [var button] && called.All(c => c.Role is "button" or "menu item" or "link" or "text")) return Click(button, job);
-            return new Move.Ask(TooMany(called));
+            return OneOf(called, job, screen);
         }
         var (twins, inRow) = matcher.ByRow(job.Clause, _goal);
         if (inRow is not null) return Click(inRow, job);
@@ -924,10 +1470,11 @@ public sealed class TaskPlan
         if (WithThing(job, matcher, screen) is { } step) return step;
         if (matcher.Nth(job.Clause) is { } nth) return Click(nth, job);
         if (matcher.OnlyOne(job.Clause) is { } only) return Click(only, job);
+        if (matcher.Begins(job.Clause) is { } begun) return Click(begun, job);
         // "The pull request that adds dark mode": what comes after "that" is its name.
         if (Regex.Match(job.Clause, @"\b(?:called|named|titled|about|with|that|which|saying) (?<name>\S+ .+)$", RegexOptions.IgnoreCase) is { Success: true } named
             && matcher.OnlyOne(named.Groups["name"].Value) is { Role: not ("button" or "menu item") } about) return Click(about, job);
-        return twins.Count > 1 ? new Move.Ask(TooMany(twins)) : null;
+        return twins.Count > 1 ? OneOf(twins, job, screen) : null;
     }
 
     /// <summary>
@@ -1026,8 +1573,10 @@ public sealed class TaskPlan
     /// </summary>
     private bool Fits(Element element, Job job)
     {
-        if (element.Role is not ("button" or "menu item" or "split button" or "link")) return true;
         var label = Text.Words(element.Label);
+        // Nor is "Search tabs" what somebody wants who says "scroll more", or the tab of the page "the first video".
+        if (!element.InPage && _isBrowser && !label.Any(l => !Lexicon.IsSmall(l) && Wanted.Of(job.Clause).Words.Any(w => Matcher.Closeness(w, l) >= 0.6))) return false;
+        if (element.Role is not ("button" or "menu item" or "split button" or "link")) return true;
         // A menu with the name of the app is on every page of it.
         if (label.Count == 0 || Text.Normalized(element.Label) == Text.Normalized(_window)) return false;
         var said = Text.Words(_goal);
@@ -1117,6 +1666,17 @@ public sealed class TaskPlan
         if (HasOne(screen, topics, label => Text.SameWord(label[0], job.Verb) || (Lexicon.IsMaker(label[0]) && (Lexicon.IsMaker(job.Verb) || job.Maker is not null)))) return null;
         foreach (var name in topics.SelectMany(t => t.Apps))
             if ((name == "*browser" ? _apps.Named("browser") : _apps.Named(name)) is { } app) return app;
+        return null;
+    }
+
+    /// <summary>"Send a WhatsApp message": without that app it is its site, and no other app that has messages too.</summary>
+    private string? SiteOf(Job job, ScreenState screen)
+    {
+        if (job.Steps.Count > 0) return null;
+        var words = Text.Words(job.Clause);
+        foreach (var topic in Lexicon.All.SelectMany(l => l.Topics).Where(t => t.Words.Matches(job.Clause)))
+            foreach (var name in words.Where(w => w.Length > 3 && (topic.Sites.Contains(w) || topic.Apps.Any(a => Text.Normalized(a) == w))))
+                if (_apps.Named(name) is null && Urls.HomeOf(name) is { } home && !Text.HasPhrase(screen.Window.Title, name) && !(AddressOf(screen) is { } at && at.Host == new Uri(home).Host)) return home;
         return null;
     }
 

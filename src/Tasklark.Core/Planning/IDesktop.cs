@@ -51,6 +51,8 @@ public interface IDesktop
     /// <summary>Whether something plays, or was paused, that Windows can control.</summary>
     bool HasPlayer => false;
     bool IsPlaying => false;
+    /// <summary>The browser that was used last, by the name Tasklark uses for it; null when nobody can tell.</summary>
+    string? LastBrowser() => null;
     /// <summary>`screen` is the reading the step was planned on.</summary>
     Task<StepResult> PerformAsync(Step step, ScreenState screen, CancellationToken ct);
     /// <summary>Waits for the window to come to rest and returns the one in front then.</summary>

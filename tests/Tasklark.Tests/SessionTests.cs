@@ -222,14 +222,12 @@ public class SessionTests
     }
 
     [Fact]
-    public async Task DarkModeIsInTheSettingsOfWindows()
+    public async Task DarkModeNeedsNoWindow()
     {
-        var settings = new SimWindow("Settings", "SystemSettings.exe", "Settings").Add("list item", "Light", row: 0);
-        settings.Add("combo box", "Choose your mode", w => w.Add("list item", "Dark", row: 8), row: 0);
         // Notepad has a Settings button of its own.
-        var rig = new Rig(new SimWindow("Notepad", "notepad.exe", "Untitled").Add("document", "Text editor").Add("button", "Settings"), settings);
+        var rig = new Rig(new SimWindow("Notepad", "notepad.exe", "Untitled").Add("document", "Text editor").Add("button", "Settings"));
         Assert.Equal(OutcomeKind.Done, (await rig.Run("turn on dark mode")).Kind);
-        Assert.Equal(["open Settings", "click Choose your mode", "click Dark"], rig.Did);
+        Assert.Equal(["turn on dark mode"], rig.Did);
     }
 
     [Fact]
@@ -431,6 +429,23 @@ public class SessionTests
         rig.Model.Picks["open zebra"] = (null, 0.9);
         await rig.Run("open zebra");
         Assert.Equal(["scroll down", "click Zebra.docx"], rig.Did);
+    }
+
+    [Fact]
+    public async Task TheHistoryKeepsTheRequestOnlyWhereThatIsWanted()
+    {
+        var rig = new Rig(new SimWindow("Mail", "mail.exe", "Inbox").Add("button", "Archive"));
+        await rig.Run("click Archive");
+        Assert.All(rig.History.Read(), e => Assert.Null(e.Said));
+        rig.Settings.KeepRequests = true;
+        await rig.Run("click Archive"); await rig.Run("click the red button");
+        var said = rig.History.Read().Where(e => e.Said is not null).ToList();
+        // The newest goes first.
+        Assert.Equal(["click the red button", "click Archive"], said.Select(e => e.Said));
+        Assert.Equal([false, true], said.Select(e => e.Ok));
+        rig.Settings.KeepHistory = false;
+        await rig.Run("click Archive");
+        Assert.Equal(2, rig.History.Read().Count(e => e.Said is not null));
     }
 
     [Fact]

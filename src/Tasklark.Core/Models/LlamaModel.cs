@@ -56,6 +56,9 @@ public sealed class LlamaModel(ModelStore store, Func<Settings> settings) : IMod
         finally { listener.Stop(); }
     }
 
+    /// <summary>How a program ends when Windows does not find a library for it. The model runtime needs the Visual C++ one, which a fresh PC may not have.</summary>
+    private const int NoLibrary = unchecked((int)0xC0000135);
+
     private async Task<bool> StartAsync(bool gpu, CancellationToken ct)
     {
         Unload();
@@ -106,9 +109,12 @@ public sealed class LlamaModel(ModelStore store, Func<Settings> settings) : IMod
             }
         }
         catch (OperationCanceledException) { End(process); http.Dispose(); throw; }
-        lock (said) Log.Write("model", $"no start, gpu={gpu}: {string.Join(" / ", said)}");
+        var lacksLibrary = process.HasExited && process.ExitCode == NoLibrary;
+        lock (said) Log.Write("model", $"no start, gpu={gpu}: {(lacksLibrary ? "a library is not on this PC" : string.Join(" / ", said))}");
         End(process);
         http.Dispose();
+        // Nothing of ours helps against that, so there is no second try without the graphics chip.
+        if (lacksLibrary) throw new ModelUnavailableException("The model needs a free part from Microsoft that is not on this PC. Install it from https://aka.ms/vc14/vc_redist.x64.exe and try again.");
         return false;
     }
 

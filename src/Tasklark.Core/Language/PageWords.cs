@@ -17,14 +17,16 @@ public static class PageWords
         ["sixth"] = 6, ["6th"] = 6, ["seventh"] = 7, ["7th"] = 7, ["eighth"] = 8, ["8th"] = 8, ["ninth"] = 9, ["9th"] = 9, ["tenth"] = 10, ["10th"] = 10,
     };
 
-    private static readonly string Ordinal = string.Join('|', Places.Keys);
+    internal static readonly string Ordinal = string.Join('|', Places.Keys);
     private const string Browser = @"(?:the |my |a )?(?:new )?(?<browser>google chrome|chrome|microsoft edge|edge|mozilla firefox|firefox|brave|opera|vivaldi|google|browser)(?: browser)?\b";
     // "Two" is easily heard as "to".
     private const string Count = @"(?<count>\d{1,2}|to|too|a|an|another|one|two|three|four|five|six|seven|eight|nine|ten)";
     private const string Opens = "(?:open|make|start|launch|create|add|give me|show me|show|get|i want|i need|i would like|i'd like|i want to have)(?: up)?(?: me)?";
 
     private static readonly Regex InBrowser = new($@"^(?:in|on|with|using) {Browser}[\s,:]+(?<rest>.+)$", Plain);
-    private static readonly Regex OpensBrowser = new($@"^(?:open|start|launch)(?: up)? {Browser}(?:[\s,.:;]+(?:and|then|with)\b)*[\s,.:;]+(?<rest>.+)$", Plain);
+    /// <summary>"Open Google and …" is about the page.</summary>
+    private static readonly string TrueBrowser = Browser.Replace("|google|", "|");
+    private static readonly Regex OpensBrowser = new($@"^(?:open|start|launch)(?: up)? {TrueBrowser}(?:[\s,.:;]+(?:and|then|with)\b)*[\s,.:;]+(?<rest>.+)$", Plain);
     private static readonly Regex OpensTabs = new($@"^(?:{Opens} )?{Count}(?: (?:new|different|separate|more|empty|blank|extra|other|chrome|browser))* tabs?\b(?:,? (?:in|on|with|using|inside|of|from) {Browser})?(?<link>(?:[\s,.:;]+(?:and|then|with|for|of|which|that|have|has|having)\b)*)[\s,.:;]+(?<rest>.+)$", Plain);
     private static readonly Regex OfOneSite = new($@"^{Opens} {Count} (?<site>[^,.;]+?) tabs(?:,? (?:in|on|with|using) {Browser})?$", Plain);
     private static readonly Regex EndsInBrowser = new($@"^(?<rest>.+?),? (?:in|on|with|using|of) {Browser}$", Plain);
@@ -52,7 +54,7 @@ public static class PageWords
     private static readonly Regex GoesFirst = new("^(?:go|switch|change|jump|move)(?: back)? to ", Plain);
     private static readonly Regex ClosesOne = new($@"^close (?:the |my )?(?:(?<place>{Ordinal}|last) (?:\w+ )?tab|tab (?:number |no\.? )?(?<nr>one|two|three|four|five|six|seven|eight|\d))$", Plain);
 
-    private sealed record Page(string Url, bool IsSearch, bool IsKnown);
+    private sealed record Page(string Url, bool IsSearch, bool IsKnown) { public bool Here { get; init; } }
     private sealed record Placed(Page Page, int? Place);
 
     /// <summary>`tabsWait`: empty tabs were just opened, so "YouTube and Gmail" is about these without a word of tabs.</summary>
@@ -62,7 +64,7 @@ public static class PageWords
         if (rest.Length < 8) return null;
         if (ClosesOne.Match(rest) is { Success: true } gone) return Parse("go to" + rest["close".Length..]) is { } there ? [.. there, new Command.Shortcut("close_tab")] : null;
         if (GoesTo.Match(rest) is { Success: true } go) return go.Groups["place"].Value.Equals("last", StringComparison.OrdinalIgnoreCase) ? [new Command.ToTab(9)] : Number(go) is { } nth and < 9 ? [new Command.ToTab(nth)] : null;
-        if (!tabsWait && !Regex.IsMatch(rest, @"\btabs?\b|\b(?:first|1st|one)\b", Plain) && !(Regex.IsMatch(rest, @"\band\b|,", Plain) && (EndsInBrowser.IsMatch(rest) || InBrowser.IsMatch(rest)))) return null;
+        if (!tabsWait && !Regex.IsMatch(rest, @"\btabs?\b|\b(?:first|1st|one)\b", Plain) && !(Regex.IsMatch(rest, @"\band\b|,", Plain) && (EndsInBrowser.IsMatch(rest) || InBrowser.IsMatch(rest) || OpensBrowser.IsMatch(rest)))) return null;
 
         string? browser = null;
         int? count = null;
@@ -123,7 +125,7 @@ public static class PageWords
             all[free] = page.Page;
         }
         // Said about tabs that may be there already.
-        if (count is null) return [.. all.Select(p => (Command)new Command.OpenUrl(p.Value.Url, browser) { Tab = p.Key, IsNew = true })];
+        if (count is null) return [.. all.Select(p => (Command)new Command.OpenUrl(p.Value.Url, browser) { Tab = p.Value.Here ? null : p.Key, IsNew = true, Here = p.Value.Here })];
         var most = Math.Max(count.Value, all.Keys.Last());
         var commands = new List<Command>();
         for (var i = 1; i <= most; i++)
@@ -210,8 +212,8 @@ public static class PageWords
         if (said.Length == 0) return null;
         // In a browser "calendar" and "drive" are pages too.
         if (Regex.IsMatch(said, "^(?:the |my )?(?:calendar|photos|drive|docs|sheets|slides|translate|meet|keep)$", Plain)) said = "google " + said.Split(' ')[^1];
-        if (Urls.ParseOpen($"open {said} in chrome") is { Words: null } page) return new(page.Url, false, true);
-        if (Urls.ParseOpen(said) is { } results) return new(results.Url, true, true);
+        if (Urls.ParseOpen($"open {said} in chrome") is { Words: null } page) return new(page.Url, false, true) { Here = page.Here };
+        if (Urls.ParseOpen(said) is { } results) return new(results.Url, true, true) { Here = results.Here };
         return Regex.IsMatch(said, " on [^ ]+$", Plain) && Urls.ParseOpen("search " + said) is { } found ? new(found.Url, true, true) : null;
     }
 
@@ -232,10 +234,11 @@ public static class PageWords
     };
 
     /// <summary>Its number from the left; null for "another", "the next one" and the like.</summary>
-    private static int? Number(Match match)
+    internal static int? Number(Match match)
     {
         if (Places.TryGetValue(match.Groups["place"].Value, out var n)) return n;
         var nr = match.Groups["nr"].Value.ToLowerInvariant();
+        if (nr == "to") return 2;
         return (int.TryParse(nr, out n) || Lexicon.English.Numbers.TryGetValue(nr, out n)) && n is >= 1 and <= Most ? n : null;
     }
 }
