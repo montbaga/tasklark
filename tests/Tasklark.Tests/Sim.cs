@@ -322,6 +322,7 @@ public sealed class Rig
         Session = new Session(Desktop, Model, () => Apps, Keymap.Default, Settings, Person, History);
     }
 
-    public Task<Outcome> Run(string request) => Session.RunAsync(request, new CancellationTokenSource(5000).Token);
+    // Only there to end a test that hangs: on a busy PC the first request of a run takes seconds.
+    public Task<Outcome> Run(string request) => Session.RunAsync(request, new CancellationTokenSource(20000).Token);
     public List<string> Did => [.. Desktop.Steps.Select(s => s.Done)];
 }
