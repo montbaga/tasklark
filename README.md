@@ -88,7 +88,7 @@ If you'd rather type, click the bird. These keys work everywhere:
 | --- | --- |
 | Tasklark says that a part from Microsoft is missing | Download the [Visual C++ runtime](https://aka.ms/vc14/vc_redist.x64.exe), run it, let Windows install it, and try again. |
 | It doesn't hear you | In Windows, open **Settings > Privacy & security > Microphone** and let desktop apps use the microphone. In Tasklark, choose your microphone under **Settings > Voice**. |
-| It does something else than you said | Ask "Taski, what did you hear?". If the words are wrong, move closer to the microphone or speak a little slower. |
+| It does something else than you said | Say "Taski, no," and what you meant, or "undo that". To see why, ask "Taski, what did you hear?". If the words are wrong, move closer to the microphone or speak a little slower. |
 | It misses its name | Give it one that's easier for you to say, under **Settings > Voice > What you call it**. |
 | Windows 11 blocks it and offers no **Run anyway** | Smart App Control is on. It may block Tasklark, because the program isn't signed. |
 
@@ -173,6 +173,28 @@ You may use several sentences, and pause between them. What you say while it wor
 
 To call it something else, write the name under **Settings > Voice > What you call it**, the way it sounds.
 
+## What it did
+
+Right-click the bird and choose **What I did…**. Each line of the history says what became of it:
+
+| Mark | Meaning |
+| --- | --- |
+| Worked | It was done. |
+| Didn't work, Not done | It failed, or it wasn't allowed. The reason stands next to it. |
+| Stopped | You broke it off, or said no to a question. |
+| Corrected | You said "no, …" or "I meant …" right after it. |
+| Undone | You took it back with "undo that" or the **Undo** button. |
+
+- **Search** for an app, a word or a mark, such as "Chrome" or "undone".
+- **Run again** repeats a request. For the last one, just say "do that again".
+
+At first the history has only the steps, and nothing you said. For your own words and **Run again**, turn on **Keep what I asked for too**. Everything stays on your PC and goes after 30 days, or when you press **Clear the history**.
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
+  <img src="docs/images/history-light.png" alt="The History page: a search box, and below it the requests of today, each with a Run again button and a mark: Worked, Undone, Corrected or Didn't work.">
+</picture></p>
+
 ## Big jobs
 
 The model on your PC is quick and private, but long jobs are too much for it. Those can go to Claude, the AI made by Anthropic. It does the thinking on the internet, and Tasklark does the clicking on your PC. Say "big job" first:
@@ -238,6 +260,7 @@ Turn it on under **Settings > Voice > Hindi**. That downloads a second speech mo
 | "यूट्यूब पर नए गाने चलाओ" | It plays a video with new songs. |
 | "ईमेल डिलीट करो" | It deletes the mail that is open. |
 | "neeche scroll karo" | It scrolls down. |
+| "फिर से करो" | It repeats your last request. |
 | "रुको" | It stops. |
 
 If a single short word such as "रुको" isn't caught, try "बस करो" or "रुक जाओ". A question gets its answer in Hindi. It's read aloud only if Windows has a Hindi voice.
@@ -360,17 +383,7 @@ With **Never ask** it goes on until it's done or you say "stop". It doesn't ask 
 | Keep a history | On, for 30 days | What Tasklark did, on this PC only. **Clear the history** empties it. |
 | Keep what I asked for too | Off | Your requests in your own words. You can then search for them, and **Run again** repeats one. |
 
-Each line says what became of it:
-
-| Mark | Meaning |
-| --- | --- |
-| Worked | It was done. |
-| Didn't work, Not done | It failed, or it wasn't allowed. The reason stands next to it. |
-| Stopped | You broke it off, or said no to a question. |
-| Corrected | You said "no, …" or "I meant …" right after it. |
-| Undone | You took it back with "undo that" or the **Undo** button. |
-
-The search looks through all of this, so "undone" or "Chrome" finds the lines that say so. The file is `%LOCALAPPDATA%\Tasklark\history.jsonl`, with one line for each request and each step.
+The file is `%LOCALAPPDATA%\Tasklark\history.jsonl`, with one line for each request and each step.
 
 **In the settings file only**
 
