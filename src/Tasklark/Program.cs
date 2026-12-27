@@ -20,8 +20,8 @@ public static class Program
         }
 
         if (args.Contains("--uninstall")) return Install.Remove();
-        // Started from the folder of the zip: it moves home, and that one runs.
-        if (Install.FromElsewhere(args)) return 0;
+        // Started from the folder of the zip or by the setup: it moves home, and that one runs.
+        if (Install.FromElsewhere(args) is { } done) return done;
 
         using var one = new Mutex(true, Running, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, Show);

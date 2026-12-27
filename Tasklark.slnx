@@ -2,6 +2,7 @@
   <Configurations><Platform Name="x64" /></Configurations>
   <Project Path="src/Tasklark.Core/Tasklark.Core.csproj" />
   <Project Path="src/Tasklark/Tasklark.csproj" />
+  <Project Path="src/Tasklark.Setup/Tasklark.Setup.csproj" />
   <Project Path="bench/Tasklark.Bench/Tasklark.Bench.csproj" />
   <Project Path="tests/Tasklark.Fixture/Tasklark.Fixture.csproj" />
   <Project Path="tests/Tasklark.Tests/Tasklark.Tests.csproj" />

@@ -208,7 +208,7 @@ public sealed class SettingsWindow : Window
     {
         Title_("Tell your PC what to do",
             "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job, if you let it, goes to Claude on the internet.");
-        if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. You can turn that off under General. The folder you started it from can go.", 8);
+        if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. You can turn that off under General. The setup file or zip you downloaded can go.", 8);
         Head("1. Get the model");
         Download("model", "Gemma 4 E2B understands requests that are no plain command. Without it, \u201Copen Notepad\u201D, \u201Cscroll down\u201D or \u201Cclick Save\u201D still work.");
         Head("2. Speak, if you like");

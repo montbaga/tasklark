@@ -33,16 +33,19 @@ public static class Install
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Tasklark.lnk"),
     ];
 
+    /// <summary>How Tasklark-Setup.exe starts the app it unpacked into the temp folder.</summary>
+    public const string BySetup = "--setup";
+
     /// <summary>
-    /// Started from anywhere else, such as the folder of the zip: copies itself home and starts from there. True when
-    /// this one has nothing more to do. A build of one's own runs where it is.
+    /// Started from anywhere else, such as the folder of the zip or the setup: copies itself home and starts from there.
+    /// The exit code when this one has nothing more to do, null when it runs here. A build of one's own runs where it is.
     /// </summary>
-    public static bool FromElsewhere(string[] args)
+    public static int? FromElsewhere(string[] args)
     {
 #if DEBUG
-        return false;
+        return null;
 #else
-        if (IsHome) { Tidy(); return false; }
+        if (IsHome) { Tidy(); return null; }
         try
         {
             bool isFirst;
@@ -61,15 +64,17 @@ public static class Install
             // The old place is gone with the zip: Windows starts this one now.
             else if (Startup.IsOn) Startup.IsOn = true;
             var start = new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = Home };
-            foreach (var arg in args) start.ArgumentList.Add(arg);
+            foreach (var arg in args.Where(a => a != BySetup)) start.ArgumentList.Add(arg);
             using var started = Process.Start(start);
-            return true;
+            return 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or TargetInvocationException or System.ComponentModel.Win32Exception)
         {
-            // It still works from where it is.
             Log.Write("install", e.ToString());
-            return false;
+            // From a folder it still works where it is. The setup's folder is deleted in a moment.
+            if (!args.Contains(BySetup)) return null;
+            System.Windows.MessageBox.Show($"Tasklark could not be put in {Home}.\n\n{e.Message}", "Tasklark", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            return 1;
         }
 #endif
     }

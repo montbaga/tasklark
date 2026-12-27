@@ -1,4 +1,4 @@
-# A tag such as v0.1.0 builds Tasklark-win-x64.zip and puts it on the releases page.
+# A tag such as v0.1.0 builds Tasklark-Setup.exe and Tasklark-win-x64.zip and puts them on the releases page.
 name: Release
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
           $version = "$(([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version)".Trim()
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but Directory.Build.props says $version." }
       - run: dotnet test tests/Tasklark.Tests -c Release
-      - run: ./tools/publish.ps1 -Zip
-      - run: gh release create $env:GITHUB_REF_NAME dist/Tasklark-win-x64.zip --title "Tasklark $env:GITHUB_REF_NAME" --generate-notes
+      - run: ./tools/publish.ps1 -Setup
+      - run: gh release create $env:GITHUB_REF_NAME dist/Tasklark-Setup.exe dist/Tasklark-win-x64.zip --title "Tasklark $env:GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
