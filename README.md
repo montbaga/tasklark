@@ -40,7 +40,7 @@ You need no account and no key.
 
 | What | Do you need it? | Where you get it |
 | --- | --- | --- |
-| Tasklark itself<br>0.1 GB | Yes | The [releases page](https://github.com/montbaga/tasklark/releases/latest) |
+| Tasklark itself<br>0.1 GB | Yes | [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) |
 | The language model, which understands you<br>2.65 GB | Yes. Without it, only plain commands work | A button in Tasklark |
 | The speech model, which hears you<br>0.67 GB | Only if you want to speak | A button in Tasklark |
 | The Visual C++ runtime<br>0.02 GB | Only if Tasklark says it's missing. Many PCs already have it | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) |
@@ -50,13 +50,13 @@ You need no account and no key.
 
 ### Install it
 
-1. Download `Tasklark-win-x64.zip` from the [releases page](https://github.com/montbaga/tasklark/releases/latest).
-2. Right-click the file, choose **Extract All** and press **Extract**.
-3. Open the new folder, then the folder **Tasklark** in it, and double-click `Tasklark.exe`.
-4. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
-5. Tasklark sets itself up in a few seconds, without asking for an administrator. From now on it's in the Start menu and on your desktop, and it starts with Windows. You can delete the zip and the folder.
-6. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
-7. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
+1. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) and open it. If the browser holds it back, choose **Keep**.
+2. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
+3. Tasklark sets itself up in a few seconds, without asking for an administrator. From now on it's in the Start menu and on your desktop, and it starts with Windows. You can delete the setup file.
+4. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
+5. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
+
+If programs can't be downloaded where you are, take `Tasklark-win-x64.zip` from the [releases page](https://github.com/montbaga/tasklark/releases/latest), extract it and double-click `Tasklark.exe` in it. It sets itself up the same way.
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
@@ -468,7 +468,7 @@ dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt t
 
 ## Update or remove it
 
-To update, download the new zip and do steps 2 to 4 of [Install it](#install-it). The new version closes the old one and takes its place. Your settings and the downloaded files stay. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
+To update, download the new [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) and open it. The new version closes the old one and takes its place. Your settings and the downloaded files stay. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
 
 To remove it:
 
@@ -489,7 +489,7 @@ You don't need this to use Tasklark. It's for people who want to change it.
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-3. Start `dist\Tasklark\Tasklark.exe`. It sets itself up as above. The folder runs on other PCs too, without .NET.
+3. Start `dist\Tasklark\Tasklark.exe`. It sets itself up as above. The folder runs on other PCs too, without .NET. With `-Setup` at the end, the script also makes `dist\Tasklark-Setup.exe`.
 
 <details>
 <summary><b>How it's built, and the tests</b></summary>
@@ -505,7 +505,8 @@ Tasklark reads windows through UI Automation, the interface that screen readers 
 | [src/Tasklark.Core/Models](src/Tasklark.Core/Models) | Downloads and the language model |
 | [src/Tasklark.Core/Voice](src/Tasklark.Core/Voice) | Microphone and speech to text |
 | [src/Tasklark.Core/Agents](src/Tasklark.Core/Agents) | The MCP server, and big jobs |
-| [src/Tasklark](src/Tasklark) | The bird, the marks on the screen, the settings |
+| [src/Tasklark](src/Tasklark) | The bird, the marks on the screen, the settings, putting itself in place |
+| [src/Tasklark.Setup](src/Tasklark.Setup) | The setup file, which unpacks the app |
 
 Every file that the app downloads has one fixed address in [models.json](src/Tasklark.Core/models.json), and is used only when its SHA-256 fingerprint is right.
 
