@@ -266,6 +266,58 @@ public class RealModelTests
         Assert.InRange((heard.At - 16000 * 6 - command.Length) / 16000.0, -0.5, 2);
     }
 
+    /// <summary>
+    /// A song with a voice in it, from the PC's own loudspeakers, half as loud as the person. Silero hears speech in all
+    /// of it; how loud the PC plays tells the song from the person.
+    /// </summary>
+    [ModelFact]
+    public async Task ACommandIsHeardOverMusic()
+    {
+        const int rate = 16000;
+        var song = await SpokenAsync("Turn the lights down low, we can dance until the morning, hold me close and never let me go, the city sleeps but we are wide awake, oh oh oh, under the stars tonight.");
+        var command = await SpokenAsync("Hey Taski, turn it up.");
+        var music = new float[rate * 16];
+        for (var i = 0; i < music.Length; i++)
+        {
+            var t = i / (double)rate;
+            var beat = t % 0.5;
+            music[i] = (float)((Math.Sin(2 * Math.PI * 220 * t) + Math.Sin(2 * Math.PI * 329.63 * t)) * 0.2 + Math.Sin(2 * Math.PI * 55 * beat) * Math.Exp(-beat * 6) * 0.5 + song[i % song.Length]);
+        }
+        static double Loud(IEnumerable<float> sound) => Math.Sqrt(sound.Where(s => Math.Abs(s) > 0.01).Average(s => (double)s * s));
+        var scale = (float)(0.5 * Loud(command) / Loud(music));
+        var (start, end) = (rate * 6, rate * 6 + Array.FindLastIndex(command, s => Math.Abs(s) > 0.01f));
+        var name = new WakeName(null);
+        var played = 0f;
+        using var input = new VoiceInput(new ModelStore(ModelFact.Folder))
+        {
+            Matters = text => name.After(text) is not null,
+            QuietAfter = text => SpeechGate.QuietAfter(text, Rig.Apps, name),
+            IsCall = text => name.After(text) is { Length: 0 },
+            Speaker = () => played,
+        };
+        var (said, at, calledAt) = (new TaskCompletionSource<(string Text, int At)>(), 0, -rate * 100);
+        // As the app does: the name alone, and the next sentence is the request.
+        input.Said += text =>
+        {
+            if (name.After(text) is { Length: 0 }) calledAt = at;
+            else if ((name.After(text) ?? (at - calledAt < rate * 8 ? text : null)) is { } rest && at > start) said.TrySetResult((rest, at));
+        };
+        var clock = Stopwatch.StartNew();
+        for (var i = 0; i < music.Length && !said.Task.IsCompleted; i += 512)
+        {
+            var piece = new float[512];
+            for (var j = 0; j < 512; j++) piece[j] = music[i + j] * scale + (i + j >= start && i + j - start < command.Length ? command[i + j - start] : 0);
+            // The loudspeaker at half volume: how loud the microphone hears it is learnt.
+            played = music.AsSpan(i, 512).ToArray().Max(Math.Abs) * 0.5f;
+            at = i + 512;
+            if (at / 16.0 - clock.ElapsedMilliseconds is > 1 and var early) await Task.Delay((int)early);
+            input.Feed(piece);
+        }
+        var heard = await said.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("turn it up", Text.Normalized(heard.Text));
+        Assert.InRange((heard.At - end) / (double)rate, -0.5, 1.2);
+    }
+
     [ModelFact]
     public async Task ParakeetHearsAWindowsVoice()
     {

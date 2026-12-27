@@ -208,6 +208,7 @@ public sealed class SettingsWindow : Window
     {
         Title_("Tell your PC what to do",
             "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job, if you let it, goes to Claude on the internet.");
+        if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. You can turn that off under General. The folder you started it from can go.", 8);
         Head("1. Get the model");
         Download("model", "Gemma 4 E2B understands requests that are no plain command. Without it, \u201Copen Notepad\u201D, \u201Cscroll down\u201D or \u201Cclick Save\u201D still work.");
         Head("2. Speak, if you like");
@@ -341,6 +342,7 @@ public sealed class SettingsWindow : Window
             Choice("Wake", "listen", $"When I say \u201CHey {S.WakeName}\u201D", S.Listening == ListeningMode.WakePhrase, () => S.Listening = ListeningMode.WakePhrase, "Say the name once, then just go on: for half a minute after each request it needs no name. \u201CGo to sleep\u201D ends that. The microphone stays on, and everything else you say is dropped at once.");
             Choice("Always", "listen", "Always: every sentence is a request", S.Listening == ListeningMode.Always, () => S.Listening = ListeningMode.Always, "For working without hands. Other people in the room will be heard as well.");
             if (S.Listening == ListeningMode.Always) Toggle("OwnSound", "Ignore what this PC plays", S.IgnoreOwnSound, on => S.IgnoreOwnSound = on, $"While a video or music plays, only sentences that start with \u201CHey {S.WakeName}\u201D count.");
+            Toggle("TurnDown", "Turn music down while I speak to it", S.TurnDownSound, on => S.TurnDownSound = on, "Once it hears its name, other sound plays softer until you are done. It comes back by itself.");
             Head("Microphone");
             var box = Add(new ComboBox { Name = "Microphone", Width = 320, HorizontalAlignment = HorizontalAlignment.Left }, 10);
             AutomationProperties.SetName(box, "Microphone");

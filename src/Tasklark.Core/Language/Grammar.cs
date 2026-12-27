@@ -140,6 +140,19 @@ public abstract record Command
     public sealed record SaveAs(string Name, string? In) : Command;
     /// <summary>"Make a note: buy milk".</summary>
     public sealed record Note(string Text) : Command;
+    /// <summary>"Shut down the computer", "turn off the screen".</summary>
+    public sealed record Power(PowerAct Act) : Command;
+    /// <summary>A timer (`After`), an alarm (`At`) or a reminder of `Text`, rung by Tasklark itself.</summary>
+    public sealed record Alarm(TimeSpan? After, TimeOnly? At, string Text) : Command
+    {
+        /// <summary>"7 pm", and not just "7".</summary>
+        public bool IsClear { get; init; }
+        public bool Tomorrow { get; init; }
+    }
+    public sealed record CancelAlarms : Command;
+    public sealed record EmptyBin : Command;
+    /// <summary>A page of the Windows settings by its address, such as "display".</summary>
+    public sealed record SettingsPage(string Page, string Name) : Command;
     /// <summary>More words for the file that was made last.</summary>
     public sealed record WriteFile(string Text) : Command;
 }
@@ -179,6 +192,7 @@ public static class Grammar
         if (FileWords.Saving(bare) is { } saved) return [saved];
         if (Notes.Match(clause) is { Success: true } note) return [new Command.Note(note.Groups["text"].Value)];
         if (Whole.Match(bare) is { Success: true } whole) return [new Command.Shortcut("select_all"), new Command.Shortcut(whole.Groups["act"].Value.ToLowerInvariant())];
+        if (SystemWords.Parse(bare) is { } system) return system;
         if (WindowWords.Parse(bare) is { } windows) return windows;
         if (Counted(bare) is { } counted) return counted;
         if (MediaWords.Parse(bare) is { } media) return [media];
@@ -305,8 +319,8 @@ public static class Grammar
             case "open":
                 if (EndsLikeAControl(said["app"])) return null;
                 var names = Regex.Split(said["app"], @"\s*,\s*(?:and\s+)?|\s+(?:and|y|et|und|e|i|un)\s+").Where(n => n.Length > 0).Select(WithoutArticle).ToList();
-                // "Open Paint and scroll up" is two clauses.
-                return names.Count > 0 && !names.Any(n => Text.Words(n) is [var first, _, ..] && (first == "me" || Lexicon.IsVerb(first))) ? [new Command.Open([.. names.Select(n => n.ToLowerInvariant())])] : null;
+                // "Open Paint and scroll up" is two clauses. Right after "open", "Google" is a name: "open Google Chrome".
+                return names.Count > 0 && !names.Select((n, i) => (n, i)).Any(x => Text.Words(x.n) is [var first, _, ..] && (first == "me" || Lexicon.IsVerb(first) && !(x.i == 0 && first == "google"))) ? [new Command.Open([.. names.Select(n => n.ToLowerInvariant())])] : null;
             default: return null;
         }
     }

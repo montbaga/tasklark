@@ -59,6 +59,8 @@ public sealed class Settings
     public bool SpeakReplies { get; set; }
     /// <summary>While the PC plays a video or music, listening all the time takes only what starts with the name.</summary>
     public bool IgnoreOwnSound { get; set; } = true;
+    /// <summary>While somebody talks to Tasklark, music and videos play softer, so that it hears the end of the sentence.</summary>
+    public bool TurnDownSound { get; set; } = true;
 
     public bool AgentsOn { get; set; }
     public bool AgentPictures { get; set; }

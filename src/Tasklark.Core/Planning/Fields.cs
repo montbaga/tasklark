@@ -6,7 +6,7 @@ namespace Tasklark;
 public sealed record SwitchTo(string Name, bool On)
 {
     public static SwitchTo? In(string clause) =>
-        Lexicon.Understand(Phrasing.WithoutEnding(clause)) is { Intent: "switch.on" or "switch.off" } said ? new(said["what"], said.Intent == "switch.on") : null;
+        Lexicon.Understand(Phrasing.WithoutEnding(clause)) is { Intent: "switch.on" or "switch.off" } said ? new(said["what"], said.Intent == "switch.on") : WindowsPlaces.Toggled(Phrasing.WithoutEnding(clause));
 
     /// <summary>Words that belong to the sentence around a name, not to the name.</summary>
     private static List<string> Core(string name) => [.. Text.Words(name).Where(w => !Lexicon.IsSmall(w) && w is not ("setting" or "settings" or "mode" or "option" or "switch" or "toggle" or "checkbox"))];

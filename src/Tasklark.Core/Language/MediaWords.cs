@@ -31,7 +31,9 @@ public static class MediaWords
         ("(?:leave|exit|close|end|quit|get out of) (?:the )?full ?screen(?: mode)?", MediaAct.LeaveFullScreen, 0),
         ($"make {Film} (?:a (?:bit|little|lot) )?(?:bigger|larger|big|large|full ?screen|full size|fill the screen)|(?:expand|enlarge|maximi[sz]e) {Film}|(?:bigger|larger|big|large) (?:video|movie|film|player)", MediaAct.FullScreen, 0),
         ($"make {Film} (?:a (?:bit|little|lot) )?(?:smaller|small|normal(?: again)?)|(?:shrink|minimi[sz]e) {Film}|(?:smaller|small|normal) (?:video|movie|film|player)", MediaAct.LeaveFullScreen, 0),
-        ($"(?:full|maximum|max) volume|{Sound} (?:full|maximum|max)|(?:turn|put|set|make) {Sound} (?:to |up )?(?:to )?(?:full|the maximum|maximum|max)", MediaAct.Volume, 100),
+        ($"(?:full|maximum|max|highest) volume|{Sound} (?:to )?(?:the )?(?:full|maximum|max|highest)|(?:turn|put|set|make|increase|raise|crank|pump|bring|turn up) (?:{Sound}|it)(?: all the way)?(?: up)? (?:to )?(?:full|the maximum|maximum|max|the max|the top|full volume)|(?:turn|crank|pump) (?:{Sound}|it) all the way up", MediaAct.Volume, 100),
+        ($"half volume|{Sound} (?:to |at )?half|(?:turn|put|set|make|bring) {Sound} (?:down )?(?:to )?half", MediaAct.Volume, 50),
+        ($"(?:minimum|min|lowest) volume|{Sound} (?:to )?(?:the )?(?:minimum|min|lowest)|(?:turn|put|set|make|bring) {Sound} (?:down )?(?:to )?(?:the )?(?:minimum|min|lowest)", MediaAct.Volume, 0),
     ];
 
     private static readonly List<(Regex Pattern, MediaAct Act, double Amount)> All = [.. Phrases.Select(p => (Whole(p.Said), p.Act, p.Amount))];
@@ -39,9 +41,18 @@ public static class MediaWords
     private static readonly Regex To = Whole($"(?:jump|go|skip|seek|move|set|put|take|start|play|fast forward|rewind)(?: (?:{It}|me))?(?: back| ahead| forward| over)? (?:to|at|from) (?:the )?(?<t>{Span})(?: mark)?(?: (?:of|in|into) {It})?");
     private static readonly Regex Ahead = Whole($"(?:skip|jump|go|move|seek|fast forward)(?: {It})?(?: ahead| forward| on)?(?: by)? (?:the next )?(?<t>{Span})(?: ahead| forward| further| on)?");
     private static readonly Regex Back = Whole($"(?:rewind|(?:skip|jump|go|move|seek)(?: {It})? back|go backwards?)(?: {It})?(?: by)? (?:the last )?(?<t>{Span})|(?:skip|jump|go|move)(?: {It})? (?<t>{Span}) back(?:wards?)?");
-    private static readonly Regex Loud = Whole(@"(?:(?:make|turn) (?:it|(?:the )?(?:sound|volume|music|video|song)) (?:up|(?<more>a (?:bit|little|lot)) louder|louder)(?: (?<more>a (?:bit|little|lot)))?|(?:(?<more>a (?:bit|little|lot)) )?louder|(?:volume|sound) up|turn up (?:the |my )?(?:volume|sound|music|video|song)|(?:raise|increase|boost) (?:the |my )?(?:volume|sound|music)|more volume)(?: by (?<n>\d+)(?: ?%| percent)?)?");
-    private static readonly Regex Quiet = Whole(@"(?:(?:make|turn) (?:it|(?:the )?(?:sound|volume|music|video|song)) (?:down|(?<more>a (?:bit|little|lot)) (?:quieter|softer)|quieter|softer)(?: (?<more>a (?:bit|little|lot)))?|(?:(?<more>a (?:bit|little|lot)) )?(?:quieter|softer)|(?:volume|sound) down|turn down (?:the |my )?(?:volume|sound|music|video|song)|(?:lower|decrease|reduce) (?:the |my )?(?:volume|sound|music)|less volume)(?: by (?<n>\d+)(?: ?%| percent)?)?");
-    private static readonly Regex Level = Whole(@"(?:(?:set|turn|put|change) )?(?:the )?(?:volume|sound)(?: up| down)?(?: to| at)? (?<n>\d+)(?: ?%| percent)?");
+    /// <summary>How much more: "a bit", "a lot", "even".</summary>
+    private const string More = "(?<more>a (?:bit|little|lot|tad)|(?:a )?little bit|a lot more|much|way|even|slightly|some|a little more|a bit more|more|again)";
+    private const string Loudness = "(?:it|that|this|(?:the |my )?(?:sound|volume|music|video|song|audio|speakers?|tv))";
+    private const string Noise = "(?:the |my )?(?:volume|sound|music|audio)";
+    /// <summary>"It's too quiet", "I can't hear it": what makes people want it louder.</summary>
+    private const string TooQuiet = "(?:(?:it's|it is|its|this is|that's|that is|the (?:sound|volume|music|video) is) )?(?:too|very|so|really|a bit) (?:quiet|low|soft)|i (?:can't|cannot|can not|don't) hear (?:it|anything|that|this|the (?:sound|music|video|song))(?: (?:well|properly|at all))?";
+    private const string TooLoud = "(?:(?:it's|it is|its|this is|that's|that is|the (?:sound|volume|music|video) is) )?(?:too|very|so|really|a bit) loud";
+    private const string By = @"(?:,? (?:by )?(?<n>\d+)(?: ?%| percent)| by (?<n>\d+))?";
+
+    private static readonly Regex Loud = Whole($@"(?:(?:make|turn|crank|pump) {Loudness} up|(?:make|turn) {Loudness} (?:{More} )?loud(?:er)?|turn up {Loudness}|(?:raise|increase|boost|up) {Noise}|(?:{More} )?louder|(?:volume|sound) up|more (?:volume|sound)|{TooQuiet})(?: {More})*{By}");
+    private static readonly Regex Quiet = Whole($@"(?:(?:make|turn) {Loudness} down|(?:make|turn) {Loudness} (?:{More} )?(?:quieter|softer|lower)|turn down {Loudness}|(?:lower|decrease|reduce|drop) {Noise}|(?:{More} )?(?:quieter|softer)|(?:volume|sound) down|less (?:volume|sound)|{TooLoud})(?: {More})*{By}");
+    private static readonly Regex Level = Whole(@"(?:(?:set|turn|put|change|make|increase|raise|lower|decrease|reduce|bring|take|turn up|turn down) )?(?:the |my )?(?:volume|sound)(?: level)?(?: up| down)?(?: to| at| on)? (?<n>\d+)(?: ?%| percent)?|(?:turn|crank|pump|bring) it (?:up|down) to (?<n>\d+)(?: ?%| percent)?");
 
     private static Regex Whole(string said) => new($"^(?:{said})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -59,7 +70,13 @@ public static class MediaWords
         return Level.Match(said) is { Success: true } level ? new(MediaAct.Volume, Math.Clamp(Of(level.Groups["n"].Value), 0, 100)) : null;
     }
 
-    private static double Much(Match said) => said.Groups["n"].Success ? Of(said.Groups["n"].Value) : said.Groups["more"].Value.EndsWith("lot", StringComparison.Ordinal) ? 25 : said.Groups["more"].Success ? 6 : 10;
+    /// <summary>Percent: what was said, or 25 for "a lot", 6 for "a bit", and 10 otherwise.</summary>
+    private static double Much(Match said)
+    {
+        if (said.Groups["n"].Success) return Of(said.Groups["n"].Value);
+        var more = string.Join(' ', said.Groups["more"].Captures.Select(c => c.Value));
+        return Regex.IsMatch(more, @"\b(?:lot|much|way)\b") ? 25 : Regex.IsMatch(more, @"\b(?:bit|little|tad|slightly|some)\b") ? 6 : 10;
+    }
     private static double Of(string number) => double.Parse(number, CultureInfo.InvariantCulture);
 
     /// <summary>"1:30", "1 minute and 30 seconds", "1 minute 30", "half a minute".</summary>

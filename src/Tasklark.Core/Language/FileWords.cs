@@ -83,6 +83,8 @@ public static partial class FileWords
     /// <summary>"In Documents, create a folder" as "open the documents folder and create a folder".</summary>
     public static string PlaceFirst(string request)
     {
+        // "Empty the recycle bin" is done by Windows, with no folder to open.
+        if (SystemWords.Parse(request) is not null) return request;
         var said = First().Replace(request, m => $"open the {m.Groups["place"].Value.ToLowerInvariant()} folder and ");
         if (!said.Contains("folder", StringComparison.OrdinalIgnoreCase) && !said.Contains("file", StringComparison.OrdinalIgnoreCase)) return said;
         said = InsideIt().Replace(said, m => $" and create {m.Groups["what"].Value} in it");

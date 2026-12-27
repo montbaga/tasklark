@@ -50,14 +50,13 @@ You need no account and no key.
 
 ### Install it
 
-There's no installer. Tasklark is a folder, and you keep it wherever you like.
-
 1. Download `Tasklark-win-x64.zip` from the [releases page](https://github.com/montbaga/tasklark/releases/latest).
 2. Right-click the file, choose **Extract All** and press **Extract**.
 3. Open the new folder, then the folder **Tasklark** in it, and double-click `Tasklark.exe`.
 4. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
-5. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
-6. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
+5. Tasklark sets itself up in a few seconds, without asking for an administrator. From now on it's in the Start menu and on your desktop, and it starts with Windows. You can delete the zip and the folder.
+6. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
+7. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
@@ -72,7 +71,7 @@ There's no installer. Tasklark is a folder, and you keep it wherever you like.
 
 <p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
 
-After half a minute of silence, it waits for its name again. To have the bird there every day, turn on **Settings > General > Start with Windows**. Otherwise double-click `Tasklark.exe` when you need it.
+After half a minute of silence, it waits for its name again. Tasklark starts with Windows, so the bird is there every day. If you'd rather start it yourself, turn off **Settings > General > Start with Windows** and use the Start menu.
 
 If you'd rather type, click the bird. These keys work everywhere:
 
@@ -105,12 +104,14 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Work in a window | "click the second result"<br>"scroll to the bottom"<br>"undo" |
 | Write | "open Notepad and type hello"<br>"change Friday to Monday"<br>"make the first line bold" |
 | Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop" |
-| Play something | "play Last Christmas"<br>"pause"<br>"next video"<br>"turn the volume up" |
+| Play something | "play Last Christmas"<br>"pause"<br>"next video"<br>"a bit louder"<br>"volume 60" |
 | Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
-| Change Windows | "turn on dark mode"<br>"make the screen brighter"<br>"open Bluetooth settings" |
-| Ask | "what is this window about?"<br>"where is the export button?"<br>"how many tabs are open?"<br>"how much battery is left?" |
+| Change Windows | "turn on dark mode"<br>"it's too bright"<br>"Bluetooth off"<br>"empty the recycle bin" |
+| Set a timer | "set a timer for 10 minutes"<br>"remind me at 3 to call Mum"<br>"how much time is left?" |
+| Turn the PC off | "shut down the computer"<br>"restart the PC"<br>"put the computer to sleep" |
+| Ask | "what is this window about?"<br>"where is the export button?"<br>"how many tabs are open?"<br>"how much space is left?" |
 
 <p align="center"><img src="docs/images/two-tabs.gif" alt="Someone says: Hey Taski, open two tabs in Chrome with YouTube in the first and Wikipedia in the second. Chrome opens with both pages. Close it: the window is gone."></p>
 
@@ -162,7 +163,8 @@ Most of the time there is only the bird. Call it, and a small panel opens at the
 | --- | --- |
 | "Hey Taski, open Calculator" | It does that, then stays awake for half a minute. |
 | "twelve plus thirty" | While it's awake, you can leave out the name. |
-| "stop" | It stops at once. <kbd>Esc</kbd> does the same. |
+| "stop" | It stops at once. <kbd>Esc</kbd> does the same. A ringing timer goes quiet. |
+| "turn it up" with music on | While it's awake, the volume and the player need no name, even while the PC plays. |
 | "Taski, no, open Paint" | It drops what it's doing and opens Paint. |
 | "do that again" | It repeats your last request. |
 | "yes" or "no" | Answers its question. While the PC plays sound, say "Taski, yes", so that a film can't answer for you. |
@@ -305,7 +307,7 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | When it asks | Before it sends, deletes, buys or installs something, or closes several programs at once | Once for each app, never, or only show you where to click |
 | Big jobs | It asks before one goes to Claude | Go ahead, or never |
 | The bird | Always there | Hidden until you use it |
-| Start with Windows | Off | On |
+| Start with Windows | On | Off |
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-dark.png">
@@ -325,7 +327,7 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Stop at once | Ctrl + Alt + Esc | Ends whatever it's doing. |
 | Show each step while it works | Off | The panel lists all steps. Otherwise it has one line. |
 | Hide the bird when I don't use it | Off | The keys and the icon beside the clock bring it back. |
-| Start with Windows | Off | Tasklark starts when you sign in. |
+| Start with Windows | On | Tasklark starts when you sign in. |
 
 **Actions**
 
@@ -355,6 +357,7 @@ With **Never ask** it goes on until it's done or you say "stop". It doesn't ask 
 | What you call it | Taski | The name that wakes it. |
 | When it listens | While I hold the keys, or after the microphone button | The others are **When I say "Hey Taski"** and **Always: every sentence is a request**. |
 | Ignore what this PC plays | On | Only with **Always**: while a video plays, only sentences with the name count. |
+| Turn music down while I speak to it | On | When it hears its name, other programs get quieter until you're done. |
 | Microphone | The one Windows uses | Another one, if you have several. |
 | Read replies aloud | Off | With a voice of Windows. |
 
@@ -396,7 +399,7 @@ The file is `%LOCALAPPDATA%\Tasklark\history.jsonl`, with one line for each requ
 Claude Code, Codex, Cursor and others can work Windows programs through Tasklark. Open **Settings > Agents** and press **Connect** beside yours. For any other agent, add this to its list of MCP servers:
 
 ```json
-{ "mcpServers": { "tasklark": { "command": "C:\\path\\to\\Tasklark.exe", "args": ["--mcp"] } } }
+{ "mcpServers": { "tasklark": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tasklark\\Tasklark.exe", "args": ["--mcp"] } } }
 ```
 
 Tasklark has to be running. You let each agent into each app, and every risky step waits for your own yes.
@@ -417,7 +420,8 @@ Tasklark has to be running. You let each agent into each app, and every risky st
 ## Good to know
 
 - It can mishear you, above all in a noisy room or when several people talk.
-- It can't shut down or restart the PC, or set timers and alarms.
+- Before it shuts down, restarts or signs out, it waits five seconds. Say "stop" to keep working.
+- Timers and reminders ring while Tasklark runs. One that came due while it was closed rings when it starts.
 - It can change the brightness of a laptop's own screen, but not of most screens with a cable.
 - Programs that run as administrator are closed to it. Windows lets it neither click nor type there.
 - Some programs tell Windows little about their buttons. There Tasklark reads the picture of the window and is less exact.
@@ -442,8 +446,10 @@ On a laptop with a Core i7-1355U, Iris Xe graphics and 16 GB of memory, most com
 | 30 spoken lines, 540 recordings with and without noise | 97% written down without a mistake |
 | The same, without noise | 100% |
 | End of speech to written request, median | About 0.3 s, with noise about 0.5 s |
+| 3 commands over music, at 4 levels up to almost as loud as the voice | 23 of 24, and 12 of 12 with **Turn music down while I speak to it**. Before 0.3: none, once the music was half as loud as the voice |
+| The same: end of speech to request, median | About 0.3 s |
 
-The voices are the English ones that come with Windows. Real people in real rooms are harder to understand. The requests were tried on made-up windows, so programs with poor accessibility support will do worse.
+The voices are the English ones that come with Windows. For the music, one of them sang over a made-up tune. Real people in real rooms are harder to understand. The requests were tried on made-up windows, so programs with poor accessibility support will do worse.
 
 Hindi was tried with 24 recordings of people reading news sentences: 9.5% of the words were wrong. Commands were tried with three computer voices, which speak less clearly than people. Of 84 commands that no rule had been made for, 65 were understood.
 
@@ -462,14 +468,13 @@ dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt t
 
 ## Update or remove it
 
-To update, right-click the bird, choose **Quit Tasklark**, and put the new folder in place of the old one. Your settings and the downloaded files stay.
+To update, download the new zip and do steps 2 to 4 of [Install it](#install-it). The new version closes the old one and takes its place. Your settings and the downloaded files stay. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
 
 To remove it:
 
-1. If you turned on **Start with Windows**, turn it off in the settings.
-2. Right-click the bird and choose **Quit Tasklark**.
-3. Delete its folder, and the folder `%LOCALAPPDATA%\Tasklark` with your settings and the downloaded files.
-4. If you connected a coding agent, take `tasklark` out of its list of MCP servers.
+1. In Windows, open **Settings > Apps > Installed apps**, find Tasklark and choose **Uninstall**.
+2. Tasklark asks whether to delete your settings and the downloaded models too. Choose **No** to keep them for later.
+3. If you connected a coding agent, take `tasklark` out of its list of MCP servers.
 
 ## Build it yourself
 
@@ -484,7 +489,7 @@ You don't need this to use Tasklark. It's for people who want to change it.
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-3. Start `dist\Tasklark\Tasklark.exe`. The folder runs on other PCs too, without .NET.
+3. Start `dist\Tasklark\Tasklark.exe`. It sets itself up as above. The folder runs on other PCs too, without .NET.
 
 <details>
 <summary><b>How it's built, and the tests</b></summary>

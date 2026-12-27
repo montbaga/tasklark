@@ -134,6 +134,9 @@ public sealed class SimDesktop : IDesktop
     public string? LastBrowser() => UsedLast;
     public bool HasPlayer { get; set; }
     public bool IsPlaying { get; set; }
+    /// <summary>Bluetooth and Wi-Fi that Windows lets be switched without the Settings window.</summary>
+    public HashSet<string> Radios { get; } = [];
+    public bool CanSwitch(string radio) => Radios.Contains(radio);
 
     /// <summary>Browsers come up when a page is opened, and windows go when they are closed.</summary>
     public bool Lives { get; set; }

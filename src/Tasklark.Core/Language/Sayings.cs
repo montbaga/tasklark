@@ -35,8 +35,6 @@ public static class Sayings
         (new(@"^(?:connect|pair)(?: to| with)? (?:the |my |a )?(?:bluetooth(?: \w+)?|headphones?|earphones?|ear ?buds|airpods|head ?set|speakers?)(?: (?:to|with|by|over|via) .+)?$", Plain), "open bluetooth settings"),
         (new(@"^(?:change|set|switch|update|pick|choose) (?:the |my |a (?:new )?)?(?:desktop |screen )?(?:wallpaper|background)(?: (?:picture|image|photo))?$", Plain), "open background settings"),
         (new(@"^(?:take|click|make|shoot) (?:a |my |me a )?(?:new )?(?:photo|selfie|picture)(?: of me)?(?: with (?:the|my) (?:camera|web ?cam))?$", Plain), "open the camera and click take photo"),
-        // The button in its window; what Windows asks then is for the person.
-        (new(@"^(?:empty|clear|clean)(?: out)? (?:the |my )?recycl(?:e|ing) bin$", Plain), "open the recycle bin and click empty recycle bin"),
     ];
 
     /// <summary>The whole request, with what is always heard wrong put right.</summary>

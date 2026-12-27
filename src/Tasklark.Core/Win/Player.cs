@@ -63,11 +63,11 @@ public static class Player
             using var all = new MMDeviceEnumerator();
             using var speaker = all.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var volume = speaker.AudioEndpointVolume;
-            if (act is MediaAct.Mute or MediaAct.Unmute) { volume.Mute = act == MediaAct.Mute; return StepResult.Done; }
-            var level = act == MediaAct.Volume ? amount / 100 : volume.MasterVolumeLevelScalar + amount / 100;
-            volume.MasterVolumeLevelScalar = (float)Math.Clamp(level, 0, 1);
+            if (act is MediaAct.Mute or MediaAct.Unmute) { volume.Mute = act == MediaAct.Mute; return StepResult.Told(act == MediaAct.Mute ? "Sound off." : "Sound on."); }
+            var level = Math.Clamp(act == MediaAct.Volume ? amount / 100 : volume.MasterVolumeLevelScalar + amount / 100, 0, 1);
+            volume.MasterVolumeLevelScalar = (float)level;
             if (level > 0) volume.Mute = false;
-            return StepResult.Done;
+            return StepResult.Told($"Volume {Math.Round(level * 100)} %.");
         }
         catch (System.Runtime.InteropServices.COMException) { return StepResult.Failed("This PC has no loudspeaker that I can set."); }
     }

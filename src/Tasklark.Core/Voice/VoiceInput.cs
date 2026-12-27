@@ -72,8 +72,13 @@ public sealed class VoiceInput : IDisposable
     /// it is over: a television would keep the processor busy all evening.
     /// </summary>
     public Func<string, bool> Matters { get; set; } = _ => true;
+    /// <summary>Whether this is nothing but the name: "Hey Taski".</summary>
+    public Func<string, bool> IsCall { get; set; } = _ => false;
     /// <summary>Whether somebody is expected to say something now. If not, people may be talking to each other, and not every breath of theirs is looked at.</summary>
     public Func<bool> IsKeen { get; set; } = () => true;
+    /// <summary>How loud the PC itself plays now, from 0 to 1. Without it a song keeps a sentence open: it sounds like talking.</summary>
+    public Func<float>? Speaker { get; set; }
+    private readonly Echo _echo = new();
 
     /// <summary>A sentence, once it is over.</summary>
     public event Action<string>? Said;
@@ -162,6 +167,7 @@ public sealed class VoiceInput : IDisposable
         {
             if (finish && _heard.Count > Rate / 4) rest = [.. _heard];
             Reset();
+            _echo.Forget();
         }
         if (rest is not null) Task.Run(() => Finish(rest));
         Level?.Invoke(0);
@@ -196,8 +202,12 @@ public sealed class VoiceInput : IDisposable
             _detector.AcceptWaveform(samples);
             // Only whether somebody speaks is of use; the pieces it cuts are dropped.
             while (!_detector.IsEmpty()) _detector.Pop();
-            var speech = _detector.IsSpeechDetected();
-            if (speech && !_speaking)
+            var loud = samples.Length == 0 ? 0 : MathF.Sqrt(samples.Sum(s => s * s) / samples.Length);
+            if (Speaker is { } speaker) _echo.Hear(speaker(), loud);
+            // Silero hears a voice in every sung line. What is no louder than the PC itself is only the PC, and only
+            // what is clearly louder starts a sentence.
+            var speech = _detector.IsSpeechDetected() && !_echo.IsOnlyThePc(loud);
+            if (speech && !_speaking && (_echo.Expected == 0 || _echo.IsVoice(loud)))
             {
                 _speaking = true;
                 _began = _clock - samples.Length;
@@ -208,7 +218,6 @@ public sealed class VoiceInput : IDisposable
             if (_speaking)
             {
                 _heard.AddRange(samples);
-                var loud = samples.Length == 0 ? 0 : MathF.Sqrt(samples.Sum(s => s * s) / samples.Length);
                 if (IsNearer(loud))
                 {
                     // Whoever spoke until now was farther off. "Hey Taski" said softly may be the end of it.
@@ -228,7 +237,11 @@ public sealed class VoiceInput : IDisposable
                 if (_glance is { IsCompletedSuccessfully: true, Result.Text: { Length: > 0 } start } && start.AsSpan().Count(' ') >= 3 && !Matters(start)) _isForOthers = true;
                 var isKeen = IsKeen();
                 var isAlone = _far >= FarPeek * Rate;
-                if (speech && _low == 0 && !isAlone) { _dropped?.Cancel(); _draft = _again = null; }
+                // Over music a sentence is heard worse as a whole than in parts: a name said on its own counts at once,
+                // and what follows is a sentence of its own.
+                var isCall = speech && _low == 0 && !isAlone && _echo.Expected > 0 && _draft is { IsCompletedSuccessfully: true } called && IsCall(called.Result.Text);
+                if (isCall) { }
+                else if (speech && _low == 0 && !isAlone) { _dropped?.Cancel(); _draft = _again = null; }
                 else if (_draft is null && !_isForOthers && (isAlone || Math.Max(_quiet, _low) >= (isKeen ? Peek : LazyPeek) * Rate) && (isKeen || _glance is null or { IsCompleted: true }))
                 {
                     float[] soFar = [.. _heard];
@@ -238,7 +251,7 @@ public sealed class VoiceInput : IDisposable
                     if (Again is not null) _again = Task.Run(async () => await AgainAsync(soFar, (await written).Text, () => !dropped.IsCancellationRequested) is { Length: > 0 } text ? (text, QuietAfter(text)) : ("", 0f));
                 }
                 var isOver = Math.Max(_quiet, _far) >= (_again is { IsCompletedSuccessfully: true, Result: { Text.Length: > 0, Quiet: var enough } } ? enough : _draft is { IsCompletedSuccessfully: true } done ? done.Result.Quiet : _isForOthers ? ForOthers : Longest) * Rate;
-                if (isOver || _heard.Count > Rate * 30)
+                if (isOver || isCall || _heard.Count > Rate * 30)
                 {
                     // Of what is for others only the end counts: somebody may have called at last.
                     sentence = [.. _heard.Skip(_isForOthers ? _heard.Count - Rate * 8 : 0)];
@@ -377,9 +390,16 @@ public static class SpeechGate
         text = text.Trim().TrimEnd('.', '!');
         if (name.After(text) is { Length: > 0 } rest) text = rest;
         if (Answer(text) is not null || IsStop(text)) return true;
+        // "Bluetooth off", "turn on night light": a switch of Windows that is known by name.
+        if (SwitchTo.In(text) is { } wanted && (WindowsPlaces.RadioOf(wanted.Name) is not null || WindowsPlaces.PageWithSwitch(wanted.Name) is not null)) return true;
         return Grammar.Parse(text) is { Count: > 0 } all && all.All(c => c switch
         {
             Command.Scroll or Command.Press or Command.Place or Command.Repeat or Command.Shortcut or Command.UnderMouse or Command.CloseWindow { AppName: null } => true,
+            // "Turn it up", "pause", "mute": nobody goes on after them. A lone "play" may still get its song.
+            Command.Media media => media.Act != MediaAct.Play || Text.Words(text).Count > 1,
+            Command.Pc or Command.Power or Command.CancelAlarms or Command.EmptyBin or Command.SettingsPage => true,
+            // A timer is whole with its length; a reminder may go on with what it is about.
+            Command.Alarm alarm => alarm.Text.Length == 0,
             Command.Open open => open.Names.All(n => apps.Named(n) is { } app && !apps.Apps.Any(a => a != app && Text.Normalized(a.Name).StartsWith(Text.Normalized(n) + " ", StringComparison.Ordinal))),
             Command.Quit quit => quit.Name.Length > 0 && apps.Named(quit.Name) is not null,
             _ => false,
@@ -432,6 +452,12 @@ public static class SpeechGate
                 return text[word.Length..].TrimStart(',', ' ').TrimEnd('.') is { Length: > 0 } rest && IsCommand(rest) ? rest : null;
         return null;
     }
+
+    /// <summary>
+    /// "Hey Taski, but": while the PC plays, the next word of a song can stick to the name. One word that asks for
+    /// nothing is that, and the name was said alone.
+    /// </summary>
+    public static bool IsStray(string rest) => Text.Words(rest) is [var one] && one.Length > 0 && Grammar.Parse(rest) is null && Answer(rest) is null && !IsStop(rest) && !IsGoodbye(rest) && !IsCommand(rest);
 
     /// <summary>"Um, okay": somebody made a sound, and asked for nothing.</summary>
     public static bool IsFiller(string text) => Text.Words(text).All(w => Lexicon.All.Any(l => l.Filler.Contains(w)));

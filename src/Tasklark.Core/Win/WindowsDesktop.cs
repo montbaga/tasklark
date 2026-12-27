@@ -452,6 +452,7 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
 
     public bool HasPlayer => Player.IsThere;
     public bool IsPlaying => Player.IsPlaying;
+    public bool CanSwitch(string radio) => Radios.Has(radio);
 
     public async Task<StepResult> PerformAsync(Step step, ScreenState screen, CancellationToken ct)
     {
@@ -488,6 +489,11 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             Step.Edit edit => Edit(edit, window, ct),
             Step.Media media => Player.Do(media.Act, media.Amount, ct),
             Step.Pc pc => PcState.Do(pc.Act, pc.Amount),
+            Step.Power power => PcState.Power(power.Act),
+            Step.SetAlarm alarm => Alarms.Add(alarm.Due, alarm.Text, alarm.IsTimer),
+            Step.CancelAlarms => Alarms.CancelAll(),
+            Step.EmptyBin => PcState.EmptyBin(),
+            Step.Radio radio => Radios.Set(radio.Kind, radio.On),
             Step.Point => StepResult.Done,
             _ => StepResult.Failed("I can't do that yet."),
         };

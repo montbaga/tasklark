@@ -4,6 +4,9 @@ public sealed record StepResult(bool Ok, string? Problem = null)
 {
     public static readonly StepResult Done = new(true);
     public static StepResult Failed(string problem) => new(false, problem);
+    /// <summary>Done, and how it ended up: "Volume 60 %".</summary>
+    public static StepResult Told(string note) => new(true) { Note = note };
+    public string? Note { get; init; }
 }
 
 /// <summary>A line of text on the picture of a window.</summary>
@@ -51,6 +54,8 @@ public interface IDesktop
     /// <summary>Whether something plays, or was paused, that Windows can control.</summary>
     bool HasPlayer => false;
     bool IsPlaying => false;
+    /// <summary>Whether Windows lets Tasklark turn this radio ("Bluetooth", "Wi-Fi") on and off by itself.</summary>
+    bool CanSwitch(string radio) => false;
     /// <summary>The browser that was used last, by the name Tasklark uses for it; null when nobody can tell.</summary>
     string? LastBrowser() => null;
     /// <summary>`screen` is the reading the step was planned on.</summary>
