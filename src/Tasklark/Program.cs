@@ -19,6 +19,10 @@ public static class Program
             return 0;
         }
 
+        if (args.Contains("--uninstall")) return Install.Remove();
+        // Started from the folder of the zip or by the setup: it moves home, and that one runs.
+        if (Install.FromElsewhere(args) is { } done) return done;
+
         using var one = new Mutex(true, Running, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, Show);
         if (!first)
@@ -27,7 +31,7 @@ public static class Program
             return 0;
         }
 
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("crash", e.ExceptionObject.ToString() ?? "");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log.Write("crash", e.ExceptionObject.ToString() ?? ""); Ducker.RestoreNow(); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Write("task", e.Exception.ToString()); e.SetObserved(); };
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -37,9 +41,14 @@ public static class Program
 
         using var host = new Host(app);
         var waiting = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(host.Ask), null, Timeout.Infinite, false);
+        // A newer Tasklark is being put in its place.
+        using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Install.Quit);
+        quit.Reset();
+        var quitting = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke(() => app.Shutdown()), null, Timeout.Infinite, true);
         app.Startup += (_, _) => host.Start(quiet: args.Contains("--quiet"));
         var code = app.Run();
         waiting.Unregister(null);
+        quitting.Unregister(null);
         return code;
     }
 }

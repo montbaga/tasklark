@@ -44,6 +44,29 @@ public static class WindowsPlaces
 
     public static AppRef? PageWithSwitch(string name) => Page(Text.Normalized(name), true);
 
+    /// <summary>"Bluetooth", "the wifi", "wireless": the radio that Windows switches by itself. Null for others.</summary>
+    public static string? RadioOf(string name) => Text.Normalized(System.Text.RegularExpressions.Regex.Replace(name, "^(?:the|my) ", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) switch
+    {
+        "bluetooth" => "Bluetooth",
+        "wifi" or "wi fi" or "wireless" or "wlan" or "wireless network" or "wifi network" => "Wi-Fi",
+        _ => null,
+    };
+
+    private static readonly System.Text.RegularExpressions.Regex Toggle = new(
+        $@"^(?:the |my )?(?<what>{string.Join('|', Pages.Where(p => p.HasSwitch).SelectMany(p => p.Names).Concat(["wi-fi", "wifi"]).OrderByDescending(n => n.Length).Select(System.Text.RegularExpressions.Regex.Escape))}) (?<on>on|off)$"
+        + "|^(?:go into|enter|switch to|put it in|put the pc in) (?<what>airplane mode|flight mode|aeroplane mode)$|^(?<off>leave|exit|get out of|turn off) (?<what>airplane mode|flight mode|aeroplane mode)$"
+        + "|^(?<on>start|stop) (?:the )?(?<what>night light|hotspot|mobile hotspot|do not disturb|focus assist|battery saver|energy saver)$"
+        + "|^(?<off>disconnect)(?: from)? (?:the |my )?(?<what>bluetooth|wi-fi|wifi)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>"Bluetooth off", "night light on", "go into airplane mode": Windows switches in fewer words than "turn on".</summary>
+    public static SwitchTo? Toggled(string said)
+    {
+        if (Toggle.Match(said.Trim()) is not { Success: true } match) return null;
+        var on = match.Groups["off"].Success ? false : match.Groups["on"].Success ? match.Groups["on"].Value.ToLowerInvariant() is "on" or "start" : true;
+        return new(match.Groups["what"].Value, on);
+    }
+
     private static AppRef? Page(string name, bool withSwitch)
     {
         foreach (var (names, page, hasSwitch) in Pages)

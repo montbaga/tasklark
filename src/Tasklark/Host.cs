@@ -76,6 +76,9 @@ public sealed class Host : IPerson, IDisposable
         Apply();
         Agents.Start();
         Bar.Start();
+        Ducker.Recover();
+        Alarms.Rang += alarm => _app.Dispatcher.BeginInvoke(() => Ring(alarm));
+        Alarms.Start();
         if (!Settings.SetupDone && !quiet) OpenSettings("Welcome");
         Log.Write("app", $"started, version {typeof(Host).Assembly.GetName().Version?.ToString(3)}, model={Model.IsInstalled}, voice={Store.HasGroup("voice")}");
     }
@@ -214,7 +217,7 @@ public sealed class Host : IPerson, IDisposable
                     if (request.Length == 0) { await _app.Dispatcher.InvokeAsync(() => Bar.Say("I did not understand that.")); return; }
                     job = await _app.Dispatcher.InvokeAsync(() => JobIn(request));
                 }
-                if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, byClaude: false);
+                if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? PcState.Storage(request) ?? Alarms.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, byClaude: false);
                 else if (job is not { } big || !await BigAsync(big.Text, big.Sure, stop.Token)) await SmallAsync(request, stop.Token);
             }
             catch (OperationCanceledException) { }
@@ -315,6 +318,14 @@ public sealed class Host : IPerson, IDisposable
         _before = outcome.Kind == OutcomeKind.Answered ? (new BigJob.Before(job, outcome.Message), DateTime.Now)
             : outcome.Kind == OutcomeKind.Stopped && _next is not null ? (new BigJob.Before(job, BrokenOff), DateTime.Now) : null;
         return true;
+    }
+
+    /// <summary>A timer is up: it rings for a minute, or until "stop".</summary>
+    private void Ring(Alarms.Alarm alarm)
+    {
+        Bar.Tell(alarm.Told);
+        _tray.Show(alarm.Told);
+        Voice.Ring();
     }
 
     public void Stop()
@@ -423,6 +434,7 @@ public sealed class Host : IPerson, IDisposable
 
     public void Dispose()
     {
+        Ducker.RestoreNow();
         _stop?.Cancel();
         _idle.Stop();
         _watcher.Invoke(_watch.Stop);
@@ -504,6 +516,8 @@ public sealed class Tray : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) host.Ask(); };
     }
 
+    public void Show(string text) => _icon.ShowBalloonTip(10_000, "Tasklark", text, System.Windows.Forms.ToolTipIcon.None);
+
     public void Dispose() { _icon.Visible = false; _icon.Dispose(); }
 }
 
@@ -518,7 +532,7 @@ public static class Startup
         set
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key);
-            if (value) key.SetValue("Tasklark", $"\"{Environment.ProcessPath}\" --quiet");
+            if (value) key.SetValue("Tasklark", $"\"{Install.Target}\" --quiet");
             else key.DeleteValue("Tasklark", false);
         }
     }

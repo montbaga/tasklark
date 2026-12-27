@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 
 namespace Tasklark.Voice;
@@ -18,15 +19,30 @@ public static class PcSound
         _timer ??= new Timer(_ => Measure(), null, 0, 200);
     }
 
+    /// <summary>How loud the loudspeakers play right now, from 0 to 1, with the volume turned in; 0 without one.</summary>
+    public static float Level()
+    {
+        try
+        {
+            var speaker = _speaker ??= Default();
+            var volume = speaker.AudioEndpointVolume;
+            // The meter measures before the volume, which is in decibels.
+            return volume.Mute ? 0 : speaker.AudioMeterInformation.MasterPeakValue * MathF.Pow(10, volume.MasterVolumeLevel / 20);
+        }
+        catch (COMException) { _speaker = null; return 0; }
+    }
+
+    private static MMDevice Default() => new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+
     private static void Measure()
     {
         try
         {
-            _speaker ??= new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            var speaker = _speaker ??= Default();
             // What plays with the sound off is measured all the same, but nobody hears it.
-            if (_speaker.AudioMeterInformation.MasterPeakValue > 0.01f && !_speaker.AudioEndpointVolume.Mute) Interlocked.Exchange(ref _heard, Environment.TickCount64);
+            if (speaker.AudioMeterInformation.MasterPeakValue > 0.01f && !speaker.AudioEndpointVolume.Mute) Interlocked.Exchange(ref _heard, Environment.TickCount64);
         }
         // No loudspeaker, or another one now.
-        catch (System.Runtime.InteropServices.COMException) { _speaker = null; }
+        catch (COMException) { _speaker = null; }
     }
 }

@@ -314,6 +314,52 @@ public abstract record Step
         public override bool ActsInApp => false;
     }
 
+    /// <summary>Shut down, restart, sign out, sleep, screen off.</summary>
+    public sealed record Power(PowerAct Act) : Step
+    {
+        /// <summary>Whatever is open ends: there is time to say "stop" first.</summary>
+        public bool Waits => Act is PowerAct.ShutDown or PowerAct.Restart or PowerAct.SignOut;
+        public string Doing => Act switch { PowerAct.ShutDown => "Shutting down", PowerAct.Restart => "Restarting", _ => "Signing out" };
+        public override string Title => Act switch
+        {
+            PowerAct.ShutDown => "Shut down the PC", PowerAct.Restart => "Restart the PC", PowerAct.SignOut => "Sign out of Windows",
+            PowerAct.Sleep => "Put the PC to sleep", _ => "Turn off the screen",
+        };
+        public override string Done => Title.ToLowerInvariant();
+        public override bool ActsInApp => false;
+    }
+
+    /// <summary>A timer, an alarm or a reminder, for the time `Due`.</summary>
+    public sealed record SetAlarm(DateTime Due, string Text, bool IsTimer) : Step
+    {
+        public override string Title => IsTimer ? $"Set a timer until {Due:t}" : Text.Length > 0 ? $"Remind you at {Due:t}" : $"Set an alarm for {Due:t}";
+        public override string Done => Title.ToLowerInvariant();
+        public override bool ActsInApp => false;
+    }
+
+    public sealed record CancelAlarms : Step
+    {
+        public override string Title => "Cancel the timers and alarms";
+        public override string Done => "cancel the timers and alarms";
+        public override bool ActsInApp => false;
+    }
+
+    /// <summary>Everything in the recycle bin, for good.</summary>
+    public sealed record EmptyBin : Step
+    {
+        public override string Title => "Empty the recycle bin";
+        public override string Done => "empty the recycle bin";
+        public override bool ActsInApp => false;
+    }
+
+    /// <summary>Bluetooth or Wi-Fi on or off, by way of Windows and without the settings window.</summary>
+    public sealed record Radio(string Kind, bool On) : Step
+    {
+        public override string Title => $"Turn {(On ? "on" : "off")} {Kind}";
+        public override string Done => Title.ToLowerInvariant();
+        public override bool ActsInApp => false;
+    }
+
     /// <summary>Rows or files picked together, without opening any.</summary>
     public sealed record Choose(IReadOnlyList<Element> Elements) : Step
     {

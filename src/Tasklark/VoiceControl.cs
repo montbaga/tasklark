@@ -75,9 +75,19 @@ public sealed class VoiceControl(Host host) : IDisposable
                 input.QuietAfter = text => SpeechGate.QuietAfter(text, host.Apps, _name);
                 input.IsKeen = () => WaitsForWords || IsAwake || _forAnswer || host.Bar.IsAsking || host.Session.IsRunning || host.Settings.Listening == ListeningMode.Always;
                 input.Matters = text => input.IsKeen() || _name.After(text) is not null;
+                input.Speaker = PcSound.Level;
+                input.IsCall = text => IsCall(_name.After(text));
                 _hasLanguage = WantsLanguage;
                 if (_hasLanguage.Length > 0) AddSecondEar(input, _hasLanguage);
                 input.Said += text => { var (gap, isSame, began) = (input.Gap, input.IsSameVoice, input.Began); _ui.BeginInvoke(() => OnSaid(text, isSame ? gap : float.MaxValue, began)); };
+                // Over loud music it hears the end of a sentence only once the music is softer.
+                input.Drafted += text => { if (TurnsDown && _name.After(text) is not null) Ducker.Duck(); };
+                input.Speaking += on =>
+                {
+                    if (!TurnsDown) return;
+                    if (!on) Ducker.Release(TimeSpan.FromSeconds(1.5));
+                    else if (Ducker.IsDown || IsAwake || WaitsForWords) Ducker.Duck();
+                };
                 input.Drafted += text => { var isUnclear = input.Again is not null && input.Matters(text) && input.IsUnclear(text); _ui.BeginInvoke(() => OnDraft(text, isUnclear)); };
                 input.Level += level => _ui.BeginInvoke(() => host.Bar.ShowLevel(level), DispatcherPriority.Background);
                 // A sentence that is for Tasklark, as far as one can tell before it is over.
@@ -105,6 +115,8 @@ public sealed class VoiceControl(Host host) : IDisposable
         input.IsUnclear = text => whisper.IsReady && ear.Wants(text, _name, host.Apps);
         input.Again = (samples, text, isWanted) => ear.HearAsync(samples, text, _name, host.Apps, HasTabs, isWanted);
     }
+
+    private bool TurnsDown => host.Settings.TurnDownSound && PcSound.PlayedJustNow;
 
     private bool HasTabs() => host.Desktop.FrontWindow() is { } front && Keymap.Default.IsBrowser(front.Exe);
 
@@ -191,6 +203,10 @@ public sealed class VoiceControl(Host host) : IDisposable
     }
 
     private bool IsCommand(string text) => SpeechGate.IsCommand(text) || host.Session.FillsTabs(text);
+    /// <summary>The name and nothing else, or nothing but a word of the song that plays.</summary>
+    private static bool IsCall(string? rest) => rest is { Length: 0 } || rest is not null && PcSound.PlayedJustNow && SpeechGate.IsStray(rest);
+
+    private static bool IsForPlayer(string text) => Grammar.Parse(text) is { Count: > 0 } all && all.All(c => c is Command.Media or Command.Pc);
 
     /// <summary>Shows at once what it heard, when that is for Tasklark.</summary>
     private void OnDraft(string text, bool isUnclear)
@@ -253,6 +269,9 @@ public sealed class VoiceControl(Host host) : IDisposable
         var called = WaitsForWords;
         var isBig = _bigNext && called;
         var rest = _name.After(text);
+        if (rest is { Length: > 0 } && IsCall(rest)) rest = "";
+        // Its own bell plays, so this comes before everything that ignores what is said while sound plays.
+        if (IsRinging && SpeechGate.IsStop(rest ?? text)) { Quiet(); _fate = "\u2014 the bell stopped"; return; }
 
         if (host.Bar.IsAsking)
         {
@@ -288,8 +307,9 @@ public sealed class VoiceControl(Host host) : IDisposable
         }
         var mode = host.Settings.Listening;
         var isSure = called || rest is not null;
-        // A video that talks is nobody who asks for something.
-        if (!isSure && host.Settings.IgnoreOwnSound && PcSound.PlayedJustNow) 
+        // A video that talks is nobody who asks for something. But whoever just spoke to it and hears music wants it louder,
+        // softer or stopped, and the music is what it hears then.
+        if (!isSure && host.Settings.IgnoreOwnSound && PcSound.PlayedJustNow && !(IsAwake && IsForPlayer(text)))
         {
             _fate = $"\u2014 sound was playing, so say \u201C{_name.Name}\u201D first";
             if (IsAwake && IsCommand(text)) host.Bar.Say($"Say \u201C{_name.Name}\u201D first.");
@@ -339,7 +359,7 @@ public sealed class VoiceControl(Host host) : IDisposable
         try
         {
             // For work that is simply done, two short notes say as much as the word.
-            if (outcome is { Kind: OutcomeKind.Done, Message: "Done." }) { Play(new MemoryStream(Chime.Value), 0.3); return; }
+            if (outcome is { Kind: OutcomeKind.Done } and ({ Message: "Done." } or { IsBrief: true })) { Play(new MemoryStream(Chime.Value), 0.3); return; }
             _voice ??= new SpeechSynthesizer();
             var inHindi = Hindi.Has(outcome.Message);
             var voices = SpeechSynthesizer.AllVoices;
@@ -391,7 +411,44 @@ public sealed class VoiceControl(Host host) : IDisposable
         _player?.Dispose();
         _player = null;
         _speakingUntil = default;
+        _ringing?.Stop();
+        _ringing = null;
     }
+
+    private DispatcherTimer? _ringing;
+    public bool IsRinging => _ringing is not null;
+
+    /// <summary>A timer is up. What is heard meanwhile is not ignored as its own voice: "stop" has to get through.</summary>
+    public void Ring()
+    {
+        Quiet();
+        _player = new SoundPlayer(new MemoryStream(Bell.Value));
+        _player.Load();
+        _player.PlayLooping();
+        _ringing = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _ringing.Tick += (_, _) => Quiet();
+        _ringing.Start();
+    }
+
+    /// <summary>The chime three times, then a breath.</summary>
+    private static readonly Lazy<byte[]> Bell = new(() =>
+    {
+        var chime = Chime.Value;
+        const int header = 44;
+        var notes = chime.Length - header;
+        var (gap, rest) = (22050 / 10 * 2, 22050 * 2 * 7 / 10);
+        var sound = new byte[(notes + gap) * 3 + rest];
+        for (var i = 0; i < 3; i++) Array.Copy(chime, header, sound, i * (notes + gap), notes);
+        var file = new MemoryStream();
+        using var w = new BinaryWriter(file);
+        w.Write(chime, 0, header - 8);
+        w.Write("data"u8); w.Write(sound.Length);
+        w.Write(sound);
+        w.Flush();
+        var all = file.ToArray();
+        BitConverter.TryWriteBytes(all.AsSpan(4), all.Length - 8);
+        return all;
+    });
 
     public void Dispose()
     {

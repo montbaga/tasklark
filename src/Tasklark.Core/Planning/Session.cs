@@ -16,6 +16,8 @@ public sealed record Outcome(OutcomeKind Kind, string Message)
 {
     /// <summary>The planner didn't know how. Nothing forbids it, so somebody who thinks better may try.</summary>
     public bool CanPassOn { get; init; }
+    /// <summary>Only what a step reports, such as "Volume 60 %": a chime says enough, the bar shows the rest.</summary>
+    public bool IsBrief { get; init; }
 }
 
 public abstract record SessionEvent
@@ -230,6 +232,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         var plan = new TaskPlan(request, apps(), keymap, model, desktop, _recall, HasHelp(), settings.Policy == ActingPolicy.NeverAsk, MayLookUp());
         var did = 0;
         Step? last = null;
+        // What the last step itself said: "Volume 60 %".
+        string? noted = null;
         var lastChanged = true;
 
         while (did < MaxSteps)
@@ -244,7 +248,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             {
                 case Move.Finished finished:
                     if (last is Step.Click && !lastChanged) return new(OutcomeKind.Done, $"{last.Title}: done, but nothing in the window changed.");
-                    return new(OutcomeKind.Done, finished.Note ?? "Done.");
+                    return new(OutcomeKind.Done, finished.Note ?? noted ?? "Done.") { IsBrief = finished.Note is null && noted is not null };
                 case Move.Known known: return new(OutcomeKind.Answered, known.Text);
                 case Move.Ask ask: return new(OutcomeKind.Asked, ask.Question);
                 case Move.Stuck stuck: return new(OutcomeKind.Failed, did > 0 && !stuck.IsPlain ? $"{stuck.Reason} I stopped there." : stuck.Reason) { CanPassOn = !stuck.IsPlain };
@@ -286,6 +290,13 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             }
             var waited = IsPaused;
             await WhilePaused(ct);
+            // Nobody was asked, and whatever is open ends: a misheard word must not shut the PC down.
+            if (step is Step.Power { Waits: true } power && _questions == before)
+            {
+                Happened?.Invoke(new SessionEvent.Status($"{power.Doing} in 5 seconds. Say \u201Cstop\u201D to keep working."));
+                await Task.Delay(5000, ct);
+                waited = true;
+            }
 
             // The window may have changed while the person or the model was thinking.
             var isFresh = !waited && _questions == before && Environment.TickCount64 - since < Fresh;
@@ -296,7 +307,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                     return new(OutcomeKind.Failed, $"\u201C{target.Label}\u201D is no longer there, so I did not click.");
                 step = Retarget(step, still);
             }
-            var (ok, problem, after) = await DoAsync(step, now, null, ct);
+            var (ok, problem, after, note) = await DoAsync(step, now, null, ct);
+            noted = note;
             did++;
             if (!ok && step is Step.Scroll { Seeks: true })
             {
@@ -372,7 +384,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         return null;
     }
 
-    private async Task<(bool Ok, string? Problem, WindowInfo? After)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct)
+    private async Task<(bool Ok, string? Problem, WindowInfo? After, string? Note)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct)
     {
         // Stop may have been said while the question was open.
         ct.ThrowIfCancellationRequested();
@@ -383,10 +395,10 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             var run = agent is null || IsJob ? _run : 0;
             history.Add(step, step.ActsInApp ? screen.Window.AppName : "Windows", agent, result.Ok, result.Problem, run);
             Happened?.Invoke(new SessionEvent.StepDone(step, result.Ok));
-            if (!result.Ok) return (false, result.Problem, null);
+            if (!result.Ok) return (false, result.Problem, null, null);
             _undoable = step is Step.Type or Step.Edit or Step.Click { Element.IsSwitch: true } or Step.Place ? (step, screen.Window, run) : null;
             Leave(step, screen.Window.Handle, run);
-            return (true, null, await desktop.SettleAsync(screen.Window, step, ct));
+            return (true, null, await desktop.SettleAsync(screen.Window, step, ct), result.Note);
         }
         finally { IsActing = false; }
     }
@@ -550,7 +562,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                 if (still.IndexOf(null) is >= 0 and var gone) return Ended(StepResult.Failed($"\u201C{choose.Elements[gone].Label}\u201D is no longer there. Look again."), step);
                 step = new Step.Choose([.. still.Select(e => e!)]);
             }
-            var (ok, problem, _) = await DoAsync(step, now, agent, ct);
+            var (ok, problem, _, _) = await DoAsync(step, now, agent, ct);
             lock (_gate)
             {
                 if (!_agentSteps.TryGetValue(session, out var steps)) _agentSteps[session] = steps = [];

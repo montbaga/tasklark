@@ -545,6 +545,16 @@ public sealed class TaskPlan
                 _jobs[_jobs.IndexOf(job)] = _now = flips;
                 return await SwitchAsync(flips, screen, ct);
             case Command.Pc pc: return Do(new Step.Pc(pc.Act, pc.Amount));
+            case Command.Power power: return Do(new Step.Power(power.Act));
+            case Command.Alarm alarm:
+            {
+                var now = DateTime.Now;
+                var due = alarm.After is { } after ? now + after : SystemWords.Next(alarm.At!.Value, alarm.IsClear, now, alarm.Tomorrow);
+                return Do(new Step.SetAlarm(due, alarm.Text, alarm.After is not null && alarm.Text.Length == 0));
+            }
+            case Command.CancelAlarms: return Do(new Step.CancelAlarms());
+            case Command.EmptyBin: return Do(new Step.EmptyBin());
+            case Command.SettingsPage page: return Do(new Step.OpenApp(new AppRef("Settings", "ms-settings:" + page.Page)));
             case Command.OtherWindow: return _desktop.Windows().FirstOrDefault(w => w.Handle != window.Handle) is { } before ? ToWindow(before) : Plainly("No other window is open.");
             case Command.TranslatePage translate:
                 return _isBrowser && AddressOf(screen) is { } shownNow ? Page($"https://translate.google.com/translate?sl=auto&tl={translate.To}&u={Uri.EscapeDataString(shownNow.AbsoluteUri)}", null, screen) : await ActAsync(job, screen, ct);
@@ -940,6 +950,9 @@ public sealed class TaskPlan
     private async Task<Move?> SwitchAsync(Job job, ScreenState screen, CancellationToken ct)
     {
         var wanted = job.Switch!;
+        // Bluetooth and Wi-Fi Windows switches by itself, with no window to open and read.
+        if (job.Steps.Any(s => s is Step.Radio)) return null;
+        if (job.Steps.Count == 0 && WindowsPlaces.RadioOf(wanted.Name) is { } radio && _desktop.CanSwitch(radio) && wanted.Find(screen.Controls) is null) return Do(new Step.Radio(radio, wanted.On));
         var clicked = job.Steps.Any(s => s is Step.Click { Element.IsSwitch: true });
         if ((wanted.Find(screen.Controls) ?? OnThisPage(job, wanted, screen)) is { } found)
         {

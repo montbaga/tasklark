@@ -172,7 +172,8 @@ public static class Safety
         Step.CloseWindow or Step.CloseTabs => SaysSo(said) ? Harm.None : Harm.Session,
         // "Close all windows" is a lot to lose by a misheard word; "close all Chrome windows" is not.
         Step.CloseWindows many => SaysSo(said) && many.All.Select(w => w.AppName).Distinct().Count() <= 1 ? Harm.None : Harm.Session,
-        Step.DeleteFile => Harm.Loss,
+        Step.DeleteFile or Step.EmptyBin => Harm.Loss,
+        Step.Power { Waits: true } => Harm.Session,
         Step.Drag drag => OfName(drag.On.Label),
         Step.Menu menu => OfName(menu.Path[^1]),
         _ => Harm.None,
