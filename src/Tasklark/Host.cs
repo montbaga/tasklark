@@ -140,6 +140,29 @@ public sealed class Host : IPerson, IDisposable
         Stop();
     }
 
+    /// <summary>"Taski, no…": it stops, and what is asked for next is what was meant.</summary>
+    public void No()
+    {
+        _saidNo = DateTime.Now;
+        Stop();
+    }
+
+    private DateTime _saidNo;
+
+    /// <summary>What was asked for last, for "do that again". Only in memory.</summary>
+    private string _again = "";
+
+    /// <summary>From the history: the settings go out of the way, and the window below them is worked in.</summary>
+    public void RunAgain(string request, bool isBig)
+    {
+        if (_stop is not null) { Bar.Say("One moment, I am still busy."); return; }
+        _settingsWindow?.Hide();
+        if (Desktop.FrontWindow() is { } window) WindowsDesktop.Activate(window.Handle);
+        Run(isBig ? AsBig(request) : request);
+    }
+
+    private static string AsBig(string request) => BigWork.Named(request) is null ? "big job: " + request : request;
+
     /// <summary>The small planner gave up, and Claude takes over at once, or asks whether it may.</summary>
     public bool WillPassOn(Outcome outcome) => outcome.CanPassOn && _isSure && CanDoBig && !BigWork.IsScrap(_small);
 
@@ -151,9 +174,24 @@ public sealed class Host : IPerson, IDisposable
 
     private void Run(string request, bool isBig, bool isSure)
     {
-        request = Voice.Name.Without(request.Trim());
-        request = Topic.Named(Hindi.InEnglish(request, Apps) ?? request, ref _topic);
+        var said = Voice.Name.Without(request.Trim());
+        var corrects = DateTime.Now - _saidNo < TimeSpan.FromSeconds(20);
+        if (Corrections.Begins(said) is { } meant)
+        {
+            // Claude asked, and "no, the blue one" is the answer: nothing went wrong, and the "no" is part of it.
+            corrects |= Open is null or BrokenOff;
+            if (Open is null || Grammar.Parse(meant) is not null) said = meant;
+        }
+        request = Hindi.InEnglish(said, Apps) ?? said;
         if (request.Length == 0 || (Session.IsRunning && _stop is not null)) return;
+        if (Grammar.Parse(request) is [Command.Repeat { All: true }])
+        {
+            if (_again.Length == 0) { Bar.Say("I have done nothing yet that I could do again."); return; }
+            request = _again;
+        }
+        else request = Topic.Named(request, ref _topic);
+        _again = isBig ? AsBig(request) : request;
+        _saidNo = default;
         _lastUse = DateTime.Now;
         // Whoever asks for something needs no welcome any more.
         if (!Settings.SetupDone) { Settings.SetupDone = true; Settings.Save(); }
@@ -168,6 +206,7 @@ public sealed class Host : IPerson, IDisposable
         {
             try
             {
+                if (corrects) Session.Correct();
                 if (isForeign)
                 {
                     Session.Tell("Working\u2026");
@@ -213,6 +252,8 @@ public sealed class Host : IPerson, IDisposable
     private const string BrokenOff = "The person broke it off half way, to say what comes next.";
     private string _last = "";
     private (BigJob.Before What, DateTime At)? _before;
+    /// <summary>What Claude asked last, or that it was broken off; null when it waits for nothing.</summary>
+    private string? Open => _before is { } before && DateTime.Now - before.At < TimeSpan.FromMinutes(5) && (before.What.Answer.TrimEnd().EndsWith('?') || before.What.Answer == BrokenOff) ? before.What.Answer : null;
     /// <summary>What Claude made last, and where: small requests in between do not end that.</summary>
     private (BigJob.Before What, nint Window, DateTime At)? _made;
 
@@ -231,7 +272,7 @@ public sealed class Host : IPerson, IDisposable
         if (BigWork.Named(request) is { } named) return (named.Length == 0 ? LastFailed : BigWork.MeansTheLast(named) ? _last : named, Sure.Said);
         if (!CanDoBig) return null;
         // "The second one" right after Claude asked which: a plain command is one all the same.
-        if (_isSure && _before is { } before && (before.What.Answer.TrimEnd().EndsWith('?') || before.What.Answer == BrokenOff) && DateTime.Now - before.At < TimeSpan.FromMinutes(5) && BigWork.Answers(request)) return (request, Sure.Answers);
+        if (_isSure && Open is not null && BigWork.Answers(request)) return (request, Sure.Answers);
         // What Claude just made is still in front, and this is about it.
         if (_isSure && _made is { } made && DateTime.Now - made.At < TimeSpan.FromMinutes(5) && BigWork.GoesOn(request) && Grammar.Parse(request) is null && Desktop.FrontWindow()?.Handle == made.Window) return (request, Sure.Answers);
         return _isSure && BigWork.Looks(request) ? (request, Sure.Looks) : null;

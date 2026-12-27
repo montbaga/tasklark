@@ -164,6 +164,7 @@ Most of the time there is only the bird. Call it, and a small panel opens at the
 | "twelve plus thirty" | While it's awake, you can leave out the name. |
 | "stop" | It stops at once. <kbd>Esc</kbd> does the same. |
 | "Taski, no, open Paint" | It drops what it's doing and opens Paint. |
+| "do that again" | It repeats your last request. |
 | "yes" or "no" | Answers its question. While the PC plays sound, say "Taski, yes", so that a film can't answer for you. |
 | "go to sleep" | It waits for its name again. |
 | "Taski, what did you hear?" | It shows your last six sentences and what it did with them. They aren't saved, unless you turn that on for the history. |
@@ -215,7 +216,7 @@ Before Tasklark sends, deletes, buys or installs something, it asks. Say "yes" o
 
 These rules catch a lot, but not everything. A button can do more than its label says, so stay near when the work matters. If you want no questions at all, choose **Settings > Actions > Never ask**. Then a misheard word can do harm.
 
-Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. If you'd like to see later why something went wrong, turn on **Settings > History > Keep what I asked for too**. Your requests then stay in the history as well.
+Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. Your own words are kept only if you turn on **Settings > History > Keep what I asked for too**.
 
 Tasklark sends no usage data. It goes online only for the files you download, the websites you ask for, and big jobs. A question about the weather, the news or the world opens a web search with your words.
 
@@ -356,8 +357,20 @@ With **Never ask** it goes on until it's done or you say "stop". It doesn't ask 
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Keep a history | On, for 30 days | What Tasklark did, on this PC only. **Clear** empties it. |
-| Keep what I asked for too | Off | Your requests in your own words, with what came of them. |
+| Keep a history | On, for 30 days | What Tasklark did, on this PC only. **Clear the history** empties it. |
+| Keep what I asked for too | Off | Your requests in your own words. You can then search for them, and **Run again** repeats one. |
+
+Each line says what became of it:
+
+| Mark | Meaning |
+| --- | --- |
+| Worked | It was done. |
+| Didn't work, Not done | It failed, or it wasn't allowed. The reason stands next to it. |
+| Stopped | You broke it off, or said no to a question. |
+| Corrected | You said "no, …" or "I meant …" right after it. |
+| Undone | You took it back with "undo that" or the **Undo** button. |
+
+The search looks through all of this, so "undone" or "Chrome" finds the lines that say so. The file is `%LOCALAPPDATA%\Tasklark\history.jsonl`, with one line for each request and each step.
 
 **In the settings file only**
 

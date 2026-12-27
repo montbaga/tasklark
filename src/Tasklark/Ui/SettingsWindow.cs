@@ -44,7 +44,10 @@ public sealed class SettingsWindow : Window
 
     public void Open(string page)
     {
-        _pages.SelectedItem = _pages.Items.OfType<ListBoxItem>().First(i => (string)i.Tag == page);
+        _search = "";
+        var item = _pages.Items.OfType<ListBoxItem>().First(i => (string)i.Tag == page);
+        // Much may have happened since this page was drawn.
+        if (_pages.SelectedItem == item) Draw(); else _pages.SelectedItem = item;
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
@@ -55,7 +58,7 @@ public sealed class SettingsWindow : Window
     {
         foreach (var (color, parts) in new[]
         {
-            ("Accent", "CheckBoxCheckBackgroundFillChecked CheckBoxCheckBackgroundStrokeChecked CheckBoxCheckBackgroundStrokeCheckedPointerOver RadioButtonOuterEllipseCheckedFill RadioButtonOuterEllipseCheckedStroke RadioButtonOuterEllipseCheckedStrokePointerOver ComboBoxItemPillFillBrush TextControlElevationBorderFocusedBrush ProgressBarForeground AccentButtonBackground AccentButtonBorderBrush"),
+            ("Accent", "CheckBoxCheckBackgroundFillChecked CheckBoxCheckBackgroundStrokeChecked CheckBoxCheckBackgroundStrokeCheckedPointerOver RadioButtonOuterEllipseCheckedFill RadioButtonOuterEllipseCheckedStroke RadioButtonOuterEllipseCheckedStrokePointerOver ComboBoxItemPillFillBrush TextControlElevationBorderFocusedBrush TextControlBorderBrushFocused ProgressBarForeground AccentButtonBackground AccentButtonBorderBrush"),
             ("AccentHover", "CheckBoxCheckBackgroundFillCheckedPointerOver CheckBoxCheckBackgroundFillCheckedPressed CheckBoxCheckBackgroundStrokeCheckedPressed RadioButtonCheckOuterEllipseCheckedFillPointerOver RadioButtonCheckOuterEllipseCheckedFillPressed RadioButtonCheckOuterEllipseCheckedStrokePressed AccentButtonBackgroundPointerOver AccentButtonBackgroundPressed AccentButtonBorderBrushPointerOver AccentButtonBorderBrushPressed"),
             ("OnAccent", "AccentButtonForeground AccentButtonForegroundPointerOver AccentButtonForegroundPressed"),
         })
@@ -129,12 +132,12 @@ public sealed class SettingsWindow : Window
         if (about is not null) Note(about, 6);
     }
 
-    private void Head(string text) =>
-        AutomationProperties.SetHeadingLevel(Add(new TextBlock { Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold }, 26), AutomationHeadingLevel.Level2);
+    private void Head(string text, Panel? to = null) =>
+        AutomationProperties.SetHeadingLevel(Add(new TextBlock { Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold }, 26, to), AutomationHeadingLevel.Level2);
 
-    private TextBlock Note(string text, double top = 4, bool bad = false)
+    private TextBlock Note(string text, double top = 4, bool bad = false, Panel? to = null)
     {
-        var note = Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13.5, LineHeight = 20 }, top);
+        var note = Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13.5, LineHeight = 20 }, top, to);
         note.SetResourceReference(TextBlock.ForegroundProperty, bad ? "Bad" : "InkSoft");
         return note;
     }
@@ -551,37 +554,77 @@ public sealed class SettingsWindow : Window
         row.Children.Add(field);
     }
 
+    /// <summary>What was typed into the search of the history. Drawing the page anew keeps it.</summary>
+    private string _search = "";
+    /// <summary>More rows than anybody reads, and each letter of a search draws them anew.</summary>
+    private const int Rows = 150;
+
     private void HistoryPage()
     {
         Title_("History", "What Tasklark did, kept on this PC only. Text it typed is not kept.");
         Toggle("KeepHistory", "Keep a history", S.KeepHistory, on => S.KeepHistory = on, $"For {S.HistoryDays} days.");
-        Toggle("KeepRequests", "Keep what I asked for too", S.KeepRequests, on => S.KeepRequests = on, "In your own words, with what came of it. It helps to find out why something went wrong.");
+        Toggle("KeepRequests", "Keep what I asked for too", S.KeepRequests, on => S.KeepRequests = on, "In your own words, with what came of it. Then you can search for them here and run them again.");
         var all = _host.History.Read();
         if (all.Count == 0) { Note("Nothing yet.", 20); return; }
-        Press("Clear", () => { _host.History.Clear(); Draw(); });
-        foreach (var day in all.Take(300).GroupBy(e => e.Time.Date))
+        Press("Clear the history", () => { _host.History.Clear(); Draw(); });
+
+        // Holds the page at its full width, however little a search finds.
+        Add(new Border { Width = 600 });
+        var field = Add(new Grid(), 22);
+        var box = new TextBox { Name = "SearchHistory", Text = _search };
+        AutomationProperties.SetName(box, "Search the history");
+        var hint = new TextBlock { Text = "Search, for example \u201CChrome\u201D or \u201Cundone\u201D", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 4) };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
+        field.Children.Add(box);
+        field.Children.Add(hint);
+        var list = Add(new StackPanel());
+        void Fill()
         {
-            Head(day.Key == DateTime.Today ? "Today" : day.Key == DateTime.Today.AddDays(-1) ? "Yesterday" : day.Key.ToString("D"));
-            foreach (var entry in day)
+            hint.Visibility = _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            list.Children.Clear();
+            var found = all.Where(e => e.Has(_search)).ToList();
+            if (found.Count == 0) Note("Nothing like that here.", 16, to: list);
+            foreach (var day in found.Take(Rows).GroupBy(e => e.Time.Date))
             {
-                var row = Add(new DockPanel(), 6);
-                TextBlock Cell(string text, double width, bool soft)
-                {
-                    var cell = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
-                    if (width > 0) cell.Width = width;
-                    if (soft) cell.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
-                    row.Children.Add(cell);
-                    return cell;
-                }
-                Cell(entry.Time.ToString("t"), 76, true);
-                if (entry.Said is { } said)
-                {
-                    Cell($"\u201C{said}\u201D" + (entry.Agent is null ? "" : $", by {entry.Agent}") + (entry.Note is { } came ? $": {came}" : ""), 0, false).FontWeight = FontWeights.SemiBold;
-                    continue;
-                }
-                Cell(entry.App, 150, true).Margin = new Thickness(0, 0, 12, 0);
-                Cell(entry.Step + (entry.Agent is null ? "" : $", for {entry.Agent}") + (entry.Ok ? "" : entry.Note is { } note ? $" (not done: {note})" : " (did not work)"), 0, false);
+                Head(day.Key == DateTime.Today ? "Today" : day.Key == DateTime.Today.AddDays(-1) ? "Yesterday" : day.Key.ToString("D"), list);
+                foreach (var entry in day) Row(entry, list);
             }
+            if (found.Count > Rows) Note($"These are the newest {Rows} of {found.Count}. Search for the others.", 16, to: list);
         }
+        box.TextChanged += (_, _) => { _search = box.Text; Fill(); };
+        Fill();
+    }
+
+    /// <summary>One line of the history: when, what, and what became of it.</summary>
+    private void Row(HistoryEntry entry, Panel list)
+    {
+        var row = Add(new DockPanel(), entry.Said is null ? 6 : 12, list);
+        TextBlock Cell(string text, double width, string ink, Dock side = Dock.Left)
+        {
+            var cell = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+            if (width > 0) cell.Width = width;
+            cell.SetResourceReference(TextBlock.ForegroundProperty, ink);
+            DockPanel.SetDock(cell, side);
+            row.Children.Add(cell);
+            return cell;
+        }
+        Cell(entry.Time.ToString("t"), 76, "InkSoft");
+        Cell(entry.Result, 88, entry.Fate == Fate.Worked ? "InkSoft" : entry.Fate == Fate.Failed ? "Bad" : "Ink", Dock.Right).Margin = new Thickness(12, 0, 0, 0);
+        if (entry.Said is not { } said)
+        {
+            Cell(entry.App, 130, "InkSoft").Margin = new Thickness(0, 0, 12, 0);
+            Cell(entry.Step + (entry.Agent is null ? "" : $", for {entry.Agent}") + (entry.Ok || entry.Note is not { } note ? "" : $" ({note})"), 0, "Ink");
+            return;
+        }
+        var again = new Button { Content = "Run again", FontSize = 12.5, Padding = new Thickness(10, 3, 10, 4), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, -4, 0, 0) };
+        AutomationProperties.SetName(again, $"Run again: {said}");
+        again.Click += (_, _) => _host.RunAgain(said, entry.Agent is not null);
+        DockPanel.SetDock(again, Dock.Right);
+        row.Children.Add(again);
+        var asked = Cell("", 0, "Ink");
+        asked.Inlines.Add(new System.Windows.Documents.Run($"\u201C{said}\u201D") { FontWeight = FontWeights.SemiBold });
+        if (entry.Agent is { } who) asked.Inlines.Add($", by {who}");
+        // The mark says as much.
+        if (entry.Note is { } came and not ("Done." or "Stopped.")) asked.Inlines.Add($" {came}");
     }
 }

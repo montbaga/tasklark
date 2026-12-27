@@ -278,7 +278,7 @@ public sealed class VoiceControl(Host host) : IDisposable
         {
             if (SpeechGate.IsStop(rest ?? text)) host.Stop();
             // "Taski, no…": it stops, and what comes next is what to do instead.
-            else if ((rest is not null || called) && SpeechGate.Answer(rest ?? text) == false) { _calledAt = DateTime.Now; host.Stop(); }
+            else if ((rest is not null || called) && SpeechGate.Answer(rest ?? text) == false) { _calledAt = DateTime.Now; host.No(); }
             // "Taski, no, the other one": what is new takes the place of what it does now.
             else if ((rest is { Length: > 0 } || (called && rest is null)) && !SpeechGate.IsFiller(rest ?? text)) { _calledAt = default; host.Instead((rest ?? text).TrimEnd('.')); }
             // "Open Notepad" and, after a breath, "and then write a list".

@@ -11,7 +11,8 @@
     "scroll.start": ["scroll [up] [all the way] to the (top|start|beginning) [of (it|this|the (page|list|window))]", "scroll all the way up", "(go|jump|move|get|come|take me) [back|all the way] [up] to [the] top [of (it|this|the (page|list|window|document))]", "back to [the] top [of the (page|list)]", "top of the page", "go all the way up"],
     "scroll.down.count": ["scroll [down] [by] {n} [times|time|pages|page|steps]"],
     "scroll.up.count": ["scroll up [by] {n} [times|time|pages|page|steps]"],
-    "again": ["again", "once more", "more", "[a (bit|little)] more", "one more [time]", "do (it|that) again", "continue", "keep going"],
+    "again": ["again", "once more", "more", "[a (bit|little)] more", "one more [time]", "continue", "keep going"],
+    "again.all": ["(do|try) (it|that|this|the same [thing]) (again|once more|one more time)", "run (it|that|this) (again|once more|one more time)", "repeat (it|that|this) [again|once more|one more time]", "repeat [the|my] (last|previous) (one|command|request|thing)", "(do|run) [the|my] (last|previous) (one|command|request|thing) (again|once more|one more time)", "same (again|thing again)"],
     "stop": ["stop [it|that|now|everything]", "cancel [it|that]", "wait", "hold on", "enough", "never mind", "nevermind", "forget (it|that)", "abort", "halt"],
 
     "key.new_tab": ["[open|make|start|give me|add|create] (a [new]|another [new]|new|one more [new]|an extra|a second|a blank|an empty) tab", "open tab"],
