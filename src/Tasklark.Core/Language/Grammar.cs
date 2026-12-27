@@ -89,7 +89,8 @@ public abstract record Command
     public sealed record Point(string Target) : Command;
     /// <summary>"Click this", "what does this do?": whatever is under the mouse.</summary>
     public sealed record UnderMouse(bool Click) : Command;
-    public sealed record Repeat : Command;
+    /// <summary>"More" goes on scrolling. `All`, "do that again", is the whole request before.</summary>
+    public sealed record Repeat(bool All = false) : Command;
     public sealed record Stop : Command;
     public sealed record Place(WindowPlace Where) : Command;
     /// <summary>`Amount`: seconds for a place in what plays, percent for the volume.</summary>
@@ -283,7 +284,7 @@ public static class Grammar
         switch (family)
         {
             case "scroll": return [ScrollOf(detail, said["n"])];
-            case "again": return [new Command.Repeat()];
+            case "again": return [new Command.Repeat(detail == "all")];
             case "stop": return [new Command.Stop()];
             case "key": return [new Command.Shortcut(detail)];
             case "find": return [new Command.Find(Text.Unquoted(said["text"]))];
@@ -415,7 +416,7 @@ public static class Clauses
     private static bool IsWholeCommand(string rest)
     {
         var end = Joints(rest).Select(j => j.At).Where(at => at > 0).DefaultIfEmpty(rest.Length).First();
-        return Lexicon.Understand(Phrasing.WithoutEnding(rest[..end])) is not null and not { Intent: "again" or "stop" or "this.click" };
+        return Lexicon.Understand(Phrasing.WithoutEnding(rest[..end])) is not null and not { Intent: "again" or "again.all" or "stop" or "this.click" };
     }
 
     private static readonly Regex AfterWords = new(
@@ -440,6 +441,31 @@ public static class Corrections
 
     /// <summary>"You made it full screen, can you undo that?": what happened, and then the request.</summary>
     private static readonly Regex Telling = new(@"^(?:no\W+)?(?:you|that|it) (?:just )?(?:made|moved|closed|opened|clicked|changed|resized|did|was|went) [^,.;!]{2,60}[,.;!]\s*(?=\S)", RegexOptions.IgnoreCase);
+
+    private const RegexOptions Plain = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private static readonly Regex No = new(@"^\W*(?:(?:no|nope|nah|wrong|nahi|nahin|\u0928\u0939\u0940\u0902)\b(?<pause>\W*))+(?:(?:wait|sorry|actually)\b\W*)*(?<rest>\S.*)$", Plain);
+    private static readonly Regex Wrong = new(@"^\W*(?:(?:no|sorry|wait)\W+)*(?:that(?:'s| is| was) (?:wrong|not (?:it|right|what i (?:said|meant|mean|wanted|asked(?: for)?)))|not (?:that|this)(?: one)?|(?:i|we) (?:said|meant|mean))\b\W*(?<rest>\w.*)$", Plain);
+    private static readonly Regex Instead = new(@"^(?<rest>\w+(?:\W+\w+){1,5}?)\W+instead\W*$", Plain);
+    /// <summary>"No, thanks", "no, that's fine": all is well.</summary>
+    private static readonly Regex Closes = new(@"^(?:thanks?|thank|nothing|never|don't|do not|leave|keep|it's|it is|that's|that is|that was|i'm|i am|not now|problem|worries)\b", Plain);
+
+    /// <summary>
+    /// "No, open Edge", "I meant Edge", "open Edge instead": the request before was understood wrongly. This is
+    /// what is asked for now, without the words that say so; null when nothing is corrected.
+    /// </summary>
+    public static string? Begins(string text)
+    {
+        text = text.Replace('\u2019', '\'').Trim();
+        if (Wrong.Match(text) is { Success: true } wrong) return wrong.Groups["rest"].Value;
+        // In "type call me instead" the word is part of the text.
+        if (Instead.Match(text) is { Success: true } other && Grammar.Parse(other.Groups["rest"].Value) is not null && !Text.Words(text).Any(w => Lexicon.All.Any(l => l.TypingWords.Contains(w)))) return other.Groups["rest"].Value;
+        if (No.Match(text) is not { Success: true } no) return null;
+        var rest = no.Groups["rest"].Value;
+        // "No more tabs" is one thought; with a pause, or a request after it, the "no" stands alone.
+        return !Closes.IsMatch(rest) && (no.Groups["pause"].Captures.Any(p => p.Value.Trim().Length > 0) || Text.Words(rest) is ["the", _, ..] || IsRequest(rest)) ? rest : null;
+    }
+
+    private static bool IsRequest(string text) => Text.Words(text) is [var first, _, ..] && Lexicon.IsVerb(first) || Grammar.Parse(text) is not null || Hindi.IsRequest(text);
 
     public static string Apply(string text)
     {

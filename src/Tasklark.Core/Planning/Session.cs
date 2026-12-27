@@ -44,7 +44,15 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     private readonly SemaphoreSlim _one = new(1, 1);
     private readonly Lock _gate = new();
     private TaskCompletionSource? _pause;
-    private (Step Step, WindowInfo Window)? _undoable;
+    private (Step Step, WindowInfo Window, long Run)? _undoable;
+    /// <summary>The number of the request that runs now or ran last: the time it began.</summary>
+    private long _run;
+    /// <summary>When the last request was over, as long as it can still be called wrong.</summary>
+    private DateTime? _over;
+    /// <summary>"Undo that" is what is being done.</summary>
+    private bool _takesBack;
+    /// <summary>What Ctrl+Z would take back, or the window going back to its place. It outlasts a question or some scrolling.</summary>
+    private (Step Step, nint Window, long Run)? _left;
     private readonly HashSet<string> _onceAllowed = [];
     private readonly Recall _recall = new();
     private string? _request;
@@ -95,6 +103,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         IsRunning = true;
         _request = request;
         _undoable = null;
+        var run = _run = NextRun();
+        var takesBack = _takesBack = Grammar.Parse(request) is [Command.Shortcut { Name: "undo" }];
         _onceAllowed.Clear();
         Outcome outcome;
         try { outcome = await Work(request, ct); }
@@ -107,14 +117,24 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         }
         finally
         {
-            IsRunning = false;
+            IsRunning = _takesBack = false;
             _request = null;
             lock (_gate) { _pause?.TrySetResult(); _pause = null; }
             _one.Release();
         }
-        history.Asked(request, outcome);
+        history.Asked(request, outcome, run: run);
+        _over = takesBack ? null : DateTime.Now;
         Happened?.Invoke(new SessionEvent.Ended(outcome));
         return outcome;
+    }
+
+    private long NextRun() => Math.Max(DateTime.Now.Ticks, _run + 1);
+
+    /// <summary>The person says that the last request went wrong, and what was meant.</summary>
+    public void Correct()
+    {
+        if (_over is { } at && DateTime.Now - at < TimeSpan.FromMinutes(2)) history.Mark(_run, Fate.Corrected);
+        _over = null;
     }
 
     // A big job ----------------------------------------------------------------------
@@ -135,6 +155,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         var job = CancellationTokenSource.CreateLinkedTokenSource(ct);
         IsRunning = true;
         _undoable = null;
+        var run = _run = NextRun();
         _job = job;
         Happened?.Invoke(new SessionEvent.Started(request, desktop.FrontWindow(), true));
         Outcome outcome;
@@ -158,7 +179,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             lock (_gate) { _pause?.TrySetResult(); _pause = null; }
             _one.Release();
         }
-        history.Asked(request, outcome, byClaude);
+        history.Asked(request, outcome, byClaude, run);
+        _over = DateTime.Now;
         Happened?.Invoke(new SessionEvent.Ended(outcome));
         return outcome;
     }
@@ -358,13 +380,30 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         try
         {
             var result = await desktop.PerformAsync(step, screen, ct);
-            history.Add(step, step.ActsInApp ? screen.Window.AppName : "Windows", agent, result.Ok, result.Problem);
+            var run = agent is null || IsJob ? _run : 0;
+            history.Add(step, step.ActsInApp ? screen.Window.AppName : "Windows", agent, result.Ok, result.Problem, run);
             Happened?.Invoke(new SessionEvent.StepDone(step, result.Ok));
             if (!result.Ok) return (false, result.Problem, null);
-            _undoable = step is Step.Type or Step.Edit or Step.Click { Element.IsSwitch: true } or Step.Place ? (step, screen.Window) : null;
+            _undoable = step is Step.Type or Step.Edit or Step.Click { Element.IsSwitch: true } or Step.Place ? (step, screen.Window, run) : null;
+            Leave(step, screen.Window.Handle, run);
             return (true, null, await desktop.SettleAsync(screen.Window, step, ct));
         }
         finally { IsActing = false; }
+    }
+
+    /// <summary>The keys that change a text, and that Ctrl+Z takes back.</summary>
+    private static readonly HashSet<string> Edits = ["Ctrl+B", "Ctrl+I", "Ctrl+U", "Ctrl+V", "Ctrl+X", "Backspace", "Delete"];
+
+    /// <summary>Notes what a step leaves behind, or, for "undo that", marks the request whose work is gone now.</summary>
+    private void Leave(Step step, nint window, long run)
+    {
+        if (_takesBack)
+        {
+            if (_left is { } left && left.Window == window && left.Step is Step.Place == step is Step.Place) history.Mark(left.Run, Fate.Undone);
+            _left = null;
+        }
+        else if (step is Step.Type or Step.Edit or Step.Place || step is Step.Press press && Edits.Contains(press.Keys.Display)) _left = (step, window, run);
+        else if (step.ActsInApp && step is not (Step.Scroll or Step.Look or Step.Point)) _left = null;
     }
 
     private (string Text, DateTime At)? _question;
@@ -400,7 +439,10 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                 _ => new Step.Press(new KeyCombo(true, false, false, false, "z")),
             };
             IsActing = true;
-            return (await desktop.PerformAsync(step, screen, ct)).Ok;
+            if (!(await desktop.PerformAsync(step, screen, ct)).Ok) return false;
+            history.Mark(last.Run, Fate.Undone);
+            (_left, _over) = (null, null);
+            return true;
         }
         finally { IsActing = false; _one.Release(); }
     }
@@ -457,7 +499,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             var window = screen.Window;
             if (AgentRefusal(agent, step, window, own) is { } refusal)
             {
-                history.Add(step, step.ActsInApp ? window.AppName : "Windows", agent, false, refusal);
+                history.Add(step, step.ActsInApp ? window.AppName : "Windows", agent, false, refusal, own ? _run : 0);
                 return StepResult.Failed(refusal);
             }
             if (!own) Happened?.Invoke(new SessionEvent.Started($"{agent}: {step.Title}", window));
@@ -524,7 +566,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
 
         StepResult Declined(Step s)
         {
-            history.Add(s, s.ActsInApp ? screen.Window.AppName : "Windows", agent, false, "You said no.");
+            history.Add(s, s.ActsInApp ? screen.Window.AppName : "Windows", agent, false, "You said no.", own ? _run : 0);
             if (own) Happened?.Invoke(new SessionEvent.StepDone(s, false));
             return Ended(StepResult.Failed("The person said no to this step. Leave it, and tell them what you wanted to do."), s);
         }
@@ -562,7 +604,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         var look = new Step.Look();
         if (AgentRefusal(agent, look, window, own) is { } refusal)
         {
-            history.Add(look, window.AppName, agent, false, refusal);
+            history.Add(look, window.AppName, agent, false, refusal, own ? _run : 0);
             return refusal;
         }
         var app = Settings.KeyOf(window);
@@ -576,7 +618,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             var answer = await person.AllowAppAsync(window, look, agent, both.Token);
             if (answer == AppAnswer.Always) settings.Allow(window);
             var isIn = answer is AppAnswer.Once or AppAnswer.Always;
-            history.Add(look, window.AppName, agent, isIn, isIn ? null : "You said no.");
+            history.Add(look, window.AppName, agent, isIn, isIn ? null : "You said no.", _run);
             if (!isIn) return $"The person does not let you into {window.AppName}.";
             lock (_gate) _agentApps.Add($"{session}|{app}");
             return null;

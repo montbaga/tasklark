@@ -128,12 +128,44 @@ public sealed class Settings
     }
 }
 
+/// <summary>What became of a request, or of a step, in the end.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Fate>))]
+public enum Fate
+{
+    Worked,
+    Failed,
+    /// <summary>The person broke it off, or said no to a question.</summary>
+    Stopped,
+    /// <summary>"No, open Edge": it was not what the person meant.</summary>
+    Corrected,
+    /// <summary>The person had it taken back.</summary>
+    Undone,
+}
+
 public sealed record HistoryEntry(DateTime Time, string App, string Step, string? Agent, bool Ok)
 {
     /// <summary>Why it was not done, or what came of a request.</summary>
     public string? Note { get; init; }
     /// <summary>What was asked for; null for a step.</summary>
     public string? Said { get; init; }
+    /// <summary>The same number for a request and all its steps; 0 for what an agent did on its own.</summary>
+    public long Run { get; init; }
+    /// <summary>Null for a step that nobody took back, and in lines from before there were marks.</summary>
+    public Fate? Mark { get; init; }
+
+    [JsonIgnore] public Fate Fate => Mark ?? (Ok ? Fate.Worked : Fate.Failed);
+    [JsonIgnore] public string Result => Fate switch
+    {
+        Fate.Failed => Said is null && Note is not null ? "Not done" : "Didn\u2019t work",
+        var fate => fate.ToString(),
+    };
+
+    /// <summary>Whether every word of `search`, or its beginning, is in what was asked for, what was done, where, by whom, or what came of it.</summary>
+    public bool Has(string search)
+    {
+        var text = Text.Normalized($"{Said} {Step} {App} {Agent} {Note} {Result}");
+        return Text.Words(search).All(w => text.Contains(w, StringComparison.Ordinal));
+    }
 }
 
 /// <summary>What Tasklark did, on this PC only. Text typed into fields is not kept, and what was asked for only when Settings says so.</summary>
@@ -142,18 +174,65 @@ public sealed class History(Settings settings, string? path = null)
     private readonly string _path = path ?? Path.Combine(Log.Folder, "history.jsonl");
     private readonly Lock _gate = new();
 
-    public void Add(Step step, string app, string? agent, bool ok, string? note = null)
+    public void Add(Step step, string app, string? agent, bool ok, string? note = null, long run = 0)
     {
         if (!settings.KeepHistory) return;
-        var title = step is Step.Type { Empties: false } type ? $"Type {type.Text.Length} characters" + (type.Into is { } into ? $" in {into.Label}" : "") : step.Title;
-        Write(new(DateTime.Now, app, title, agent, ok) { Note = note });
+        var title = step switch
+        {
+            Step.Type { Empties: false } type => $"Type {type.Text.Length} characters" + (type.Into is { } into ? $" in {into.Label}" : ""),
+            Step.Edit edit => $"Change text in {edit.In.Label}",
+            _ => step.Title,
+        };
+        Write(new(DateTime.Now, app, title, agent, ok) { Note = note, Run = run });
     }
 
     /// <summary>A request, once it is over: its steps stand before it.</summary>
-    public void Asked(string said, Outcome outcome, bool byClaude = false)
+    public void Asked(string said, Outcome outcome, bool byClaude = false, long run = 0)
     {
         if (!settings.KeepHistory || !settings.KeepRequests) return;
-        Write(new(DateTime.Now, "", byClaude ? "Big job" : "Request", byClaude ? "Claude" : null, outcome.Kind is not (OutcomeKind.Failed or OutcomeKind.Stopped)) { Said = said, Note = outcome.Message.Length > 0 ? Text.OneLine(outcome.Message, 200) : null });
+        // Not Claude after all, and it is about to be tried on this PC: that is what counts.
+        if (outcome is { Kind: OutcomeKind.Stopped, Message: "" }) return;
+        var fate = outcome.Kind switch
+        {
+            OutcomeKind.Done or OutcomeKind.Answered or OutcomeKind.Shown => Fate.Worked,
+            OutcomeKind.Stopped => Fate.Stopped,
+            _ => Fate.Failed,
+        };
+        Write(new(DateTime.Now, "", byClaude ? "Big job" : "Request", byClaude ? "Claude" : null, fate == Fate.Worked) { Said = said, Note = outcome.Message.Length > 0 ? Text.OneLine(outcome.Message, 200) : null, Run = run, Mark = fate });
+    }
+
+    /// <summary>It turned out otherwise: the request, where it is kept, and the last thing that was done for it get this mark.</summary>
+    public void Mark(long run, Fate fate)
+    {
+        if (run == 0 || !settings.KeepHistory) return;
+        try
+        {
+            lock (_gate)
+            {
+                if (!File.Exists(_path)) return;
+                var lines = File.ReadAllLines(_path);
+                var (request, step) = (false, false);
+                for (var i = lines.Length - 1; i >= 0 && !(request && step); i--)
+                {
+                    if (Parse(lines[i]) is not { } entry) continue;
+                    // The number is the time it began, and nothing before that is part of it.
+                    if (entry.Time.Ticks < run) break;
+                    if (entry.Run != run || (entry.Said is null ? step || !entry.Ok : request)) continue;
+                    if (entry.Said is null) step = true; else request = true;
+                    lines[i] = JsonSerializer.Serialize(entry with { Mark = fate });
+                }
+                if (request || step) Replace(lines);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("history", "no mark: " + e.GetType().Name); }
+    }
+
+    /// <summary>All at once, so that a crash half way loses nothing.</summary>
+    private void Replace(IEnumerable<string> lines)
+    {
+        var draft = _path + ".new";
+        File.WriteAllLines(draft, lines);
+        File.Move(draft, _path, true);
     }
 
     private void Write(HistoryEntry entry)
@@ -173,7 +252,7 @@ public sealed class History(Settings settings, string? path = null)
             var oldest = DateTime.Now.AddDays(-settings.HistoryDays);
             var all = File.ReadAllLines(_path).Select(Parse).OfType<HistoryEntry>().ToList();
             var kept = all.Where(e => e.Time >= oldest).ToList();
-            if (kept.Count < all.Count) File.WriteAllLines(_path, kept.Select(e => JsonSerializer.Serialize(e)));
+            if (kept.Count < all.Count) Replace(kept.Select(e => JsonSerializer.Serialize(e)));
             kept.Reverse();
             return kept;
         }
