@@ -14,7 +14,9 @@
 
 <p align="center">Made by <a href="#who-makes-it">Monty Bagati</a></p>
 
-<p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
+https://github.com/user-attachments/assets/723d746c-7c4d-4a40-99e5-a3d705a34437
+
+<p align="center">Filmed in one go on a normal Windows 11 PC, at real speed. The speaker is a computer voice. Turn the sound on to hear it.</p>
 
 Tasklark is a small bird in the corner of your screen, and Taski is what you call it. Say "Hey Taski" and what you want. It opens the program or website, clicks the buttons, types the text and tells you when it's done.
 
@@ -67,6 +69,8 @@ There's no installer. Tasklark is a folder, and you keep it wherever you like.
 1. Say "Hey Taski, open Calculator".
 2. Go on without the name: "twelve plus thirty", then "close it".
 3. Say "stop" whenever you want it to stop.
+
+<p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
 
 After half a minute of silence, it waits for its name again. To have the bird there every day, turn on **Settings > General > Start with Windows**. Otherwise double-click `Tasklark.exe` when you need it.
 
