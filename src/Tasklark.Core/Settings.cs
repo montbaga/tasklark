@@ -45,6 +45,8 @@ public sealed class Settings
     /// <summary>Never opened, clicked or typed in, whatever the policy.</summary>
     public List<string> BlockedApps { get; set; } = [];
     public bool AskBeforeOpening { get; set; }
+    /// <summary>The app in which the last chat was opened by name: "message Alex" looks there first.</summary>
+    public string? ChatApp { get; set; }
 
     public string AskHotKey { get; set; } = "ctrl+alt+space";
     public string TalkHotKey { get; set; } = "ctrl+shift+space";

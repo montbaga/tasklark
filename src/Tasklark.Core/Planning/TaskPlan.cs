@@ -33,9 +33,20 @@ public abstract record Move
 }
 
 /// <summary>What the requests of one sitting pass on to the next: "more", "give it a star".</summary>
-public sealed class Recall
+public sealed class Recall(Settings? settings = null)
 {
     public Command.Scroll? Scroll { get; set; }
+    /// <summary>The app in which the last chat was opened. The next one is likely there too.</summary>
+    public string? ChatApp
+    {
+        get => settings?.ChatApp;
+        set
+        {
+            if (settings is null || settings.ChatApp == value) return;
+            settings.ChatApp = value;
+            settings.Save();
+        }
+    }
     /// <summary>The row, file or mail that was opened last.</summary>
     public string? Thing { get; set; }
     /// <summary>What was typed last, and into which field of which app, as long as nothing else was done since.</summary>
@@ -941,9 +952,9 @@ public sealed class TaskPlan
     private readonly HashSet<nint> _chats = [];
 
     /// <summary>To where the people are: the direct messages of this app, or a chat app that is open behind the one in front.</summary>
-    private Move? ToChats(Job job, List<Element> usable, ScreenState screen)
+    private Move? ToChats(Job job, string who, List<Element> usable, ScreenState screen)
     {
-        if (IsChatApp(screen.Window) && !job.HasOpenedAbout && usable.Where(e => e is { Enabled: true, InPage: true, Selected: false } && Text.Normalized(e.Label) is "direct messages" or "dms").MinBy(e => e.Bounds.X) is { } entry)
+        if (IsChatApp(screen.Window) && !job.HasOpenedAbout && ChatsEntry(usable) is { } entry)
         {
             job.HasOpenedAbout = true;
             job.Aside++;
@@ -951,24 +962,36 @@ public sealed class TaskPlan
         }
         // From one chat app to the next only when the first was not the one in front to begin with.
         if (IsChatApp(screen.Window) && !_chats.Contains(screen.Window.Handle)) return null;
-        var next = _desktop.Windows().FirstOrDefault(w => IsChatApp(w) && w.Handle != screen.Window.Handle && !_chats.Contains(w.Handle));
-        next ??= new[] { "Discord", "Slack", "WhatsApp", "Microsoft Teams", "Telegram", "Signal" }.Select(_desktop.WindowOf).FirstOrDefault(w => w is not null && IsChatApp(w) && !_chats.Contains(w.Handle));
+        // The one that shows them already, then the one of the last chat, then what is open, then what is minimised.
+        var open = _desktop.Windows().Concat(new[] { "Discord", "Slack", "WhatsApp", "Microsoft Teams", "Telegram", "Signal" }.Select(_desktop.WindowOf).OfType<WindowInfo>())
+            .Where(w => IsChatApp(w) && w.Handle != screen.Window.Handle && !_chats.Contains(w.Handle)).ToList();
+        var name = Text.Words(who);
+        var next = open.FirstOrDefault(w => name.Count > 0 && Text.Words(w.Title) is var title && name.All(title.Contains))
+            ?? open.FirstOrDefault(w => w.AppName == _recall.ChatApp) ?? open.FirstOrDefault();
         if (next is null) return null;
         _chats.Add(next.Handle);
         job.HasOpenedAbout = false;
         return ToWindow(next);
     }
 
+    /// <summary>The icon that leads to the direct messages. A wide one of that name is the heading over them, which folds them away.</summary>
+    private static Element? ChatsEntry(List<Element> usable) => usable.Where(e => e is { Enabled: true, InPage: true, Selected: false }
+        && e.Bounds.Width <= e.Bounds.Height * 1.6 && Text.Normalized(e.Label) is "direct messages" or "dms").MinBy(e => e.Bounds.X);
+
     /// <summary>"Message Alex": opens the chat and writes nothing. When several people may be meant, they are shown.</summary>
     private async Task<Move> ChatAsync(Job job, string who, List<Element> usable, ScreenState screen)
     {
         // Somebody's name in an editor is no chat, when there is an app for those.
-        if (!IsChatApp(screen.Window) && !_isBrowser && ToChats(job, usable, screen) is { } there) return there;
+        if (!IsChatApp(screen.Window) && !_isBrowser && ToChats(job, who, usable, screen) is { } there) return there;
         var people = InSight.People(usable.Where(e => e.Enabled && (e.InPage || !_isBrowser) && e.Role is not ("edit" or "document" or "text" or "menu item")), who);
+        // On a server the names are those of its members, one's own too. The chats are a click away.
+        if (!people.Any(InSight.IsChat) && usable.Any(e => e.InPage && InSight.IsChannel(e)) && ToChats(job, who, usable, screen) is { } back) return back;
         var isRead = people.Count > 0;
-        if (!isRead) people = InSight.People(InSight.Names(await _desktop.ReadPictureAsync(screen.Window)).Select(Written), who);
-        if (people.Count == 0 && ToChats(job, usable, screen) is { } way) return way;
+        // In an app that was only looked into on the way, a name in the picture is as likely the writer of some message.
+        if (!isRead && !_chats.Contains(screen.Window.Handle)) people = InSight.People(InSight.Names(await _desktop.ReadPictureAsync(screen.Window)).Select(Written), who);
+        if (people.Count == 0 && ToChats(job, who, usable, screen) is { } way) return way;
         job.IsOver = true;
+        if (people.Count == 1 && IsChatApp(screen.Window)) _recall.ChatApp = screen.Window.AppName;
         return people switch
         {
             [] => new Move.Stuck($"I don't see a chat with \u201C{Text.OneLine(who, 60)}\u201D in {screen.Window.AppName}."),

@@ -190,13 +190,56 @@ public sealed class InSightTests
     {
         Func<Element, Element> inPage = e => e with { InPage = true };
         var discord = new SimWindow("Discord", "Discord.exe", "#memes | Test - Discord");
-        discord.Add("button", "Direct Messages", w => { w.Items.RemoveAt(0); w.Add("link", "Monty Fitness (direct message)", with: inPage); }, inPage).Add("link", "memes (text channel)", with: inPage);
+        Func<Element, Element> icon = e => e with { InPage = true, Bounds = new Box(35, 60, 60, 60) };
+        // Among the members of the server is somebody of that name too: the person at the PC.
+        discord.Add("link", "Direct Messages", w => { w.Items.Clear(); w.Add("link", "Monty Fitness (direct message)", with: inPage); }, icon)
+            .Add("link", "memes (text channel)", with: inPage).Add("button", "Monty, Online", with: inPage);
         var editor = new SimWindow("Visual Studio Code", "Code.exe", "monty.md - Visual Studio Code").Add("tab", "monty.md", with: inPage).Add("button", "Add", with: inPage);
         var rig = new Rig(editor, discord);
         rig.Settings.Policy = ActingPolicy.NeverAsk;
         await rig.Run(request);
         Assert.Equal(["Direct Messages", "Monty Fitness (direct message)"], rig.Desktop.Steps.OfType<Step.Click>().Select(c => c.Element.Label));
         Assert.DoesNotContain(rig.Desktop.Steps, s => s is Step.Scroll);
+    }
+
+    [Fact]
+    public async Task TheHeadingOverTheChatsIsLeftAlone()
+    {
+        var slack = new SimWindow("Slack", "slack.exe", "general - Slack")
+            .Add("tree item", "Direct messages", with: e => e with { InPage = true, Bounds = new Box(100, 300, 240, 28) }).Add("link", "general (channel)", with: e => e with { InPage = true });
+        var rig = new Rig(slack);
+        await rig.Run("message Monty");
+        Assert.DoesNotContain(rig.Desktop.Steps, s => s is Step.Click);
+    }
+
+    /// <summary>Slack is open, Discord is behind it; in Slack there are only messages by somebody of that name.</summary>
+    [Fact]
+    public async Task WhatSomebodyWroteIsNoChatWithThem()
+    {
+        Func<Element, Element> inPage = e => e with { InPage = true };
+        var editor = new SimWindow("Visual Studio Code", "Code.exe", "notes - Visual Studio Code").Add("tab", "notes", with: inPage);
+        var slack = new SimWindow("Slack", "slack.exe", "general - Slack").Add("list item", "Monty Example: all done. 4:36 PM.", with: e => e with { InPage = true, Bounds = new Box(400, 600, 700, 80) })
+            .Add("button", "Monty Example", with: e => e with { InPage = true, Bounds = new Box(480, 605, 139, 35) }).Add("link", "Monty Example, you", with: inPage);
+        var discord = new SimWindow("Discord", "Discord.exe", "Friends - Discord").Add("link", "Monty Fitness (direct message)", with: inPage);
+        var rig = new Rig(editor, slack, discord);
+        rig.Settings.Policy = ActingPolicy.NeverAsk;
+        await rig.Run("message Monty");
+        Assert.Equal(["Monty Fitness (direct message)"], rig.Desktop.Steps.OfType<Step.Click>().Select(c => c.Element.Label));
+        // The next time it goes straight there.
+        rig.Desktop.Steps.Clear();
+        rig.Desktop.Front = editor;
+        await rig.Run("message Monty");
+        Assert.Equal("Discord", Assert.Single(rig.Desktop.Steps.OfType<Step.OpenApp>()).App.Name);
+    }
+
+    [Fact]
+    public void AnIconIsCalledByTheTextHiddenInIt()
+    {
+        // As in Discord: two things of the same size in each other, and the name in a text without a place.
+        Element Icon(int y) => new("button", "?") { Bounds = new Box(35, y, 60, 60) };
+        var rows = Rows.Named([(0, Icon(60), true), (0, Icon(60), true), (0, Icon(145), true), (0, Icon(230), true)], [], [],
+            r => r.Bounds.Y switch { 60 => ["Direct Messages"], 145 => ["Our Server", "Our Server"], _ => [] }).ToList();
+        Assert.Equal(["Direct Messages", "Our Server"], rows.Select(r => r.Row.Label));
     }
 
     [Fact]

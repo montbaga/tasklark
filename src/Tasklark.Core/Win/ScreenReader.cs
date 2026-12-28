@@ -10,6 +10,8 @@ namespace Tasklark.Win;
 public sealed class ScreenReader
 {
     private const int MaxItems = 1500;
+    // Each is a trip of its own to the other process.
+    private const int MaxAsked = 40;
 
     private static class Prop
     {
@@ -30,7 +32,7 @@ public sealed class ScreenReader
 
     private readonly CUIAutomation8 _automation = new();
     private readonly IUIAutomationCacheRequest _cache, _kinds, _raw;
-    private readonly IUIAutomationCondition _shown, _any, _aside;
+    private readonly IUIAutomationCondition _shown, _any, _aside, _text;
 
     public ScreenReader()
     {
@@ -51,6 +53,7 @@ public sealed class ScreenReader
         _kinds.AddProperty(Prop.ControlType);
         _kinds.AddProperty(Prop.ClassName);
         _any = _automation.CreateTrueCondition();
+        _text = _automation.CreatePropertyCondition(Prop.ControlType, 50020);
         _shown = _automation.CreateAndCondition(
             _automation.CreatePropertyCondition(Prop.IsControlElement, true),
             _automation.CreatePropertyCondition(Prop.IsOffscreen, false));
@@ -197,8 +200,20 @@ public sealed class ScreenReader
             }
             catch (COMException) { }
         }
-        foreach (var (at, row) in Rows.Named(nameless, texts, items).ToList().AsEnumerable().Reverse()) items.Insert(at, row);
+        var asked = 0;
+        foreach (var (at, row) in Rows.Named(nameless, texts, items, r => asked++ < MaxAsked ? TextsIn(r) : []).ToList().AsEnumerable().Reverse()) items.Insert(at, row);
         return partial;
+    }
+
+    /// <summary>The texts that belong to a control, wherever they are: Discord keeps the names of its servers in texts without a place.</summary>
+    private IReadOnlyList<string> TextsIn(Element row)
+    {
+        try
+        {
+            return row.Handle is IUIAutomationElement e && e.FindAllBuildCache(TreeScope.TreeScope_Descendants, _text, _cache) is { } found
+                ? [.. Enumerable.Range(0, Math.Min(found.Length, 4)).Select(i => Text.OneLine((found.GetElement(i).CachedName ?? "").Trim(), 100))] : [];
+        }
+        catch (COMException) { return []; }
     }
 
     /// <summary>

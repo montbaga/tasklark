@@ -79,6 +79,12 @@ public static class InSight
             && Text.Normalized(is_.Groups["name"].Value) == wanted && !is_.Groups["kind"].Value.Contains("voice", StringComparison.OrdinalIgnoreCase)).MinBy(e => e.Bounds.X);
     }
 
+    private static string KindOf(Element element) => OfKind.Match(Ahead.Replace(element.Label, "")).Groups["kind"].Value.ToLowerInvariant();
+    /// <summary>"Maria (direct message)".</summary>
+    public static bool IsChat(Element element) => KindOf(element) is var kind && (kind.EndsWith("message", StringComparison.Ordinal) || kind.EndsWith("chat", StringComparison.Ordinal));
+    /// <summary>"news (text channel)".</summary>
+    public static bool IsChannel(Element element) => KindOf(element).EndsWith("channel", StringComparison.Ordinal);
+
     private static readonly Regex Channel = new(@"^(?:(?:text )?channel (?:called |named )?(?<name>.+)|(?<name>.+?)(?: text)? channel)$", RegexOptions.CultureInvariant);
 
     /// <summary>"The birthday channel" has a name, and what has none of it is another one.</summary>
@@ -96,6 +102,8 @@ public static class InSight
 
     private static readonly Regex Behind = new(@"\s*[,(|\u2022\u00B7\r\n].*$", RegexOptions.Singleline | RegexOptions.CultureInvariant);
     private static readonly Regex OfMyself = new(@"^(?:(?:un)?mute|(?:un)?deafen|user settings|turn (?:on|off) microphone)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Written = new(@"^[^:]{1,60}: \S", RegexOptions.CultureInvariant);
+    private static readonly Regex Oneself = new(@"[,(]\s*you\b\)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly HashSet<string> Opens = ["message", "chat", "open"];
 
     /// <summary>
@@ -108,11 +116,16 @@ public static class InSight
         var found = new List<(Element Element, string Key, int Rank)>();
         var all = elements.ToList();
         var own = all.Where(e => e.Role == "button" && OfMyself.IsMatch(e.Label)).ToList();
+        var messages = all.Where(e => Written.IsMatch(Ahead.Replace(e.Label, "")) && !e.Bounds.IsEmpty).Select(e => e.Bounds).ToList();
         foreach (var element in all)
         {
+            // A name on a message is its writer, and a click on it opens a card about them.
+            if (messages.Any(m => m.Contains(element.Bounds.CenterX, element.Bounds.CenterY) && element.Bounds.Width < m.Width)) continue;
             // Beside "Mute" and "User Settings" stands the name of the person at the PC, and nobody writes to themselves.
             if (own.Any(o => o.Bounds.X >= element.Bounds.X && o.Bounds.X - element.Bounds.Right < 200 && o.Bounds.CenterY >= element.Bounds.Y && o.Bounds.CenterY < element.Bounds.Bottom)) continue;
             var label = Ahead.Replace(element.Label, "");
+            // "Maria: see you at 4" is what she wrote, to whomever, and "Maria (you)" is oneself.
+            if (Written.IsMatch(label) || Oneself.IsMatch(label)) continue;
             var words = Text.Words(label);
             if (words.Count > 1 && Opens.Contains(words[0])) words.RemoveRange(0, words.Count > 2 && words[1] is "with" ? 2 : 1);
             else if (element.Role == "button" && words.Count > 0 && Lexicon.IsVerb(words[0])) continue;

@@ -56,7 +56,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     /// <summary>What Ctrl+Z would take back, or the window going back to its place. It outlasts a question or some scrolling.</summary>
     private (Step Step, nint Window, long Run)? _left;
     private readonly HashSet<string> _onceAllowed = [];
-    private readonly Recall _recall = new();
+    private readonly Recall _recall = new(settings);
     private string? _request;
     private int _questions;
 
