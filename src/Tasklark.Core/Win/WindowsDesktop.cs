@@ -1049,14 +1049,14 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step is Step.OpenUrl { IsAwaited: true }) return FrontWindow();
         // Two pictures alike in a row: nothing moves any more.
         var limit = opens ? 6000 : 2200;
-        ulong last = 0;
+        (nint Window, int[] Cells) last = default;
         var (same, size, still) = (0, -1, 0);
         var start = clock.ElapsedMilliseconds;
         while (clock.ElapsedMilliseconds - start < limit && same < 2)
         {
             var front = FrontWindow();
-            var now = front is null ? 0 : (Fingerprint(front.Handle) ^ (ulong)front.Handle);
-            same = now == last && now != 0 ? same + 1 : 0;
+            (nint Window, int[] Cells) now = front is null ? default : (front.Handle, Looks(front.Handle));
+            same = front is not null && now.Window == last.Window && IsAlike(now.Cells, last.Cells) ? same + 1 : 0;
             last = now;
             if (step is Step.OpenUrl && front is not null)
             {
@@ -1072,25 +1072,28 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         return FrontWindow();
     }
 
-    /// <summary>A window's looks in a number. A blinking cursor is too small to count.</summary>
-    private static ulong Fingerprint(nint window)
+    /// <summary>Some apps never stand quite still: a small picture that moves is no reason to wait.</summary>
+    private static bool IsAlike(int[] now, int[] before) => now.Length == before.Length && now.Zip(before).Count(p => p.First != p.Second) <= now.Length / 100;
+
+    /// <summary>A window's looks in a few colours. A blinking cursor is too small to count.</summary>
+    private static int[] Looks(nint window)
     {
         using var picture = Capture(window);
-        if (picture is null) return 1;
+        if (picture is null) return [];
         using var small = new Bitmap(48, 32, PixelFormat.Format32bppRgb);
         using (var g = Graphics.FromImage(small))
         {
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
             g.DrawImage(picture, 0, 0, 48, 32);
         }
-        ulong hash = 14695981039346656037;
+        var cells = new int[48 * 32];
         for (var y = 0; y < 32; y++)
             for (var x = 0; x < 48; x++)
             {
                 var c = small.GetPixel(x, y);
-                hash = (hash ^ (ulong)((c.R >> 4) << 8 | (c.G >> 4) << 4 | c.B >> 4)) * 1099511628211;
+                cells[y * 48 + x] = (c.R >> 4) << 8 | (c.G >> 4) << 4 | c.B >> 4;
             }
-        return hash;
+        return cells;
     }
 
     private static Bitmap? Capture(nint window)

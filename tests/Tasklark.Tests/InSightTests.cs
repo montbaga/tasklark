@@ -106,6 +106,29 @@ public sealed class InSightTests
     [InlineData("search for rice in a pan", "rice in a pan")]
     public void WhereItIsLookedForIsNotTyped(string said, string words) => Assert.Equal(words, Job.Read(said).Words);
 
+    /// <summary>As the real Discord names its things.</summary>
+    [Theory]
+    [InlineData("open news", "unread, news (text channel)")]
+    [InlineData("go to news", "unread, news (text channel)")]
+    [InlineData("switch to the news channel", "unread, news (text channel)")]
+    [InlineData("open memes", "memes (text channel)")]
+    [InlineData("open general", "general (text channel)")]
+    [InlineData("go to the general channel", "general (text channel)")]
+    [InlineData("join the General voice channel", "General (voice channel)")]
+    [InlineData("message Maria", "2 mentions, Maria (direct message)")]
+    public async Task AChannelInFrontGoesBeforeAnApp(string request, string label)
+    {
+        var rig = new Rig(new SimWindow("Discord", "Discord.exe", "#memes | Test - Discord")
+            .Add("button", "memes (text channel)", with: e => e with { InPage = true }, x: 300)
+            .Add("link", "general (text channel)", with: e => e with { InPage = true }).Add("link", "memes (text channel)", with: e => e with { InPage = true })
+            .Add("link", "unread, news (text channel)", with: e => e with { InPage = true }).Add("button", "General (voice channel)", with: e => e with { InPage = true })
+            .Add("link", "2 mentions, Maria (direct message)", with: e => e with { InPage = true }));
+        var apps = new AppIndex([new AppRef("News", "news"), new AppRef("Discord", "discord")], null);
+        rig.Settings.Policy = ActingPolicy.NeverAsk;
+        await new Session(rig.Desktop, rig.Model, () => apps, Keymap.Default, rig.Settings, rig.Person, rig.History).RunAsync(request, CancellationToken.None);
+        Assert.Equal(label, Assert.IsType<Step.Click>(Assert.Single(rig.Desktop.Steps)).Element.Label);
+    }
+
     [Fact]
     public async Task TheListComesBeforeWhatWasWritten()
     {

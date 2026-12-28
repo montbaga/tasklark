@@ -62,6 +62,21 @@ public static class InSight
         return same.Count(s => Math.Abs(place(s).X - place(first).X) < 40) == 1 ? first : null;
     }
 
+    // "unread, news (text channel)", "2 mentions, Maria (direct message)"
+    private static readonly Regex Ahead = new(@"^(?:(?:unread|new|muted|\d+ (?:unread |new )?(?:mentions?|messages?)), )+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex OfKind = new(@"^(?<name>.+?) \((?<kind>[^()]*\b(?:channel|message|thread|forum|group|chat|server))\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// A channel or a chat of the window that is called just that. With "news (text channel)" in front, "open news" is no wish for an app.
+    /// One where people talk is only meant when it is said, or when there is no other.
+    /// </summary>
+    public static Element? Room(IEnumerable<Element> elements, string name)
+    {
+        var wanted = Text.Normalized(name);
+        return elements.Where(e => e is { Enabled: true, InPage: true } && e.Role is "link" or "tree item" or "list item" && OfKind.Match(Ahead.Replace(e.Label, "")) is { Success: true } is_
+            && Text.Normalized(is_.Groups["name"].Value) == wanted && !is_.Groups["kind"].Value.Contains("voice", StringComparison.OrdinalIgnoreCase)).MinBy(e => e.Bounds.X);
+    }
+
     // People ------------------------------------------------------------------------------------
 
     private static readonly Regex Behind = new(@"\s*[,(|\u2022\u00B7\r\n].*$", RegexOptions.Singleline | RegexOptions.CultureInvariant);
@@ -77,10 +92,11 @@ public static class InSight
         var found = new List<(Element Element, string Key, int Rank)>();
         foreach (var element in elements)
         {
-            var words = Text.Words(element.Label);
+            var label = Ahead.Replace(element.Label, "");
+            var words = Text.Words(label);
             if (words.Count > 1 && Opens.Contains(words[0])) words.RemoveRange(0, words.Count > 2 && words[1] is "with" ? 2 : 1);
             else if (element.Role == "button" && words.Count > 0 && Lexicon.IsVerb(words[0])) continue;
-            var key = string.Join(' ', Text.Words(Behind.Replace(element.Label, "")).Take(4));
+            var key = string.Join(' ', Text.Words(Behind.Replace(label, "")).Take(4));
             if (words.Count == 0) continue;
             var rank = key == string.Join(' ', name) ? 3 : Starts(words, name, (a, b) => a == b) ? 2 : name.Sum(n => n.Length) >= 3 && Starts(words, name, (a, b) => a.StartsWith(b, StringComparison.Ordinal)) ? 1 : 0;
             if (rank > 0) found.Add((element, key, rank));

@@ -624,6 +624,7 @@ public sealed class TaskPlan
                 }
                 return Do(new Step.Press(new KeyCombo(true, false, false, false, $"{tab.Number}")));
             case Command.Search: return SearchField(screen) is { } empty ? Do(new Step.Click(empty)) : Plainly("I see no search field here. Say \u201Csearch for\u201D and what you want.");
+            case Command.Open { Names.Count: 1 } room when job.Steps.Count == 0 && InSight.Room(screen.Controls, room.Names[0]) is { } entry: return Click(entry, job);
             case Command.Open open:
                 _startsApp = _apps.Resolve(open.Names[job.Steps.Count]) is AppMatch.Found { App: var started } && _desktop.WindowOf(started.Name) is null;
                 return Open(open.Names[job.Steps.Count]);
@@ -1794,6 +1795,7 @@ public sealed class TaskPlan
     {
         var window = screen.Window;
         var words = Text.Words(clause);
+        if (Lexicon.IsReaching(words.FirstOrDefault() ?? "") && InSight.Room(screen.Controls, string.Join(' ', Wanted.Of(clause).Words.Where(w => w != "channel"))) is not null) return null;
         for (var i = 1; i < words.Count; i++)
         {
             // "Pause Spotify" names the app right after the verb, and nothing else.
