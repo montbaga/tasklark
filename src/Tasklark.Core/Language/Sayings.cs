@@ -16,6 +16,7 @@ public static class Sayings
         (new(@"^(?:get\s+rid\s+of|rub\s+out|throw\s+(?:away|out)|trash|bin|ditch|dump|scrap|backspace)\s+(?<what>.+)$", Plain), "delete ${what}"),
         (new(@"^throw\s+(?<what>.+?)\s+(?:away|out)$", Plain), "delete ${what}"),
         (new(@"^(?<what>(?:this|that|the)(?:\s+(?:e-?mail|mail|message|one))?|it)(?:'s|\s+is)\s+(?:just\s+)?(?:spam|junk)$", Plain), "report ${what} as spam"),
+        (new(@"^(?:join|enter|hop\s+(?:in|into|on))\s+(?:the\s+|my\s+|our\s+)?(?<what>.+?\s+(?:voice\s+|text\s+|stage\s+)?channel)$", Plain), "open the ${what}"),
         (new(@"^(?:reply|respond|answer|write\s+back)(?:\s+to)?\s+(?:everyone|everybody|all(?:\s+of\s+them)?|the\s+whole\s+group)$", Plain), "reply all"),
         (new(@"^(?:write\s+back|respond|answer)(?:\s+to)?\s+(?<what>(?:this|that|the)\s+(?:e-?mail|mail|message))$", Plain), "reply to ${what}"),
     ];

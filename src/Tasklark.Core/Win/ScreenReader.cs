@@ -65,13 +65,54 @@ public sealed class ScreenReader
         foreach (var popup in PopupsOf(window))
         {
             var before = items.Count;
-            partial |= ReadInto(items, popup, window, isPopup: true, ref above);
+            partial |= ReadInto(items, popup, window, ref above);
             if (Native.ClassOf(popup) == "#32770" || IsModal(popup)) MarkDialog(items, before, Native.TitleOf(popup), dialogs);
         }
         var start = items.Count;
-        partial |= ReadInto(items, window.Handle, window, isPopup: false, ref above);
+        partial |= ReadAwake(items, window, ref above);
         if (Native.ClassOf(window.Handle) == "#32770") MarkDialog(items, start, window.Title, dialogs);
         return new ScreenState(window, items) { Partial = partial, HasAbove = above, Dialog = dialogs.Count > 0 ? string.Join(' ', dialogs) : null };
+    }
+
+    // When each window with a page in it was last asked.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, long> _asked = new();
+
+    /// <summary>
+    /// Browsers and apps built on one describe their pages only once somebody has asked, and the first answer has only a part of it.
+    /// So a window that wasn't asked for a while is read until it says the same twice, and not at once.
+    /// </summary>
+    private bool ReadAwake(List<Element> items, WindowInfo window, ref bool above)
+    {
+        var start = items.Count;
+        var before = above;
+        var partial = ReadInto(items, window.Handle, window, ref above);
+        if (!HasWebContent(window)) return partial;
+        var since = Environment.TickCount64;
+        var isNew = !_asked.TryGetValue(window.Handle, out var last) || since - last > 60_000;
+        _asked[window.Handle] = since;
+        // One that is covered by another says nothing of its page, however long one waits.
+        if (!isNew || !IsInFront(window)) return partial;
+        for (var had = items.Count - start; Environment.TickCount64 - since < 1500;)
+        {
+            Thread.Sleep(100);
+            items.RemoveRange(start, items.Count - start);
+            above = before;
+            partial = ReadInto(items, window.Handle, window, ref above);
+            var has = items.Count - start;
+            if (has == had && Environment.TickCount64 - since >= 350 && items.Skip(start).Count(i => i.InPage) > 3) break;
+            had = has;
+        }
+        _asked[window.Handle] = Environment.TickCount64;
+        return partial;
+    }
+
+    private static bool IsInFront(WindowInfo window)
+    {
+        var front = Native.GetForegroundWindow();
+        if (front == window.Handle || front == 0 || !Native.IsAppWindow(front)) return true;
+        // Tasklark's own panel lies over it and covers next to nothing, as does a menu or a hint.
+        Native.GetWindowThreadProcessId(front, out var process);
+        return process == Environment.ProcessId;
     }
 
     private static bool IsModal(nint popup)
@@ -101,22 +142,16 @@ public sealed class ScreenReader
     }
 
     /// <summary>True when something was left out.</summary>
-    private bool ReadInto(List<Element> items, nint handle, WindowInfo window, bool isPopup, ref bool above)
+    private bool ReadInto(List<Element> items, nint handle, WindowInfo window, ref bool above)
     {
         List<IUIAutomationElementArray> found = [];
-        for (var attempt = 0; attempt < 4; attempt++)
+        try
         {
-            try
-            {
-                var root = _automation.ElementFromHandle(handle);
-                if (root is null) return false;
-                found = Under(root, handle, _shown);
-            }
-            catch (COMException) { return true; }
-            // Browsers and apps built on one describe their pages only once somebody has asked.
-            if (isPopup || found.Sum(f => f.Length) > 12 || !HasWebContent(window)) break;
-            Thread.Sleep(250);
+            var root = _automation.ElementFromHandle(handle);
+            if (root is null) return false;
+            found = Under(root, handle, _shown);
         }
+        catch (COMException) { return true; }
         var bounds = Native.BoundsOf(handle);
         var page = default(Box);
         var partial = false;

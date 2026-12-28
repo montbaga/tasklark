@@ -109,6 +109,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six"<br>"find the mail about the invoice and flag it" |
 | Write to somebody | "tell Nadia that I am ten minutes late"<br>"send Stefan a message saying the numbers are ready" |
+| Find a chat | "message Alex"<br>"switch to the memes channel"<br>"search for Maria in the direct messages" |
 | Plan your day | "make a new event called dentist on 8 January at 3 pm and save it"<br>"add milk, bread and coffee to my list" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
 | Change Windows | "turn on dark mode"<br>"it's too bright"<br>"Bluetooth off"<br>"empty the recycle bin" |
@@ -144,7 +145,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 
 Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, or else in the one you used last, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
 
-Messages, mail, events and tasks go into the app or website that is open in front of you. Before anything is sent, Tasklark asks.
+Messages, mail, events and tasks go into the app or website that is open in front of you. Before anything is sent, Tasklark asks. "Message Alex" only opens the chat. If there are several people called Alex, it shows them to you: say the whole name.
 
 Deleted files go to the recycle bin.
 
@@ -496,7 +497,7 @@ Tasklark has to be running. You let each agent into each app, and every risky st
 - Timers and reminders ring while Tasklark runs. One that came due while it was closed rings when it starts.
 - It can change the brightness of a laptop's own screen, but not of most screens with a cable.
 - Programs that run as administrator are closed to it. Windows lets it neither click nor type there.
-- Some programs tell Windows little about their buttons. There Tasklark reads the picture of the window and is less exact.
+- Some programs tell Windows little about their buttons. There Tasklark reads the words on the picture of the window, on your PC. It is less exact, and it can't find a button that has only a symbol.
 
 ## How well it works
 

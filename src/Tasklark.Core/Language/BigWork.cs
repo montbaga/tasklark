@@ -58,7 +58,7 @@ public static class BigWork
 
     /// <summary>One or two words that ask for nothing are a scrap of talk, and no job for anybody. Nor is "open" without a word of what.</summary>
     public static bool IsScrap(string request) =>
-        Text.Words(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is { Count: <= 2 } words && (words.Count == 0 || words.Count == 1 && !Phrase.IsWide(words[0][0]) || !Lexicon.IsVerb(words[0]) && !Job.IsQuestion(request));
+        Text.Words(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is { Count: <= 2 } words && (words.Count == 0 || words.Count == 1 && !Phrase.IsWide(words[0][0]) || !Lexicon.IsVerb(words[0]) && !Job.IsQuestion(request) && Job.Read(request).Chat is null);
 
     /// <summary>What is left of "big job: find me a flight"; null when it isn't called one. Empty for "big job" alone.</summary>
     public static string? Named(string request)

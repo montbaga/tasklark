@@ -924,17 +924,30 @@ public sealed class TaskPlan
             if (called.Count > 0) found.AddRange(called.Take(4));
             else if ((matcher.Nth(name) ?? matcher.OnlyOne(name)) is { } one) found.Add(one);
             else if (await PickAsync(new Matcher(screen.Controls, screen.Items), name, _ => true, ct) is { P: >= Likely } pick) found.Add(pick.Element);
-            else if ((await _desktop.ReadPictureAsync(screen.Window)).FirstOrDefault(l => IsWritten(l.Text, name)) is { } line) found.Add(new Element("text", line.Text) { Bounds = line.Bounds });
+            else if (InSight.Find(await _desktop.ReadPictureAsync(screen.Window), name, !_isBrowser) is { Count: > 0 } lines) found.AddRange(lines.Take(4).Select(Written));
         }
         return found.Count == 0 ? new Move.Stuck($"I don't see \u201C{target}\u201D in {screen.Window.AppName}.") : Do(new Step.Point(found[0]) { Others = [.. found.Skip(1)] });
     }
 
     private static string[] Listed(string names) => Regex.Split(names, @"\s*,\s*(?:and )?|\s+and\s+", RegexOptions.IgnoreCase);
 
-    private static bool IsWritten(string line, string name)
+    private static Element Written(TextLine line) => new("text", line.Text) { Bounds = line.Bounds };
+
+    private static Move ClickOn(Box place, string name) => Do(new Step.ClickPoint(place.CenterX, place.CenterY, name));
+
+    /// <summary>"Message Alex": opens the chat and writes nothing. When several people may be meant, they are shown.</summary>
+    private async Task<Move> ChatAsync(Job job, string who, List<Element> usable, ScreenState screen)
     {
-        var (seen, wanted) = (Text.Normalized(line), Wanted.Of(name).Name);
-        return wanted.Length > 0 && (seen == wanted || (wanted.Length >= 6 && Text.Distance(seen, wanted) == 1 && Text.SameDigits(seen, wanted)));
+        var people = InSight.People(usable.Where(e => e.Enabled && (e.InPage || !_isBrowser) && e.Role is not ("edit" or "document" or "text" or "menu item")), who);
+        var isRead = people.Count > 0;
+        if (!isRead) people = InSight.People(InSight.Names(await _desktop.ReadPictureAsync(screen.Window)).Select(Written), who);
+        job.IsOver = true;
+        return people switch
+        {
+            [] => new Move.Stuck($"I don't see a chat with \u201C{Text.OneLine(who, 60)}\u201D in {screen.Window.AppName}."),
+            [var one] => isRead ? Click(one, job) : ClickOn(one.Bounds, one.Label),
+            _ => Do(new Step.Point(people[0]) { Others = [.. people.Skip(1).Take(5)] }),
+        };
     }
 
     // Questions and sums ------------------------------------------------------------------
@@ -1394,6 +1407,7 @@ public sealed class TaskPlan
         if (FileWords.Order(job.Clause) is not null && !HasOwnFolder.IsMatch(job.Clause) && !screen.Items.Any(i => OwnOrder.IsMatch(i.Label))) return ToFolder(job);
         if (OfASearch(job, screen) is { } found) return found;
         if (job.IsOver) return null;
+        if (job.Chat is { } who && job.Clicks == 0 && matcher.Called(job.Clause).Count == 0) return await ChatAsync(job, who, usable, screen);
         if (BySaying(job, matcher, screen) is { } said) return said;
         if (job.IsOver) return null;
         if (HomeOfSite(job, screen) is { } start) return start;
@@ -1417,7 +1431,17 @@ public sealed class TaskPlan
 
         Move? maybe = null;
         var isNear = false;
-        if (await PickAsync(matcher, job.Clause, e => Fits(e, job), ct) is { P: >= Likely } pick)
+        // Some apps leave out buttons in what they tell Windows, but the words are in plain sight.
+        var isFree = !_isBrowser && Lexicon.IsReaching(job.Verb);
+        IReadOnlyList<TextLine>? picture = null;
+        async Task<TextLine?> SeenAsync(bool freely) => InSight.OneOf(InSight.Find(picture ??= await _desktop.ReadPictureAsync(screen.Window), job.Clause, freely) is var seen && seen.Select(l => Text.Normalized(l.Text)).Distinct().Count() == 1 ? seen : [], l => l.Bounds);
+        ModelUnavailableException? noModel = null;
+        async Task<(Element Element, double P)?> PickedAsync()
+        {
+            try { return await PickAsync(matcher, job.Clause, e => Fits(e, job), ct); }
+            catch (ModelUnavailableException e) when (isFree) { noModel = e; return null; }
+        }
+        if (await PickedAsync() is { P: >= Likely } pick)
         {
             var twins = usable.Where(u => u.Enabled && u.Role == pick.Element.Role && u.Label == pick.Element.Label).ToList();
             if (Which(twins, matcher, job.Clause, screen) is not { } one) return OneOf(twins, job, screen);
@@ -1436,15 +1460,16 @@ public sealed class TaskPlan
             // "Cricket score" says of nothing in the window what to do with it.
             if (!isNear && !isOther && !Lexicon.IsVerb(job.Verb) && WebWords.Sought(job.Clause) is not null) isGuess = true;
             maybe = Click(one, job, isOther || isGuess ? Math.Min(pick.P, Sure - 0.01) : pick.P);
+            // The words themselves in plain sight are worth more than a guess without one of them.
+            if (!isNear && isFree && await SeenAsync(false) is { } plain) return ClickOn(plain.Bounds, plain.Text);
             // A pick that has nothing in common with the words waits until the rest of the list was seen.
             if (pick.P >= Sure && !isOther && !isGuess && (isNear || pick.P >= 0.9 || !(screen.Partial || screen.HasAbove) || job.Looks >= Scrolls)) return maybe;
         }
 
         if (maybe is null && matcher.Heard(job.Clause) is { } heard) maybe = Click(heard, job, Likely);
 
-        // Some apps leave out buttons in what they tell Windows, but the words are in plain sight.
-        var lines = (await _desktop.ReadPictureAsync(screen.Window)).Where(l => IsWritten(l.Text, job.Clause)).ToList();
-        if (lines.Count == 1) return Do(new Step.ClickPoint(lines[0].Bounds.CenterX, lines[0].Bounds.CenterY, lines[0].Text));
+        if (await SeenAsync(isFree && !(maybe is not null && isNear)) is { } inSight) return ClickOn(inSight.Bounds, inSight.Text);
+        if (noModel is not null) throw noModel;
         if (maybe is not null && isNear) return maybe;
         if (LookOn(job, screen) is { } way) return Do(new Step.Scroll(way, 2) { Seeks = true });
         if (_looksUp && job.Clicks == 0 && WebWords.Sought(job.Clause) is { } sought)
