@@ -95,6 +95,7 @@ public static class InSight
     // People ------------------------------------------------------------------------------------
 
     private static readonly Regex Behind = new(@"\s*[,(|\u2022\u00B7\r\n].*$", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+    private static readonly Regex OfMyself = new(@"^(?:(?:un)?mute|(?:un)?deafen|user settings|turn (?:on|off) microphone)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly HashSet<string> Opens = ["message", "chat", "open"];
 
     /// <summary>
@@ -105,8 +106,12 @@ public static class InSight
         var name = Text.Words(who);
         if (name.Count == 0) return [];
         var found = new List<(Element Element, string Key, int Rank)>();
-        foreach (var element in elements)
+        var all = elements.ToList();
+        var own = all.Where(e => e.Role == "button" && OfMyself.IsMatch(e.Label)).ToList();
+        foreach (var element in all)
         {
+            // Beside "Mute" and "User Settings" stands the name of the person at the PC, and nobody writes to themselves.
+            if (own.Any(o => o.Bounds.X >= element.Bounds.X && o.Bounds.X - element.Bounds.Right < 200 && o.Bounds.CenterY >= element.Bounds.Y && o.Bounds.CenterY < element.Bounds.Bottom)) continue;
             var label = Ahead.Replace(element.Label, "");
             var words = Text.Words(label);
             if (words.Count > 1 && Opens.Contains(words[0])) words.RemoveRange(0, words.Count > 2 && words[1] is "with" ? 2 : 1);
@@ -120,7 +125,7 @@ public static class InSight
         var top = found.Max(f => f.Rank);
         var people = new List<(Element Element, string Key)>();
         // The list at the side comes before what is written beside it.
-        foreach (var (element, key, _) in found.Where(f => f.Rank == top || top == 2 && f.Rank == 1).OrderBy(f => f.Element.Bounds.X).ThenBy(f => f.Element.Bounds.Y))
+        foreach (var (element, key, _) in found.Where(f => f.Rank == top || top == 2 && f.Rank == 1).OrderByDescending(f => OfKind.IsMatch(Ahead.Replace(f.Element.Label, ""))).ThenBy(f => f.Element.Bounds.X).ThenBy(f => f.Element.Bounds.Y))
             if (!people.Any(p => p.Key == key || p.Key.StartsWith(key + " ", StringComparison.Ordinal) || key.StartsWith(p.Key + " ", StringComparison.Ordinal))) people.Add((element, key));
         return [.. people.Select(p => p.Element)];
     }

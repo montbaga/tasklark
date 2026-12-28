@@ -167,6 +167,21 @@ public sealed class InSightTests
         Assert.Equal(label, Assert.IsType<Step.Click>(Assert.Single(rig.Desktop.Steps)).Element.Label);
     }
 
+    /// <summary>The real Friends page: the own account at the bottom is called just what was said, the friend a little more.</summary>
+    [Theory]
+    [InlineData("message Monty")]
+    [InlineData("message Monty Fitness")]
+    public async Task NobodyWritesToThemselves(string request)
+    {
+        Func<Element, Element> At(int x, int y, int width, int height) => e => e with { InPage = true, Bounds = new Box(x, y, width, height) };
+        var rig = new Rig(new SimWindow("Discord", "Discord.exe", "Friends - Discord")
+            .Add("list item", "Monty Fitness Wave to Monty Fitness", with: At(121, 460, 429, 66)).Add("link", "Monty Fitness, Wave", with: At(121, 461, 429, 64))
+            .Add("link", "Monty Fitness (direct message), Online", with: At(121, 461, 300, 64)).Add("link", "Monty, Online", with: At(23, 921, 277, 64))
+            .Add("button", "Mute", with: At(310, 930, 45, 45)).Add("button", "User Settings", with: At(410, 930, 45, 45)));
+        await rig.Run(request);
+        Assert.Equal("Monty Fitness (direct message), Online", Assert.IsType<Step.Click>(Assert.Single(rig.Desktop.Steps)).Element.Label);
+    }
+
     [Fact]
     public async Task TheListComesBeforeWhatWasWritten()
     {
