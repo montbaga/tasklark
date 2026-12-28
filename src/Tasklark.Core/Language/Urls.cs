@@ -173,7 +173,7 @@ public static class Urls
         if (Googled.Match(said) is { Success: true } google && Named(said.ToLowerInvariant()) is null && !Browsers.ContainsKey(said.ToLowerInvariant())) return (Results(Sites[0], google), null);
         foreach (var pattern in new[] { SiteFor, OnSite })
         {
-            if (pattern.Match(said) is not { Success: true } match) continue;
+            if (pattern.Match(said) is not { Success: true } match || Clauses.GoesOn(match.Groups["text"].Value) || Clauses.GoesOn(match.Groups["site"].Value)) continue;
             // "Songs in YouTube" is as good as "on YouTube", but "jobs in Target" and "flights from Wish" need the plain word.
             var (name, isPlain) = (match.Groups["site"].Value.ToLowerInvariant(), !match.Groups["on"].Success || match.Groups["on"].Value.Equals("on", StringComparison.OrdinalIgnoreCase));
             if ((Named(name) ?? (isPlain ? Sounding(name, true) : null)) is { } site && (isPlain || !site.IsWord)) return (Results(site, match), match.Groups["site"].Value);

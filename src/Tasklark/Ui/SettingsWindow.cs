@@ -23,6 +23,8 @@ public sealed class SettingsWindow : Window
     private bool _drawing;
 
     private Settings S => _host.Settings;
+    /// <summary>A model is on its way here.</summary>
+    public bool Gets => _downloads.Count > 0;
 
     public SettingsWindow(Host host)
     {
@@ -39,7 +41,8 @@ public sealed class SettingsWindow : Window
         both.Children.Add(_pages);
         both.Children.Add(_view);
         Content = both;
-        Closed += (_, _) => { foreach (var d in _downloads.Values) d.Stop.Cancel(); };
+        _host.Updater.Updates.Moved += OnArriving;
+        Closed += (_, _) => { _host.Updater.Updates.Moved -= OnArriving; foreach (var d in _downloads.Values) d.Stop.Cancel(); };
     }
 
     public void Open(string page)
@@ -208,7 +211,7 @@ public sealed class SettingsWindow : Window
     {
         Title_("Tell your PC what to do",
             "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job, if you let it, goes to Claude on the internet.");
-        if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. You can turn that off under General. The setup file or zip you downloaded can go.", 8);
+        if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. Once a day it asks GitHub whether there is a new version. You can turn off both under General. The setup file or zip you downloaded can go.", 8);
         Head("1. Get the model");
         Download("model", "Gemma 4 E2B understands requests that are no plain command. Without it, \u201Copen Notepad\u201D, \u201Cscroll down\u201D or \u201Cclick Save\u201D still work.");
         Head("2. Speak, if you like");
@@ -257,7 +260,48 @@ public sealed class SettingsWindow : Window
         Toggle("Steps", "Show each step while it works", S.ShowSteps, on => S.ShowSteps = on, "Otherwise the panel has one line that says what it does now.");
         Toggle("Hide", "Hide the bird when I don't use it", S.HideWhenIdle, on => S.HideWhenIdle = on, "The shortcuts and the icon beside the clock bring it back.");
         Toggle("AutoStart", "Start with Windows", Startup.IsOn, on => Startup.IsOn = on);
+        Head("Updates");
+        ShowUpdates();
+        Toggle("LookForUpdates", "Look for a new version once a day", S.LookForUpdates, on => S.LookForUpdates = on, "It asks GitHub for the number of the newest version, and tells nothing about you or this PC. GitHub sees your internet address, as every website does. A new version is put in place only when you say so.");
     }
+
+    private void ShowUpdates()
+    {
+        var (updater, updates) = (_host.Updater, _host.Updater.Updates);
+        var now = updates.Now.ToString(3);
+        var state = Note(updates.State switch
+        {
+            UpdateState.Asking => "Looking for a new version\u2026",
+            UpdateState.Newest => $"This is version {now}, the newest one.",
+            UpdateState.Placing => $"Changing to {updates.New?.Name}. Tasklark starts again in a moment.",
+            _ when updater.Waits => $"Version {updates.New?.Name} starts as soon as nothing else runs.",
+            UpdateState.Getting => $"Getting version {updates.New?.Name}. You can go on working.",
+            _ when updates.New is { } news => $"Version {news.Name} is here. This is version {now}.",
+            _ => $"This is version {now}.",
+        }, 8);
+        AutomationProperties.SetLiveSetting(state, AutomationLiveSetting.Polite);
+        if (updates.State == UpdateState.Getting)
+        {
+            var bar = Add(new ProgressBar { Value = updates.Share * 100, Height = 6, Name = "UpdateBar" }, 12);
+            AutomationProperties.SetName(bar, "Download of the new version");
+        }
+        if (updater.IsBusy)
+        {
+            if (updates.State is UpdateState.Getting || updater.Waits && updates.State != UpdateState.Placing) Press("Stop", updater.Stop, 10).Name = "StopUpdate";
+            return;
+        }
+        if (updates.Problem is { } problem) Note(problem, 6, bad: true);
+        var row = Add(new StackPanel { Orientation = Orientation.Horizontal }, 12);
+        if (updates.New is { } release)
+        {
+            Press($"Update to {release.Name}, {release.Bytes / 1e6:0} MB", () => _ = updater.UpdateAsync(), 0, row, main: true).Name = "UpdateNow";
+            Press("What is new", () => { using var page = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(release.Page) { UseShellExecute = true }); }, 0, row).Margin = new Thickness(8, 0, 0, 0);
+        }
+        else Press("Look for a new version", () => _ = updater.LookAsync(), 0, row).Name = "LookNow";
+    }
+
+    /// <summary>Only the bar moves.</summary>
+    private void OnArriving() => Dispatcher.BeginInvoke(() => { if (Find(_page, "UpdateBar") is ProgressBar bar) bar.Value = _host.Updater.Updates.Share * 100; });
 
     private void Actions()
     {

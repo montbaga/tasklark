@@ -34,6 +34,7 @@ public sealed class Host : IPerson, IDisposable
     public AgentServer Agents { get; }
     public BigJob Big { get; } = new(Environment.ProcessPath!, Log.Folder);
     public VoiceControl Voice { get; }
+    public Updater Updater { get; }
     public BarWindow Bar { get; }
     public AppIndex Apps => _apps.GetAwaiter().GetResult();
     public IReadOnlyCollection<string> TakenHotKeys => _hotKeys.Taken;
@@ -49,6 +50,7 @@ public sealed class Host : IPerson, IDisposable
         Agents = new AgentServer(Desktop, Session, () => _apps.GetAwaiter().GetResult(), Settings);
         Agents.IsOwn = Big.Owns;
         Voice = new VoiceControl(this);
+        Updater = new Updater(this);
         Bar = new BarWindow(this);
         _rings.Gone += () => Bar.GiveWay([]);
         _tray = new Tray(this);
@@ -71,7 +73,8 @@ public sealed class Host : IPerson, IDisposable
         _idle = new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background, (_, _) => WhenIdle(), app.Dispatcher);
     }
 
-    public void Start(bool quiet)
+    /// <summary>`isNew`: it just took the place of an older one; false when a newer one could not take its place.</summary>
+    public void Start(bool quiet, bool? isNew = null)
     {
         Apply();
         Agents.Start();
@@ -80,6 +83,7 @@ public sealed class Host : IPerson, IDisposable
         Alarms.Rang += alarm => _app.Dispatcher.BeginInvoke(() => Ring(alarm));
         Alarms.Start();
         if (!Settings.SetupDone && !quiet) OpenSettings("Welcome");
+        else if (isNew is { } worked) Bar.Say(worked ? $"I am on version {Updater.Updates.Now.ToString(3)} now." : $"The update failed. I am still on {Updater.Updates.Now.ToString(3)}.");
         Log.Write("app", $"started, version {typeof(Host).Assembly.GetName().Version?.ToString(3)}, model={Model.IsInstalled}, voice={Store.HasGroup("voice")}");
     }
 
@@ -187,6 +191,9 @@ public sealed class Host : IPerson, IDisposable
         }
         request = Hindi.InEnglish(said, Apps) ?? said;
         if (request.Length == 0 || (Session.IsRunning && _stop is not null)) return;
+        // In a moment another version is here, and would find it half done.
+        if (Updater.Updates.State == UpdateState.Placing) { Bar.Say("One moment, I am changing to the new version."); return; }
+        if (!isBig && UpdateWords.Asked(request, Voice.Name) is { } about) { Updater.Answer(about, isSure); return; }
         if (Grammar.Parse(request) is [Command.Repeat { All: true }])
         {
             if (_again.Length == 0) { Bar.Say("I have done nothing yet that I could do again."); return; }
@@ -215,6 +222,7 @@ public sealed class Host : IPerson, IDisposable
                     Session.Tell("Working\u2026");
                     request = isHindi ? await Hindi.InEnglishAsync(request, Model, stop.Token) : await Foreign.InEnglishAsync(request, Foreign.NameOf(Settings.Language), Settings.WakeName, Model, stop.Token);
                     if (request.Length == 0) { await _app.Dispatcher.InvokeAsync(() => Bar.Say("I did not understand that.")); return; }
+                    if (UpdateWords.Asked(request, Voice.Name) is { } ask) { await _app.Dispatcher.InvokeAsync(() => Updater.Answer(ask, isSure)); return; }
                     job = await _app.Dispatcher.InvokeAsync(() => JobIn(request));
                 }
                 if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? PcState.Storage(request) ?? Alarms.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, byClaude: false);
@@ -328,8 +336,20 @@ public sealed class Host : IPerson, IDisposable
         Voice.Ring();
     }
 
+    /// <summary>Something is being done, or is about to be.</summary>
+    public bool IsBusy => _stop is not null || Session.IsRunning || Voice.WaitsForWords || Voice.IsRinging || _settingsWindow?.Gets == true;
+
+    /// <summary>There is a new version, or it is on its way.</summary>
+    public void ShowUpdate()
+    {
+        Bar.ShowUpdate();
+        _tray.ShowUpdate(Updater.Updates.New?.Name);
+        _settingsWindow?.Refresh();
+    }
+
     public void Stop()
     {
+        if (_stop is null) Updater.Stop();
         _stop?.Cancel();
         Agents.StopStep();
         Voice.Quiet();
@@ -362,6 +382,7 @@ public sealed class Host : IPerson, IDisposable
                     if (_pointed.Count > 0) _app.Dispatcher.BeginInvoke(() => Bar.GiveWay(_pointed), DispatcherPriority.Background);
                 }
                 Voice.Speak(ended.Outcome);
+                Updater.Tell();
                 break;
         }
         Bar.OnSession(e);
@@ -428,6 +449,7 @@ public sealed class Host : IPerson, IDisposable
             Model.Unload();
             Bar.ShowModel();
         }
+        Updater.WhenIdle();
     }
 
     public void Quit() => _app.Shutdown();
@@ -436,6 +458,7 @@ public sealed class Host : IPerson, IDisposable
     {
         Ducker.RestoreNow();
         _stop?.Cancel();
+        Updater.Updates.Stop();
         _idle.Stop();
         _watcher.Invoke(_watch.Stop);
         _watcher.InvokeShutdown();
@@ -499,11 +522,14 @@ public sealed class HotKeys : IDisposable
 public sealed class Tray : IDisposable
 {
     private readonly System.Windows.Forms.NotifyIcon _icon;
+    private readonly System.Windows.Forms.ToolStripMenuItem _update = new() { Visible = false };
 
     public Tray(Host host)
     {
         using var picture = Application.GetResourceStream(new Uri("/Tasklark;component/Tasklark.ico", UriKind.Relative))!.Stream;
         var menu = new System.Windows.Forms.ContextMenuStrip();
+        _update.Click += (_, _) => _ = host.Updater.UpdateAsync();
+        menu.Items.Add(_update);
         menu.Items.Add("Ask\u2026", null, (_, _) => host.Ask());
         menu.Items.Add("Stop", null, (_, _) => host.Stop());
         menu.Items.Add("Settings\u2026", null, (_, _) => host.OpenSettings());
@@ -515,6 +541,8 @@ public sealed class Tray : IDisposable
         };
         _icon.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) host.Ask(); };
     }
+
+    public void ShowUpdate(string? version) => (_update.Visible, _update.Text) = (version is not null, $"Update to {version}");
 
     public void Show(string text) => _icon.ShowBalloonTip(10_000, "Tasklark", text, System.Windows.Forms.ToolTipIcon.None);
 

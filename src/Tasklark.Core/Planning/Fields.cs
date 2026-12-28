@@ -174,20 +174,28 @@ public static class Arithmetic
     private static string Spelled(string clause) =>
         " " + Regex.Replace(Digits(Regex.Replace(Phrasing.WithoutEnding(clause).ToLowerInvariant(), @",(?=\s)", " ,")), @"(?<=\d),(?=\d{3}\b)", "") + " ";
 
+    /// <summary>"Work out 15 percent of 240"; but "stretch and work out at home" is no sum.</summary>
+    public static bool Begins(string clause) => Regex.IsMatch(Spelled(clause), @"^ (?:work out|figure out|calculate|compute) (?:(?:what|how much)(?: is)? )?(?:the (?:sum|total|product) of )?\d");
+
     public static string? Keys(string clause)
     {
         var said = Spelled(clause);
-        said = Regex.Replace(said, @"^ (?:what is|what's|whats|how much is|calculate|compute|work out|figure out|type|enter|do|press) ", " ");
+        said = Regex.Replace(said, @"^ (?:(?:calculate|compute|work out|figure out|tell me) (?:what|how much)(?: is)?|what is|what's|whats|how much is|calculate|compute|work out|figure out|type|enter|do|press) ", " ");
+        said = Regex.Replace(said, @"(?<=\d) (?:is|makes|equals) $", " ");
         said = Listed(said, "add|add up|sum|sum up|total|(?:the )?(?:sum|total) of", "+");
         said = Listed(said, "(?:the )?product of|multiply", "*");
         said = Regex.Replace(said, $@"^ (?:subtract|take) ({N}) (?:from|away from) ({N}) $", " $2 - $1 ");
         said = Regex.Replace(said, $@"^ multiply ({N}) (?:by|with) ({N}) $", " $1 * $2 ");
         said = Regex.Replace(said, $@"^ divide ({N}) by ({N}) $", " $1 / $2 ");
         said = Regex.Replace(said, $@"^ ({N}) ?(?:percent|%) of ({N}) $", " $1 / 100 * $2 ");
+        // "20 percent off 80", "80 minus 20 percent"
+        said = Regex.Replace(said, $@"^ (?:({N}) ?(?:percent|%) off(?: of)? ({N})|({N}) (?:minus|less) ({N}) ?(?:percent|%)) $", m => Left(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[4].Value) is { } left ? $" {(m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value)} * {left} / 100 " : m.Value);
         foreach (var (word, sign) in Signs) said = said.Replace($" {word} ", $" {sign} ");
         said = said.Replace(" ", "").TrimEnd('=');
         return Regex.IsMatch(said, $@"^{N}(?:[-+*/]{N})+$") ? said + "=" : null;
     }
+
+    private static string? Left(string percent) => decimal.TryParse(percent, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) && p is >= 0 and <= 100 ? (100 - p).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
     /// <summary>"Add 15, 27 and 8": one verb for a list of numbers.</summary>
     private static string Listed(string said, string verbs, string sign) =>

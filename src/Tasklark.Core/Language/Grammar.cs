@@ -134,6 +134,8 @@ public abstract record Command
     {
         public bool Renames { get; init; }
         public bool Copies { get; init; }
+        /// <summary>Nothing in the words says that it is a file: "move the passport scan to the insurance folder".</summary>
+        public bool IsLoose { get; init; }
         public string? In { get; init; }
     }
     /// <summary>What is in front, under a new name. `In` as with `MakeFile`.</summary>
@@ -190,7 +192,7 @@ public static class Grammar
         if (FileWords.Changing(bare) is { } change) return [change];
         if (FileWords.Opening(bare) is { } file) return [file];
         if (FileWords.Saving(bare) is { } saved) return [saved];
-        if (Notes.Match(clause) is { Success: true } note) return [new Command.Note(note.Groups["text"].Value)];
+        if (Notes.Match(clause) is { Success: true } note && !ThenWrites.IsMatch(clause) && !ThenSaves.IsMatch(clause)) return [new Command.Note(note.Groups["text"].Value)];
         if (Whole.Match(bare) is { Success: true } whole) return [new Command.Shortcut("select_all"), new Command.Shortcut(whole.Groups["act"].Value.ToLowerInvariant())];
         if (SystemWords.Parse(bare) is { } system) return system;
         if (WindowWords.Parse(bare) is { } windows) return windows;
@@ -209,6 +211,10 @@ public static class Grammar
     private static readonly Regex Notes = new(
         @"^(?:(?:make|write|take|create|add|start|save|jot)(?: me)?(?: down)? (?:a|an|another|one) (?:(?:new|quick|short|little) )?note(?:[:,]| (?:that says|that|saying|which says|to|of))?|note(?: down)?(?:[:,]| that)?|jot down[:,]?) (?!(?:in|on|to|from|for|about|with|called|named|titled|down|and|then|this|it|here)\b)(?<text>\S.*)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Start a new note, write …", "a note that says … and save it as …": the note ends where the next command begins.</summary>
+    private static readonly Regex ThenWrites = new(@"^(?:start|create|open|make|add) (?:a|an|another|one) (?:(?:new|quick|short|little|empty|blank) )*note, (?:(?:and|then) )*(?:write|type|put|say|enter)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ThenSaves = new(@"(?:,\s*|\s+(?:and|then)\s+)(?:(?:and|then)\s+)*save (?:it|this|that|the (?:note|file))(?: (?:as|in|to|under|on) \S.*)?[.!]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex OwnPages = new(
         @"^(?:(?:open|show|go to|take me to)(?: me)? )?(?:the |my )?(?:(?<name>chrome|google chrome|edge|microsoft edge|firefox|brave|browser)(?:'s|s)? (?<page>settings|options|extensions|add-?ons)|(?<page>settings|options|extensions|add-?ons) (?:of|in|for|from) (?:the |my )?(?<name>chrome|google chrome|edge|microsoft edge|firefox|brave|browser)|(?<page>extensions))$"
@@ -386,13 +392,15 @@ public static class Clauses
     /// </summary>
     public static List<string> Split(string text)
     {
+        if (OfAList(text) is { } lines) return lines;
+        text = ForEach(text);
         var result = new List<string>();
         var start = 0;
         foreach (var (at, length) in Joints(text))
         {
             if (at < start) continue;
             var rest = text[(at + length)..];
-            if (!CanStandAlone(rest) || (IsDictation(text[start..at]) && !IsWholeCommand(rest) && !EndsWords(rest)) || IsReplyWithWords(text[start..at], rest)) continue;
+            if (!CanStandAlone(rest) || (IsDictation(text[start..at]) && !IsWholeCommand(rest) && !EndsWords(rest) && !FieldWords.NamesItsField(text[start..at])) || IsReplyWithWords(text[start..at], rest)) continue;
             Add(text[start..at]);
             start = at + length;
         }
@@ -410,6 +418,56 @@ public static class Clauses
         }
     }
 
+    private static readonly Regex ToAList = new(@"^(?<verb>add|put) (?<items>.+?) (?<to>(?:to|on|in) (?:the |my |our )?(?:\S+ ){0,2}(?:lists?|to ?dos?|to-dos?|tasks|reminders|agenda|bag|basket|cart|trolley|favou?rites))(?:(?:\s*,)?\s+(?:and|then)\s+(?:then\s+)?(?<rest>.+))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Add buy stamps and call the dentist to my tasks": two lines for the list, and nobody is called.</summary>
+    private static List<string>? OfAList(string text)
+    {
+        if (ToAList.Match(text.Trim().TrimEnd('.', '!')) is not { Success: true } match || Text.Quoted(match.Groups["items"].Value) is not null) return null;
+        var (items, to) = (Regex.Split(match.Groups["items"].Value, @"\s*,\s*(?:and\s+)?|\s+and\s+", RegexOptions.IgnoreCase).Where(i => i.Length > 0).ToList(), match.Groups["to"].Value);
+        if (items.Count < 2) return null;
+        // "Dinner with Tom and Anna" is one thing, and so is "the salt and pepper set".
+        var areTwo = match.Groups["items"].Value.Contains(',') || items.All(i => Text.Words(i) is [var first, _, ..] && Lexicon.IsVerb(first))
+            || items.All(i => Text.Words(i) is [("the" or "a" or "an" or "one" or "two" or "three"), _, ..])
+            || Text.Words(to)[^1] is not ("bag" or "basket" or "cart" or "trolley") && Text.Words(to).Any(w => w is "shopping" or "grocery" or "groceries" or "packing") && items.All(i => Text.Words(i).Count <= 3);
+        return areTwo ? [.. items.Select(i => $"{match.Groups["verb"].Value} {i} {to}"), .. match.Groups["rest"].Success ? Split(match.Groups["rest"].Value) : []] : null;
+    }
+
+    private const string AThing = @"(?:the|my) (?!(?:first|second|third|fourth|fifth|last|next|previous|other|\d+(?:st|nd|rd|th))(?: (?:and|,)|,|$)).+?";
+    private static readonly Regex TwoThings = new(
+        @"(?<=^|[,;.] |\b(?:and|then) )(?:(?<verb>move|copy|put) (?<items>" + AThing + @"(?:,? and |, )" + AThing + @")(?<to> (?:to|into|in|onto|on) (?:the |my )?(?:(?!and\b|then\b)[\w'-]+ ?){1,4})|(?<verb>mark) (?<items>" + AThing + @" and " + AThing + @")(?<to> as \w+)"
+        + @"|(?<verb>archive|delete|remove|flag|unflag|star|unstar|pin|unpin|tick off|tick|check off|cross off|complete|print|download|mute) (?<items>" + AThing + @" and " + AThing + @"))(?=\s*$|[.!?,;]|\s+(?:and|then) (?!(?:the|my)\b))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex TheOne = new("^the (?:one|ones)(?= (?:from|about|by|called|named|with|for|to|that)\\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Archive the mail from Marta and the one from the bank", "move the plan and the old letter to Work": the verb is said once for both.</summary>
+    private static string ForEach(string text) => TwoThings.Replace(text, match =>
+    {
+        var items = Regex.Split(match.Groups["items"].Value, @",? and (?=(?:the|my) )|, (?=(?:the|my) )", RegexOptions.IgnoreCase);
+        // "The one from the bank" is a mail, when the other one was.
+        var kind = Regex.Match(items[0], @"^(?:the|my) (?:\w+ )?(?<kind>\w+)(?= (?:from|about|by|called|named|with|for|to|that)\b)", RegexOptions.IgnoreCase) is { Success: true } first ? $"the {first.Groups["kind"].Value}" : null;
+        return string.Join(" and ", items.Select((item, n) => $"{match.Groups["verb"].Value} {(n > 0 && kind is not null ? TheOne.Replace(item, kind) : item)}{match.Groups["to"].Value.TrimEnd()}"));
+    });
+
+    private static readonly Regex Follows = new(@"^(?:open|click|play|watch|read|show|select|choose|pick|start|download|go to)(?: on| me)?(?: it| (?:the |that |this )?(?:(?:very )?(?:first|second|third|fourth|fifth|last|top|1st|2nd|3rd)\b.*|(?:one|results?|articles?|pages?|videos?|links?|songs?)\b.*))[.!?]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// "Hummingbird and open the first result", "rainy sunday and turn on shuffle": what is searched for or played ends
+    /// where another command begins. "How to open and close a bank account" is one thing.
+    /// </summary>
+    public static bool GoesOn(string text)
+    {
+        var asksHow = Regex.IsMatch(text, @"\b(?:how|ways?) to\b", RegexOptions.IgnoreCase);
+        foreach (var (at, length) in Joints(text))
+        {
+            var rest = Phrasing.WithoutOpening(text[(at + length)..]);
+            if (Follows.IsMatch(rest)) return true;
+            if (asksHow || Text.Words(rest) is not [var first, _, ..] || !Lexicon.IsVerb(first)) continue;
+            if (Lexicon.Understand(Phrasing.WithoutEnding(rest)) is { Intent: "switch.on" or "switch.off" } || Grammar.Clause(rest) is [Command.Media or Command.Pc or Command.Place or Command.Alarm, ..]) return true;
+        }
+        return false;
+    }
+
     private static readonly Regex Joint = new(
         @"(?:\s*[,;]\s*|\s*[.!?\u3002\uFF0C]\s+|\s+)(?:(?:" + string.Join('|', Lexicon.All.SelectMany(l => l.Connectors).Where(c => !Phrase.IsWide(c[0])).OrderByDescending(c => c.Length).Select(Regex.Escape)) + @")\s+)|\s*[,;\uFF0C]\s*|[.!?\u3002]\s+"
         + string.Concat(Lexicon.All.SelectMany(l => l.Connectors).Where(c => Phrase.IsWide(c[0])).Select(c => "|" + Regex.Escape(c))),
@@ -424,7 +482,7 @@ public static class Clauses
     private static bool CanStandAlone(string rest)
     {
         rest = Phrasing.WithoutOpening(rest);
-        return Text.Words(rest) is [var first, ..] && (Lexicon.IsVerb(first) || IsWholeCommand(rest));
+        return Text.Words(rest) is [var first, ..] && (Lexicon.IsVerb(first) || IsWholeCommand(rest) || Arithmetic.Begins(rest));
     }
 
     private static bool IsWholeCommand(string rest)
@@ -434,7 +492,7 @@ public static class Clauses
     }
 
     private static readonly Regex AfterWords = new(
-        @"^(?:(?:(?:press|hit|push|tap) (?:the )?)?(?:enter|return)|(?:press|hit|push|tap) (?:the )?(?:tab|escape|space|backspace|control|ctrl|alt|shift|windows)\b[\w +]*?|(?:send|submit|save|post)(?: (?:it|that|this|them|the (?:message|mail|e-?mail|file|document|note)))?|(?:go to |start |make )?(?:a |the )?(?:new|next) line)(?: (?:key|button))?(?= (?:and|then) |[\s,.!?]*$|[,.!?] )",
+        @"^(?:(?:(?:press|hit|push|tap) (?:the )?)?(?:enter|return)|(?:press|hit|push|tap) (?:the )?(?:tab|escape|space|backspace|control|ctrl|alt|shift|windows)\b[\w +]*?|(?:send|submit|save|post)(?: (?:it|that|this|them|the (?:message|mail|e-?mail|file|document|note|form|page|order|request|answers?)))?|(?:go to |start |make )?(?:a |the )?(?:new|next) line)(?: (?:key|button))?(?= (?:and|then) |[\s,.!?]*$|[,.!?] )",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>"… and press Enter", "… and send it": no part of what was to be typed.</summary>
@@ -595,13 +653,20 @@ public static class Phrasing
         return rest;
     }
 
-    public static string WithoutEnding(string text)
+    private static readonly string[] Asking = ["please"];
+
+    /// <summary>For words that go to somebody: "thank you", "right now" and "works for me" at the end are a part of them, and "please" is not.</summary>
+    public static string WithoutAsking(string text) => WithoutEnding(text, Asking);
+
+    public static string WithoutEnding(string text) => WithoutEnding(text, Lexicon.All.SelectMany(l => l.After));
+
+    private static string WithoutEnding(string text, IEnumerable<string> endings)
     {
         var rest = Phrase.Tidy(text);
         for (var again = true; again;)
         {
             again = false;
-            foreach (var ending in Lexicon.All.SelectMany(l => l.After))
+            foreach (var ending in endings)
             {
                 if (rest.Length <= ending.Length + 1 || !rest.EndsWith(ending, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!Phrase.IsWide(ending[0]) && rest[^(ending.Length + 1)] is not (' ' or ',')) continue;

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Tasklark.Voice;
 using Tasklark.Win;
 
 namespace Tasklark.App;
@@ -13,11 +14,15 @@ namespace Tasklark.App;
 /// </summary>
 public static class Install
 {
-    private const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tasklark";
-    public const string Quit = @"Local\Tasklark.Quit";
+    private static readonly string? Other = Environment.GetEnvironmentVariable("TASKLARK_INSTALL") is { Length: > 0 } other ? Path.GetFullPath(other) : null;
 
-    public static string Home { get; } = Environment.GetEnvironmentVariable("TASKLARK_INSTALL") is { Length: > 0 } other ? other
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Tasklark");
+    /// <summary>TASKLARK_INSTALL names another home, for trying things out. That one keeps to itself: it runs beside the real one, and leaves its shortcuts and its start with Windows alone.</summary>
+    public static string Home { get; } = Other ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Tasklark");
+
+    /// <summary>What sets the names of another home apart.</summary>
+    public static string Mark { get; } = Other is null ? "" : "." + WakeName.Sound(Other);
+    private static readonly string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tasklark" + Mark;
+    public static string Quit { get; } = @"Local\Tasklark.Quit" + Mark;
 
     private static string Exe => Path.Combine(Home, "Tasklark.exe");
     /// <summary>What Windows starts: the one at home, once there is one.</summary>
@@ -35,6 +40,10 @@ public static class Install
 
     /// <summary>How Tasklark-Setup.exe starts the app it unpacked into the temp folder.</summary>
     public const string BySetup = "--setup";
+    /// <summary>How the app is started when it took the place of an older one.</summary>
+    public const string Updated = "--updated";
+    /// <summary>How the older one is started again when that went wrong.</summary>
+    public const string NotUpdated = "--not-updated";
 
     /// <summary>
     /// Started from anywhere else, such as the folder of the zip or the setup: copies itself home and starts from there.
@@ -45,15 +54,16 @@ public static class Install
 #if DEBUG
         return null;
 #else
-        if (IsHome) { Tidy(); return null; }
+        if (IsHome) { Overlay.Tidy(Home); return null; }
+        bool isFirst;
+        using (var before = Registry.CurrentUser.OpenSubKey(Uninstall)) isFirst = before is null;
         try
         {
-            bool isFirst;
-            using (var before = Registry.CurrentUser.OpenSubKey(Uninstall)) isFirst = before is null;
             CloseOthers();
-            Copy(Here, Home);
+            Overlay.Copy(Here, Home);
             Register();
-            if (isFirst)
+            if (Other is not null) { }
+            else if (isFirst)
             {
                 foreach (var link in Shortcuts)
                     // Without a shortcut it still runs, and the Start menu finds it by its entry in Installed apps.
@@ -63,9 +73,7 @@ public static class Install
             }
             // The old place is gone with the zip: Windows starts this one now.
             else if (Startup.IsOn) Startup.IsOn = true;
-            var start = new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = Home };
-            foreach (var arg in args.Where(a => a != BySetup)) start.ArgumentList.Add(arg);
-            using var started = Process.Start(start);
+            StartHome(isFirst ? args : [.. args, Updated]);
             return 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or TargetInvocationException or System.ComponentModel.Win32Exception)
@@ -73,10 +81,28 @@ public static class Install
             Log.Write("install", e.ToString());
             // From a folder it still works where it is. The setup's folder is deleted in a moment.
             if (!args.Contains(BySetup)) return null;
-            System.Windows.MessageBox.Show($"Tasklark could not be put in {Home}.\n\n{e.Message}", "Tasklark", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            var goesOn = "";
+            // The one from before is whole again, and was closed for this.
+            if (!isFirst && File.Exists(Exe))
+                try
+                {
+                    StartHome(["--quiet", NotUpdated]);
+                    // It asked for this update itself, and says how it went.
+                    if (args.Contains("--quiet")) return 1;
+                    goesOn = "\n\nThe version you had goes on.";
+                }
+                catch (System.ComponentModel.Win32Exception f) { Log.Write("install", f.Message); }
+            System.Windows.MessageBox.Show($"Tasklark could not be put in {Home}.\n\n{e.Message}{goesOn}", "Tasklark", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             return 1;
         }
 #endif
+    }
+
+    private static void StartHome(IEnumerable<string> args)
+    {
+        var start = new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = Home };
+        foreach (var arg in args.Where(a => a != BySetup)) start.ArgumentList.Add(arg);
+        using var started = Process.Start(start);
     }
 
     /// <summary>Asks the Tasklark that runs to end, and ends one that is too old to be asked. The relays of coding agents stay.</summary>
@@ -104,7 +130,7 @@ public static class Install
         catch (Exception e) when (e is COMException or TargetInvocationException) { }
         foreach (var process in Process.GetProcessesByName("Tasklark"))
         {
-            if (process.Id == me) continue;
+            if (process.Id == me || (Other is not null && !IsIn(Other, process))) continue;
             var line = "";
             if (wmi is not null)
                 try
@@ -117,40 +143,13 @@ public static class Install
         }
     }
 
+    private static bool IsIn(string folder, Process process)
+    {
+        try { return process.MainModule?.FileName is { } exe && Same(Path.GetDirectoryName(exe)!, folder); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     private static object? Call(object on, string method, params object[] with) => on.GetType().InvokeMember(method, BindingFlags.InvokeMethod, null, on, with);
-
-    /// <summary>What did not change is left alone. A file in use, such as a relay's exe, is renamed: Windows allows that.</summary>
-    private static void Copy(string from, string to)
-    {
-        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(to, Path.GetRelativePath(from, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            var source = new FileInfo(file);
-            if (File.Exists(target) && new FileInfo(target) is var old && old.Length == source.Length && old.LastWriteTimeUtc == source.LastWriteTimeUtc) continue;
-            try { File.Copy(file, target, true); }
-            catch (IOException)
-            {
-                File.Move(target, $"{target}.{Guid.NewGuid():N}.old");
-                File.Copy(file, target, true);
-            }
-            // From a zip of the internet: Windows would ask at every start whether to run it.
-            DeleteFileW(target + ":Zone.Identifier");
-        }
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool DeleteFileW(string path);
-
-    /// <summary>What an update left behind in use.</summary>
-    private static void Tidy()
-    {
-        try
-        {
-            foreach (var old in Directory.EnumerateFiles(Home, "*.old", SearchOption.AllDirectories))
-                try { File.Delete(old); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
 
     /// <summary>In Installed apps, with its size and an Uninstall button.</summary>
     private static void Register()
@@ -191,9 +190,12 @@ public static class Install
     public static int Remove()
     {
         CloseOthers();
-        foreach (var link in Shortcuts)
-            try { File.Delete(link); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        Startup.IsOn = false;
+        if (Other is null)
+        {
+            foreach (var link in Shortcuts)
+                try { File.Delete(link); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            Startup.IsOn = false;
+        }
         Registry.CurrentUser.DeleteSubKeyTree(Uninstall, false);
         var data = Log.Folder;
         if (Directory.Exists(data) && !Same(data, Home))

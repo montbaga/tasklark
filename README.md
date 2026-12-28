@@ -32,7 +32,7 @@ It runs on your own PC, with the programs you already have. It's free, and you n
 | Memory | 16 GB, like the PC it was made and tested on. The language model takes about 3 GB of it |
 | Free disk space | 4 GB |
 | Microphone | Only if you want to speak. The one in a laptop will do |
-| Internet | For the downloads below. After that only for websites, web searches and big jobs |
+| Internet | For the downloads below. After that for websites, web searches, big jobs and a daily look for a new version |
 
 You need no account and no key.
 
@@ -51,7 +51,7 @@ You need no account and no key.
 ### Install it
 
 1. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) and open it. If the browser holds it back, choose **Keep**.
-2. Windows may warn you, because the program isn't signed. Press **More info**, then **Run anyway**.
+2. Windows may warn you, because the program [isn't signed yet](#code-signing-policy). Press **More info**, then **Run anyway**.
 3. Tasklark sets itself up in a few seconds, without asking for an administrator. From now on it's in the Start menu and on your desktop, and it starts with Windows. You can delete the setup file.
 4. The welcome page opens. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
 5. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
@@ -103,10 +103,12 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Put pages in tabs | "open two tabs in Chrome, YouTube in the first and Instagram in the second"<br>"go to the first tab"<br>"close Instagram" |
 | Work in a window | "click the second result"<br>"scroll to the bottom"<br>"undo" |
 | Write | "open Notepad and type hello"<br>"change Friday to Monday"<br>"make the first line bold" |
-| Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop" |
+| Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop"<br>"sort the files by size and open the biggest one" |
 | Play something | "play Last Christmas"<br>"pause"<br>"next video"<br>"a bit louder"<br>"volume 60" |
 | Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
-| Look after your mail | "delete this email"<br>"reply saying I'll be there at six" |
+| Look after your mail | "delete this email"<br>"reply saying I'll be there at six"<br>"find the mail about the invoice and flag it" |
+| Write to somebody | "tell Nadia that I am ten minutes late"<br>"send Stefan a message saying the numbers are ready" |
+| Plan your day | "make a new event called dentist on 8 January at 3 pm and save it"<br>"add milk, bread and coffee to my list" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
 | Change Windows | "turn on dark mode"<br>"it's too bright"<br>"Bluetooth off"<br>"empty the recycle bin" |
 | Set a timer | "set a timer for 10 minutes"<br>"remind me at 3 to call Mum"<br>"how much time is left?" |
@@ -125,7 +127,9 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Handle tabs | "open YouTube and Gmail in two tabs"<br>"open Pinterest in the second tab"<br>"close three tabs"<br>"close the YouTube tabs" |
 | Make several things at once | "create three folders on the desktop called one, two and three"<br>"open Documents and create a folder called Work and inside it create a file called notes" |
 | Go on with what you made | "create a folder called Paris trip in Documents"<br>"create a text file called packing list in it and write passport and camera in it"<br>"open it" |
-| Rename and delete | "rename the folder Work to Office"<br>"delete the folder Office" |
+| Rename, move and delete | "rename the folder Work to Office"<br>"move the garden plan and the old letter to the insurance folder"<br>"delete the folder Office" |
+| Work something out | "open calculator and work out 15 percent of 240" |
+| Shop | "put the most expensive kettle in my bag and show me the bag" |
 | Look through a folder | "sort by size"<br>"show the newest files first"<br>"large icons"<br>"go back" |
 | Save and note down | "save it as holiday plan in Documents"<br>"make a note: buy milk" |
 | Fill in a form | "set name to Ann and city to Riga"<br>"my email is ann at example dot com"<br>"that email is wrong, delete it" |
@@ -139,6 +143,8 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 
 Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, or else in the one you used last, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
 
+Messages, mail, events and tasks go into the app or website that is open in front of you. Before anything is sent, Tasklark asks.
+
 Deleted files go to the recycle bin.
 
 </details>
@@ -150,6 +156,7 @@ Most of the time there is only the bird. Call it, and a small panel opens at the
 | On the screen | What it means |
 | --- | --- |
 | <img src="docs/images/bird.png" width="68" alt="The bird, round and green"> | It's there. Click it to type, right-click it for the menu, drag it where you like. |
+| A small dot on the bird | There is a new version. Right-click the bird to [get it](#update-or-remove-it). |
 | <img src="docs/images/bird-listens.png" width="68" alt="The bird with a thin gold ring"> | A thin gold ring: it waits for its name. |
 | <img src="docs/images/panel-listens.png" width="242" alt="The panel says: I'm listening"> | Speak now. |
 | <img src="docs/images/panel-heard.png" width="338" alt="The panel shows a sentence in quotation marks"> | This is what it heard. |
@@ -240,9 +247,19 @@ Before Tasklark sends, deletes, buys or installs something, it asks. Say "yes" o
 
 These rules catch a lot, but not everything. A button can do more than its label says, so stay near when the work matters. If you want no questions at all, choose **Settings > Actions > Never ask**. Then a misheard word can do harm.
 
+### Privacy
+
 Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. Your own words are kept only if you turn on **Settings > History > Keep what I asked for too**.
 
-Tasklark sends no usage data. It goes online only for the files you download, the websites you ask for, and big jobs. A question about the weather, the news or the world opens a web search with your words.
+Tasklark sends no usage data, and nothing goes to its maker. It goes online only for these:
+
+| When | Who gets what | How to avoid it |
+| --- | --- | --- |
+| Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day** |
+| You press **Download** or update | GitHub or Hugging Face sends the file | Don't press it |
+| You ask for a website, a search, the weather or the news | Your browser opens the page. A search has your words in it | Don't ask for it |
+| You hand over a [big job](#big-jobs) | Anthropic gets your request and what the windows it works in show, through your own account | **Settings > Big jobs > Never: all stays on this PC** |
+| A [coding agent](#for-coding-agents) uses Tasklark | The company that runs the agent gets what the agent reads | Off unless you turn it on |
 
 ## Languages
 
@@ -308,6 +325,7 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Big jobs | It asks before one goes to Claude | Go ahead, or never |
 | The bird | Always there | Hidden until you use it |
 | Start with Windows | On | Off |
+| Look for a new version once a day | On | Off |
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-dark.png">
@@ -328,6 +346,7 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Show each step while it works | Off | The panel lists all steps. Otherwise it has one line. |
 | Hide the bird when I don't use it | Off | The keys and the icon beside the clock bring it back. |
 | Start with Windows | On | Tasklark starts when you sign in. |
+| Look for a new version once a day | On | It asks GitHub for the number of the newest version. Nothing is installed until you say so. |
 
 **Actions**
 
@@ -439,6 +458,7 @@ On a laptop with a Core i7-1355U, Iris Xe graphics and 16 GB of memory, most com
 | 55 everyday requests, first step right | 50 on the first run ever, 54 after fixes |
 | Time to work out that first step | Median 1 ms by the rules, up to 0.9 s when the model is needed |
 | 67 requests about the thing in front ("delete the email"), on made-up pages | 56 at the first try, 66 after fixes |
+| 78 whole jobs from the first word to the last ("reply to Marta saying the garage is fine with me and send it"), on a made-up PC | 43 at the first try, 77 after fixes. The last one is too much for the model on the PC, and Tasklark says so |
 | 36 held-out picks by the model alone | 33 right. None of the 3 misses would have been clicked without asking |
 | Time for one pick, median | About 0.2 s |
 | 30 held-out steps of big jobs: asks before the risky ones | 9 of 10, and 10 since "Book a table" was added to the word list |
@@ -451,6 +471,8 @@ On a laptop with a Core i7-1355U, Iris Xe graphics and 16 GB of memory, most com
 
 The voices are the English ones that come with Windows. For the music, one of them sang over a made-up tune. Real people in real rooms are harder to understand. The requests were tried on made-up windows, so programs with poor accessibility support will do worse.
 
+The whole jobs came in three rounds, each written before it was run: 16 of 32 were right at the first try, then 13 of 23, then 14 of 23. A job counts only if all of it is done, nothing else has changed, and Tasklark asked before it sent or deleted something. The first tries tell you more about new requests than the 77 does.
+
 Hindi was tried with 24 recordings of people reading news sentences: 9.5% of the words were wrong. Commands were tried with three computer voices, which speak less clearly than people. Of 84 commands that no rule had been made for, 65 were understood.
 
 The files are in [bench](bench). These commands use the models that the app has downloaded:
@@ -458,6 +480,7 @@ The files are in [bench](bench). These commands use the models that the app has 
 ```powershell
 dotnet run -c Release --project bench/Tasklark.Bench -- requests bench/requests.json
 dotnet run -c Release --project bench/Tasklark.Bench -- requests bench/in-front.json
+dotnet run -c Release --project bench/Tasklark.Bench -- jobs all
 dotnet run -c Release --project bench/Tasklark.Bench -- picks bench/picks-test.json
 dotnet run -c Release --project bench/Tasklark.Bench -- opinion bench/job-steps.json 0.15
 dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt accuracy
@@ -468,7 +491,15 @@ dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt t
 
 ## Update or remove it
 
-To update, download the new [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) and open it. The new version closes the old one and takes its place. Your settings and the downloaded files stay. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
+When there is a new version, a small dot appears on the bird. To get it, do one of these:
+
+- Right-click the bird and choose **Update to …**.
+- Open **Settings > General** and press **Update to …**.
+- Say "Taski, update yourself".
+
+Tasklark downloads the new version from this page, checks its fingerprint, waits until nothing is running, and starts again as the new one. Your settings and the downloaded files stay. To see where you are, ask "which version are you?" or "is there a new version of you?".
+
+**Version 0.3 or older** can't do this yet. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) once more and open it. It closes the old version and takes its place. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
 
 To remove it:
 
@@ -519,6 +550,15 @@ dotnet test tests/Tasklark.Tests
 Two kinds of tests are skipped unless you ask for them: those that move the real mouse (`TASKLARK_LIVE=1`), and those that need the downloaded models (`TASKLARK_MODELS` with their folder).
 
 </details>
+
+## Code signing policy
+
+Tasklark isn't signed yet. That's why Windows warns you when you install it. I'm applying to [SignPath Foundation](https://signpath.org), which gives free certificates to open source projects. If they accept Tasklark, this will hold: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). Nothing is built on a private PC.
+- **What gets signed:** only Tasklark's own programs. Other people's parts stay as they are.
+- **Who does what:** [Monty Bagati](https://github.com/montbaga) writes the code, reviews what others send in, and approves each release by hand.
+- **Privacy:** see [what goes online, and when](#privacy).
 
 ## Help
 

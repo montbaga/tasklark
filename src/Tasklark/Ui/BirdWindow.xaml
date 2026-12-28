@@ -20,6 +20,7 @@
         <Grid Width="48" Height="48">
             <Ellipse x:Name="Ring" Stroke="{DynamicResource Gold}" StrokeThickness="1.5" Margin="1" Visibility="Collapsed" />
             <ui:Bird x:Name="Lark" Width="29" Height="24" Margin="1,0,0,1" />
+            <Ellipse x:Name="News" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0" Fill="{DynamicResource Mint}" Stroke="{DynamicResource Paper}" StrokeThickness="2" Visibility="Collapsed" />
         </Grid>
     </Button>
 </Window>
