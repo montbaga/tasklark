@@ -78,6 +78,9 @@ public sealed class Job
     private const string Says = "(?:saying|that says|which says|says|that reads|with the text|with the message|telling (?:him|her|them)(?: that)?|and say)";
     private const string Names = "(?:called|named|titled|with the title)";
 
+    /// <summary>"Message Alex". What was heard may also be a cough, with no word in it.</summary>
+    public static bool IsChat(string text) => Text.Words(text).Count > 1 && Read(text).Chat is not null;
+
     public static Job Read(string clause)
     {
         clause = Sayings.InPlainWords(Grammar.InEnglish(clause.Trim()));

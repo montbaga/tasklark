@@ -377,7 +377,7 @@ public static class SpeechGate
         // A big job is told in more than one breath.
         if (BigWork.Named(request) is not null || BigWork.Looks(request)) return ForABigJob;
         // "Message Monty": a name may have a second word, but nothing else is missing.
-        if (Job.Read(request).Chat is not null) return 0.45f;
+        if (Job.IsChat(request)) return 0.45f;
         var words = Text.Words(request);
         var goesOn = words.Count < 2 || words.Any(w => Lexicon.All.Any(l => l.TypingWords.Contains(w))) || Lexicon.IsSmall(words[^1]) || Lexicon.IsVerb(words[^1]);
         return goesOn ? 1 : Lexicon.IsVerb(words[0]) ? 0.6f : 0.7f;
@@ -435,7 +435,7 @@ public static class SpeechGate
     /// </summary>
     public static bool IsCommand(string text)
     {
-        if (BigWork.Named(text) is not null || Grammar.Parse(text) is { Count: > 0 } || Arithmetic.Keys(text) is not null || Arithmetic.Next(text) is not null || Hindi.IsRequest(text) || Job.Read(text).Chat is not null) return true;
+        if (BigWork.Named(text) is not null || Grammar.Parse(text) is { Count: > 0 } || Arithmetic.Keys(text) is not null || Arithmetic.Next(text) is not null || Hindi.IsRequest(text) || Job.IsChat(text)) return true;
         // "Can you turn it on?" asks for the same as "turn it on".
         var isAsked = Regex.IsMatch(text, @"^\W*(?:(?:and|now|so|then|okay|ok)\W+)*(?:can|could|would|will) you\b", RegexOptions.IgnoreCase);
         return (isAsked || !text.TrimEnd().EndsWith('?')) && Text.Words(Phrasing.WithoutOpening(text)) is [var first, _, ..] && Lexicon.IsVerb(first);

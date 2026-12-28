@@ -242,6 +242,33 @@ public sealed class InSightTests
         Assert.Equal(["Direct Messages", "Our Server"], rows.Select(r => r.Row.Label));
     }
 
+    /// <summary>A cough or a breath is written down as next to nothing, and must not break the listening.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(".")]
+    [InlineData("...")]
+    [InlineData("Um.")]
+    [InlineData("Uh, um.")]
+    [InlineData("Okay.")]
+    [InlineData("And")]
+    [InlineData("And then")]
+    [InlineData("Please.")]
+    [InlineData("Can you")]
+    [InlineData("Hey Taski.")]
+    [InlineData("Hey Taski, um.")]
+    [InlineData("Hey Taski, message")]
+    [InlineData("?")]
+    [InlineData("\u0964")]
+    public void NearlyNothingIsHeardWithoutHarm(string text)
+    {
+        var name = new Voice.WakeName("Taski");
+        Assert.InRange(Voice.SpeechGate.QuietAfter(text, Rig.Apps, name), 0.1f, 2f);
+        Voice.SpeechGate.IsCommand(text);
+        Voice.SpeechGate.IsStray(text);
+        new Voice.SecondEar((_, _, _, _) => Task.FromResult(""), new FakeModel(), "").Wants(text, name, Rig.Apps);
+    }
+
     [Fact]
     public void ANameIsNoReasonToWait()
     {
