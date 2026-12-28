@@ -202,7 +202,7 @@ At first the history has only the steps, and nothing you said. For your own word
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
-  <img src="docs/images/history-light.png" alt="The History page: a search box, and below it the requests of today, each with a Run again button and a mark: Worked, Undone, Corrected or Didn't work.">
+  <img src="docs/images/history-light.png" alt="The History page: a search box, and below it the requests of yesterday, each with a Run again button and a mark: Worked, Undone, Corrected or Didn't work.">
 </picture></p>
 
 ## Big jobs
