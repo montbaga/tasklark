@@ -49,6 +49,7 @@
   <nav class="toc" aria-label="On this page"><ul>
     <li><a href="#how">How it works</a></li>
     <li><a href="#say">What you can say</a></li>
+    <li><a href="#ai">Bring the AI you have</a></li>
     <li><a href="#asks">It asks first</a></li>
     <li><a href="#privacy">Privacy</a></li>
     <li><a href="#speed">How well it works</a></li>
@@ -81,6 +82,12 @@
       <p><a href="https://github.com/montbaga/tasklark#what-you-can-say">See all examples</a></p>
       <p>English works best. German, Spanish, French, Italian, Dutch, Polish, Portuguese and Latvian work too. Hindi and 51 more languages are extra downloads, and <a href="https://github.com/montbaga/tasklark#languages">some of them are often misheard</a>.</p>
     </section>
+    <section id="ai">
+      <h2>Bring the AI you have</h2>
+      <p>Short requests are done on your PC. For a long one, say “big job” first, and a stronger AI does the thinking: Claude, ChatGPT, Codex, Gemini, Grok, Kiro, DeepSeek, Mistral, Kimi, hundreds more through OpenRouter, or one that runs on your own PC.</p>
+      <p>Under <b>Settings &gt; Big jobs</b>, paste your key and press Connect: Tasklark finds out which AI it’s for. Or use your monthly account, where its maker allows that. You can disconnect it just as easily.</p>
+      <p><a href="https://github.com/montbaga/tasklark#choose-your-ai">See which AI needs what</a></p>
+    </section>
     <section id="asks">
       <h2>It asks before it matters</h2>
       <p>Before Tasklark sends, deletes, buys or installs something, it asks. You answer “yes” or “no”. Passwords are always yours to fill in.</p>
@@ -96,8 +103,9 @@
 <tr><th scope="row">Once a day, and when you ask for an update</th><td data-label="Who gets what">GitHub is asked for the number of the newest version. Like any website, it sees your internet address. Nothing about you or your PC is added.</td><td data-label="How to prevent it">Turn off <b>Settings &gt; General &gt; Look for a new version once a day</b></td></tr>
 <tr><th scope="row">You press Download or Update</th><td data-label="Who gets what">GitHub or Hugging Face sends the file, and sees your internet address.</td><td data-label="How to prevent it">Don’t press it</td></tr>
 <tr><th scope="row">You ask for a website, a search, the weather or the news</th><td data-label="Who gets what">Your own browser opens the page. A search has your words in it.</td><td data-label="How to prevent it">Don’t ask for it</td></tr>
-<tr><th scope="row">You hand over a big job</th><td data-label="Who gets what">Anthropic gets your request and what the windows it works in show, through your own Claude account.</td><td data-label="How to prevent it">Choose <b>Settings &gt; Big jobs &gt; Never: all stays on this PC</b></td></tr>
-<tr><th scope="row">You connect a coding agent</th><td data-label="Who gets what">The company that runs the agent gets what the agent reads. You let it into each app.</td><td data-label="How to prevent it">Off unless you turn it on</td></tr>
+<tr><th scope="row">You hand over a big job</th><td data-label="Who gets what">The company of the AI you chose gets your request and what the windows it works in show. An AI that runs on your PC sends nothing.</td><td data-label="How to prevent it">Choose <b>Settings &gt; Big jobs &gt; Never use it</b>, or an AI on your PC</td></tr>
+<tr><th scope="row">You connect an AI, or open its page in the settings</th><td data-label="Who gets what">Its company gets your key and a short test, and is asked for the names of its models.</td><td data-label="How to prevent it">Don’t connect one</td></tr>
+<tr><th scope="row">You let another AI app use Tasklark</th><td data-label="Who gets what">The company that runs it gets what it reads. You let it into each app.</td><td data-label="How to prevent it">Off unless you turn it on</td></tr>
 </tbody></table></div>
       <p><a href="privacy.html">Read the full privacy policy</a></p>
     </section>
@@ -119,7 +127,7 @@
         <li>It can mishear you, above all in a noisy room.</li>
         <li>Programs that run as administrator are closed to it.</li>
         <li>Some programs tell Windows little about their buttons. There it is less exact.</li>
-        <li>Long jobs are too much for the model on your PC. If you allow it, those go to Claude, through your own account. Say “big job” first.</li>
+        <li>Long jobs are too much for the model on your PC. If you allow it, those go to <a href="#ai">an AI that you choose</a>.</li>
       </ul>
     </section>
     <section id="get">
@@ -142,8 +150,8 @@
     </section>
     <section id="signing">
       <h2>Code signing</h2>
-      <p>Tasklark isn’t signed yet, which is why Windows warns you. I’m applying to <a href="https://signpath.org">SignPath Foundation</a>, which signs open source programs for free.</p>
-      <p>Until then you can check a download yourself: the <a href="https://github.com/montbaga/tasklark/releases/latest">releases page</a> shows the SHA-256 fingerprint of each file.</p>
+      <p>Tasklark isn’t signed yet, which is why Windows warns you. It has no certificate so far.</p>
+      <p>You can check a download yourself: the <a href="https://github.com/montbaga/tasklark/releases/latest">releases page</a> shows the SHA-256 fingerprint of each file.</p>
       <p><a href="code-signing.html">Read the code signing policy</a></p>
     </section>
     <section id="maker">

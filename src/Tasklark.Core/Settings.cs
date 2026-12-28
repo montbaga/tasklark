@@ -20,8 +20,23 @@ public sealed class AgentLimits
     public bool Has(string app) => OnlyApps.Count == 0 || OnlyApps.Any(a => Text.Normalized(a) == Text.Normalized(app));
 }
 
-/// <summary>Whether long jobs may go to Claude on the internet.</summary>
+/// <summary>Whether long jobs may go to the AI that the person chose for them.</summary>
 public enum BigJobs { AskFirst, GoAhead, Off }
+
+/// <summary>How the person connected one AI. A key is not in here: Windows keeps it.</summary>
+public sealed class AiSetup
+{
+    public Agents.AiWay Way { get; set; }
+    /// <summary>Empty: what the app of that AI takes by itself.</summary>
+    public string Model { get; set; } = "";
+    /// <summary>Where it answers, for one that is not in the list of Tasklark, or runs on this PC.</summary>
+    public string Address { get; set; } = "";
+    public Agents.AiForm Form { get; set; }
+    /// <summary>What the person, or the program it runs in, calls it.</summary>
+    public string Name { get; set; } = "";
+    /// <summary>The person disconnected it. Kept for Claude alone, which needs no setup when its app is there.</summary>
+    public bool IsOff { get; set; }
+}
 
 public sealed class Settings
 {
@@ -71,9 +86,12 @@ public sealed class Settings
     public Dictionary<string, AgentLimits> AgentLimits { get; set; } = [];
 
     public BigJobs BigJobs { get; set; } = BigJobs.AskFirst;
+    /// <summary>Which AI does the big jobs, by its id in `AiCatalog`. Empty: none, until the person chooses one.</summary>
+    public string Ai { get; set; } = Agents.AiCatalog.Claude;
+    public Dictionary<string, AiSetup> Ais { get; set; } = [];
     public string BigJobModel { get; set; } = "claude-opus-5-6";
     public string BigJobEffort { get; set; } = "low";
-    /// <summary>Where one job ends at the latest, in dollars as Claude counts them, whatever the account pays.</summary>
+    /// <summary>Where one job ends at the latest, in dollars as Claude Code counts them, whatever the account pays.</summary>
     public double BigJobBudget { get; set; } = 5;
 
     public bool KeepHistory { get; set; } = true;
@@ -195,11 +213,11 @@ public sealed class History(Settings settings, string? path = null)
         Write(new(DateTime.Now, app, title, agent, ok) { Note = note, Run = run });
     }
 
-    /// <summary>A request, once it is over: its steps stand before it.</summary>
-    public void Asked(string said, Outcome outcome, bool byClaude = false, long run = 0)
+    /// <summary>A request, once it is over: its steps stand before it. `by` is the AI that did a big job.</summary>
+    public void Asked(string said, Outcome outcome, string? by = null, long run = 0)
     {
         if (!settings.KeepHistory || !settings.KeepRequests) return;
-        // Not Claude after all, and it is about to be tried on this PC: that is what counts.
+        // Not a big job after all, and it is about to be tried on this PC: that is what counts.
         if (outcome is { Kind: OutcomeKind.Stopped, Message: "" }) return;
         var fate = outcome.Kind switch
         {
@@ -207,7 +225,7 @@ public sealed class History(Settings settings, string? path = null)
             OutcomeKind.Stopped => Fate.Stopped,
             _ => Fate.Failed,
         };
-        Write(new(DateTime.Now, "", byClaude ? "Big job" : "Request", byClaude ? "Claude" : null, fate == Fate.Worked) { Said = said, Note = outcome.Message.Length > 0 ? Text.OneLine(outcome.Message, 200) : null, Run = run, Mark = fate });
+        Write(new(DateTime.Now, "", by is null ? "Request" : "Big job", by, fate == Fate.Worked) { Said = said, Note = outcome.Message.Length > 0 ? Text.OneLine(outcome.Message, 200) : null, Run = run, Mark = fate });
     }
 
     /// <summary>It turned out otherwise: the request, where it is kept, and the last thing that was done for it get this mark.</summary>

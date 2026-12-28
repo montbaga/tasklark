@@ -8,34 +8,37 @@ using Tasklark.Win;
 namespace Tasklark.Agents;
 
 /// <summary>
-/// One long job of the person, thought through by Claude Code: the person's own copy, with their own account.
+/// One long job of the person, thought through by an app they have, such as Claude Code: their own copy, with their own account.
 /// It gets the tools of Tasklark and a web search, and neither files nor a command line, so every step it
 /// wants on this PC comes through the same door as that of any agent, and waits at the same questions.
 /// </summary>
-public sealed class BigJob(string exe, string folder, Func<(string Program, string[] First)?>? find = null)
+public sealed class BigJob(string exe, string folder, Func<(string Program, string[] First)?>? find = null, string id = AiCatalog.Claude)
 {
+    private readonly AiMaker _maker = AiCatalog.Of(id)!;
     public const string Name = "Claude";
     private Native.ProcessGroup? _group;
 
     /// <summary>What the person asked before, and what came of it: "now put that in an email" is about it.</summary>
     public sealed record Before(string Request, string Answer);
 
-    public bool IsThere => (find ?? Find)() is not null;
+    public bool IsThere => (find ?? Look)() is not null;
+    private (string Program, string[] First)? Look() => _maker.Id == AiCatalog.Claude ? Find(Folders()) : HelperApps.Find(_maker.Id, Folders());
 
     /// <summary>True for a process that the running job started, and for no other that calls itself Claude.</summary>
     public bool Owns(uint process) => _group?.Has(process) == true;
 
     // Finding it -----------------------------------------------------------------------
 
-    /// <summary>The program itself. What npm puts on the path is a script, and that would mangle a long argument.</summary>
-    public static (string Program, string[] First)? Find()
+    /// <summary>Where programs are. The path is read anew: the person may have installed one a minute ago.</summary>
+    private static List<string> Folders()
     {
-        var folders = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim('"'))
-            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"))
-            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"));
-        return Find([.. folders]);
+        string Of(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
+        var path = new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine }.SelectMany(t => (Environment.GetEnvironmentVariable("PATH", t) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries));
+        return [.. path.Select(f => Environment.ExpandEnvironmentVariables(f.Trim('"'))).Append(Path.Combine(Of(Environment.SpecialFolder.UserProfile), ".local", "bin")).Append(Path.Combine(Of(Environment.SpecialFolder.UserProfile), ".grok", "bin"))
+            .Append(Path.Combine(Of(Environment.SpecialFolder.ApplicationData), "npm")).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
+    /// <summary>The program itself. What npm puts on the path is a script, and that would mangle a long argument.</summary>
     public static (string Program, string[] First)? Find(IReadOnlyList<string> folders)
     {
         foreach (var folder in folders)
@@ -57,7 +60,9 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
 
     /// <summary>Whether the person is asked before a risky step. Not when Settings says "never ask".</summary>
     public bool IsAsking { get; set; } = true;
-    public string Instructions => Told.Replace("{{asks}}", IsAsking ? Asks : AsksNothing, StringComparison.Ordinal);
+    public string Instructions => InstructionsFor(IsAsking, HelperApps.Searches(_maker.Id));
+    public static string InstructionsFor(bool isAsking, bool searches) =>
+        Told.Replace("{{asks}}", isAsking ? Asks : AsksNothing, StringComparison.Ordinal).Replace("{{search}}", searches ? "Search the web for facts and for the right page." : "For facts and for the right page, `open` a search page with your words in its address, such as https://www.google.com/search?q=hotels+rome, and read it.", StringComparison.Ordinal);
 
     private const string Told =
         """
@@ -65,7 +70,7 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
 
         How to work
         - `open` an app or page, `look`, act on an id, look again. `then: "look"` saves a call, and `steps` does a run of simple steps in one.
-        - Search the web for facts and for the right page. Open a page in the browser when the job needs the page itself: a price of today, a form, something of the person's own.
+        - {{search}} Open a page in the browser when the job needs the page itself: a price of today, a form, something of the person's own.
         - A window that tells `look` little is seen with `screenshot`; then `click` takes x and y in that picture, and `drag` an `area` of it.
         - The person waits, so be quick: as few calls as you can. Fill in a form with one `steps`. Draw freehand with the pen or brush that is chosen: one `drag` with all circles and lines. In a game send ten keys or more with one `steps`, and look only when it matters.
         - Files: make all folders with one `steps` (ctrl+shift+n, then `type` the name with `submit` and no id), look, then move all with one more: `click` with `ids`, ctrl+x, `click` the folder, ctrl+v, alt+up, and so on.
@@ -104,8 +109,9 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
         return text.ToString();
     }
 
-    private ProcessStartInfo Start((string Program, string[] First) claude, string model, string effort, double budget)
+    private ProcessStartInfo Start((string Program, string[] First) claude, string message, string model, string effort, double budget)
     {
+        if (_maker.Id != AiCatalog.Claude) return HelperApps.Start(_maker.Id, claude, exe, Path.Combine(folder, "big-jobs", _maker.Id), message, model, Instructions);
         // An empty folder of its own: nothing there to read by accident.
         var work = Directory.CreateDirectory(Path.Combine(folder, "big-jobs", "empty")).FullName;
         var servers = Path.Combine(folder, "big-jobs", "tools.json");
@@ -139,44 +145,49 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
     /// <summary>`says` gets the short words on what is done now.</summary>
     public async Task<Outcome> RunAsync(string message, string model, string effort, double budget, Action<string> says, CancellationToken ct)
     {
-        if ((find ?? Find)() is not { } claude) return new(OutcomeKind.Failed, NotThere);
+        var app = _maker.AppName;
+        if ((find ?? Look)() is not { } program) return new(OutcomeKind.Failed, NotThereFor(_maker));
         using var group = new Native.ProcessGroup();
         Process? process;
-        try { process = Process.Start(Start(claude, model, effort, budget)); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { return new(OutcomeKind.Failed, $"Claude Code did not start: {e.Message}"); }
-        if (process is null) return new(OutcomeKind.Failed, "Claude Code did not start.");
+        try { process = Process.Start(Start(program, message, model, effort, budget)); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { return new(OutcomeKind.Failed, $"{app} did not start: {e.Message}"); }
+        if (process is null) return new(OutcomeKind.Failed, $"{app} did not start.");
         using var _ = process;
         group.Add(process);
         _group = group;
+        var report = new HelperApps.Report(_maker);
         try
         {
             var errors = process.StandardError.ReadToEndAsync(ct);
-            await process.StandardInput.WriteAsync(message.AsMemory(), ct);
+            await process.StandardInput.WriteAsync((HelperApps.TakesFile(_maker.Id) ? "" : message).AsMemory(), ct);
             process.StandardInput.Close();
             Outcome? outcome = null;
-            while (outcome is null && await process.StandardOutput.ReadLineAsync(ct) is { } line) outcome = Read(line, says);
+            while (outcome is null && await process.StandardOutput.ReadLineAsync(ct) is { } line) outcome = _maker.Id is AiCatalog.Claude or "grok" ? Read(line, says, _maker) : report.Read(line, says);
             if (outcome is not null) return outcome;
-            var why = Text.OneLine(await errors, 200);
+            var why = Text.OneLine(HelperApps.Bare(await errors), 300);
+            await process.WaitForExitAsync(ct);
+            if (process.ExitCode == 0 && report.Said is { Length: > 0 } said) return new(OutcomeKind.Answered, said);
             Log.Write("big job", "no result: " + why);
-            return new(OutcomeKind.Failed, Explain(why) ?? "Claude Code ended without an answer. tasklark.log says more.");
+            return new(OutcomeKind.Failed, Explain(why, _maker) ?? $"{app} ended without an answer. tasklark.log says more.");
         }
-        catch (IOException) when (!ct.IsCancellationRequested) { return new(OutcomeKind.Failed, "Claude Code ended without an answer."); }
+        catch (IOException) when (!ct.IsCancellationRequested) { return new(OutcomeKind.Failed, $"{app} ended without an answer."); }
         // The group ends with it, and so does everything in it.
         finally { _group = null; }
     }
 
-    public const string NotThere = "Big jobs need Claude Code on this PC. Get it from claude.com/claude-code, sign in once, then ask me again.";
+    public static string NotThereFor(AiMaker maker) => $"{maker.Name} needs {maker.AppName} on this PC. Get it from {new Uri(maker.AppPage).Host}{new Uri(maker.AppPage).AbsolutePath.TrimEnd('/')}, sign in once, then ask me again.";
 
-    /// <summary>One line of what Claude Code reports; an outcome when it is the last.</summary>
-    public static Outcome? Read(string line, Action<string> says)
+    /// <summary>One line of what Claude Code reports, and Grok in the same way; an outcome when it is the last.</summary>
+    public static Outcome? Read(string line, Action<string> says, AiMaker? of = null)
     {
+        var maker = of ?? AiCatalog.Of(AiCatalog.Claude)!;
         JsonObject? o;
         try { o = JsonNode.Parse(line) as JsonObject; }
         catch (JsonException) { return null; }
         switch (o?["type"]?.ToString())
         {
             case "system" when o["subtype"]?.ToString() == "init" && o["mcp_servers"] is JsonArray servers && servers.Any(s => s?["name"]?.ToString() == "tasklark" && s["status"]?.ToString() == "failed"):
-                return new(OutcomeKind.Failed, "Claude Code could not reach Tasklark's tools. Start Tasklark again, please.");
+                return new(OutcomeKind.Failed, $"{maker.AppName} could not reach Tasklark's tools. Start Tasklark again, please.");
             case "assistant" when o["message"] is JsonObject message && message["content"] is JsonArray parts:
                 foreach (var part in parts)
                 {
@@ -185,25 +196,25 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
                 }
                 return null;
             case "result":
-                var said = Plain(o["result"]?.ToString());
-                if (o["subtype"]?.ToString() == "error_max_budget_usd") return new(OutcomeKind.Failed, "This job grew too big, so I stopped it. Ask for a part of it, or raise the limit in Settings, Big jobs.");
+                var said = Plain(o["result"]?.ToString() ?? (o["errors"] as JsonArray)?.FirstOrDefault()?.ToString());
+                if (o["subtype"]?.ToString() == "error_max_budget_usd") return new(OutcomeKind.Failed, "This job grew too big, so I stopped it. Ask for a part of it.");
                 if (o["is_error"]?.GetValueKind() == JsonValueKind.True || o["subtype"]?.ToString() != "success")
                 {
                     Log.Write("big job", $"{o["subtype"]}: {Text.OneLine(said, 300)}");
-                    return new(OutcomeKind.Failed, Explain(said) ?? (said.Length > 0 ? $"Claude could not go on: {Text.OneLine(said, 300)}" : "Claude could not go on. Try again in a while."));
+                    return new(OutcomeKind.Failed, Explain(said, maker) ?? (said.Length > 0 ? $"{maker.Name} could not go on: {Text.OneLine(said, 300)}" : $"{maker.Name} could not go on. Try again in a while."));
                 }
                 return new(OutcomeKind.Answered, said.Length > 0 ? said : "Done.");
             default: return null;
         }
     }
 
-    private static string? Explain(string said)
+    public static string? Explain(string said, AiMaker maker)
     {
         bool Has(params string[] words) => words.Any(w => said.Contains(w, StringComparison.OrdinalIgnoreCase));
-        return Has("/login", "not logged in", "authentication", "invalid api key", "oauth") ? "Claude Code is not signed in. Open a terminal, type claude, sign in there once, then ask me again."
-            : Has("usage limit", "hit your limit", "session limit", "weekly limit", "rate limit") ? $"Your Claude account has no room left for now. It says: {Text.OneLine(said, 160)}"
-            : Has("credit balance") ? "Your Claude account has no credit left."
-            : Has("fetch failed", "ENOTFOUND", "ECONNREFUSED", "Unable to connect", "Connection error") ? "Claude can't be reached. Is this PC on the internet?"
+        return Has("/login", "not logged in", "not signed in", "log in", "sign in", "authentication", "401 unauthorized", "invalid api key", "oauth") ? $"{maker.AppName} is not signed in. Open a terminal, type {maker.SignIn}, sign in there once, then ask me again."
+            : Has("usage limit", "hit your limit", "session limit", "weekly limit", "rate limit") ? $"Your {maker.Name} account has no room left for now. It says: {Text.OneLine(said, 160)}"
+            : Has("credit balance") ? $"Your {maker.Name} account has no credit left."
+            : Has("fetch failed", "ENOTFOUND", "ECONNREFUSED", "Unable to connect", "Connection error", "error sending request") ? $"{maker.Name} can't be reached. Is this PC on the internet?"
             : null;
     }
 

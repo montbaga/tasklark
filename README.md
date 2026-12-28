@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/723d746c-7c4d-4a40-99e5-a3d705a34437
 
 Tasklark is a small bird in the corner of your screen, and Taski is what you call it. Say "Hey Taski" and what you want. It opens the program or website, clicks the buttons, types the text and tells you when it's done.
 
-It runs on your own PC, with the programs you already have. It's free, and you need no account. What you say and what is on your screen stay with you, unless you search the web, hand over a [big job](#big-jobs) or let a [coding agent](#for-coding-agents) in.
+It runs on your own PC, with the programs you already have. It's free, and you need no account. What you say and what is on your screen stay with you, unless you search the web, hand over a [big job](#big-jobs) or let [another AI app](#let-other-ai-apps-use-tasklark-mcp) in.
 
 ## Get started
 
@@ -35,7 +35,7 @@ It runs on your own PC, with the programs you already have. It's free, and you n
 | Microphone | Only if you want to speak. The one in a laptop will do |
 | Internet | For the downloads below. After that for websites, web searches, big jobs and a daily look for a new version |
 
-You need no account and no key.
+You need no account and no key. Only [big jobs](#big-jobs) need an AI of your own.
 
 ### What you download
 
@@ -47,7 +47,7 @@ You need no account and no key.
 | The Visual C++ runtime<br>0.02 GB | Only if Tasklark says it's missing. Many PCs already have it | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) |
 | The Hindi speech model<br>0.14 GB | Only for Hindi | **Settings > Voice** in Tasklark |
 | Whisper<br>0.57 GB | Only for [51 more languages](#languages) | **Settings > Voice** in Tasklark |
-| Claude Code | Only for [big jobs](#big-jobs), with your own account | [claude.com](https://claude.com/claude-code) |
+| A stronger AI: Claude, ChatGPT, Gemini, Grok or another | Only for [big jobs](#big-jobs), with your own account or key | **Settings > Big jobs** in Tasklark |
 
 ### Install it
 
@@ -202,12 +202,12 @@ At first the history has only the steps, and nothing you said. For your own word
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
-  <img src="docs/images/history-light.png" alt="The History page: a search box, and below it the requests of today, each with a Run again button and a mark: Worked, Undone, Corrected or Didn't work.">
+  <img src="docs/images/history-light.png" alt="The History page: a search box, and below it the requests of yesterday, each with a Run again button and a mark: Worked, Undone, Corrected or Didn't work.">
 </picture></p>
 
 ## Big jobs
 
-The model on your PC is quick and private, but long jobs are too much for it. Those can go to Claude, the AI made by Anthropic. It does the thinking on the internet, and Tasklark does the clicking on your PC. Say "big job" first:
+The model on your PC is quick and private, but long jobs are too much for it. Those can go to a stronger AI that you choose. It does the thinking, and Tasklark does the clicking on your PC. Say "big job" first:
 
 > big job: find three hotels in Rome for 8 to 10 May and write name, price and rating in a new note
 
@@ -218,18 +218,61 @@ The model on your PC is quick and private, but long jobs are too much for it. Th
 | <img src="docs/images/panel-big-job.png" width="440" alt="The panel says: Reading the page of the tallest buildings. Below it stands the request."> | What it's doing now, and what you asked for. Say "stop" to end it. |
 | <img src="docs/images/panel-answer.png" width="419" alt="The panel shows the answer: the three tallest towers, and that they are in a new Notepad tab. Below it: By Claude, on the internet."> | The answer, and who gave it. |
 
-For this you need [Claude Code](https://claude.com/claude-code) on the PC, signed in with your own account. Jobs count toward that account's limits or its bill. One job ends at the latest when it has used 5 dollars, as Claude counts them.
+### Choose your AI
+
+Open **Settings > Big jobs**. Then do one of these:
+
+- **You have a key:** paste it at the top and press **Connect**. That's all. Tasklark finds out which company it's from, the address and a good model.
+- **You have a monthly plan:** press the button of your AI, then **Connect**.
+
+Tasklark tries it at once and tells you when it's ready.
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ai-dark.png">
+  <img src="docs/images/ai-light.png" alt="The Big jobs page. At the top is a box to paste a key. Below it is a button each for Claude, ChatGPT, Codex, Gemini, Grok, Kiro, DeepSeek, Mistral, Kimi, OpenRouter, On this PC and Another AI. Claude is in use.">
+</picture></p>
+
+| AI | With your monthly account, through | With a key |
+| --- | --- | --- |
+| Claude | [Claude Code](https://claude.com/claude-code) | Yes |
+| ChatGPT | [Codex](https://developers.openai.com/codex/cli) | Yes |
+| Codex | [Codex](https://developers.openai.com/codex/cli), with your ChatGPT plan | No |
+| Gemini | No | Yes |
+| Grok | [Grok Build](https://x.ai/cli) | Yes |
+| Kiro | [Kiro CLI](https://kiro.dev/cli/) | No |
+| DeepSeek, Mistral, Kimi | No | Yes |
+| OpenRouter, for hundreds of other models | No | Yes |
+| On this PC: Ollama, LM Studio, llama.cpp or Jan | Free, no account | No key |
+| Otari, Groq, Qwen, GLM, MiniMax, Cohere, Together, Fireworks, NVIDIA, Hugging Face, Cerebras, SambaNova, Vercel | No | Yes, paste it at the top |
+| Another AI, new or old | No | Yes. Its address too, if Tasklark doesn't know the company |
+
+- **With your account:** install the maker's app from the table and sign in there once. Jobs count toward your plan. If Claude Code is on your PC already, Claude is ready without any setup.
+- **With a key:** a key is a long password for programs. The button **Get a key** opens the right page. Most keys show which company they're from. DeepSeek and Qwen keys look the same, so Tasklark asks DeepSeek first and then Qwen. You pay the company for what you use, apart from any monthly plan. Windows keeps the key in its Credential Manager.
+- **On this PC:** start the program, then press **Find it**. It costs nothing and nothing leaves your PC, but it needs a strong PC, and small models fail at long jobs.
+- **To change or stop:** connect as many as you like and press **Use this one**. **Disconnect** deletes the key and the setup from your PC. Tasklark never moves to another company by itself.
+
+You can also say it:
+
+| You say | What happens |
+| --- | --- |
+| "Use Gemini for big jobs" | Gemini does them from now on, if it's connected |
+| "Ask ChatGPT to find a hotel in Riga" | Only this job goes to ChatGPT |
+| "Which AI are you using?" | It tells you |
+| "Connect Grok" | The right page opens |
+
+A job through Claude Code ends at the latest when it has used 5 dollars, as Claude Code counts them. With a key, a job ends after 120 rounds or 3 million tokens. You can also set a limit on the company's own page.
 
 If something you ask for looks too big, Tasklark offers to hand it over. **Yes** also holds for later jobs, **Just this time** doesn't.
 
 <details>
-<summary><b>What Claude sees and what it may do</b></summary>
+<summary><b>What the AI sees and what it may do</b></summary>
 <br>
 
 - It gets your request, the names of the open programs, and what the windows it works in show, as text or as a picture.
-- It can use Tasklark's own steps and a web search. It has no command line and no direct way to your files. Password programs and terminals are closed to it.
+- All of that goes to the company that makes the AI, unless the AI runs on your PC.
+- It can use Tasklark's own steps, and some have a web search of their own. It has no command line and no direct way to your files. Password programs and terminals are closed to it.
 - You're asked before it works in a program, and before each step that sends, deletes, buys, starts a program or changes a Windows setting. Your voice or a real click counts as a yes. A click that another program sent doesn't.
-- Some programs tell Windows nothing about their buttons. Claude works those by picture, and Tasklark can check less there. Stay near when the work matters.
+- Some programs tell Windows nothing about their buttons. The AI works those by picture, and Tasklark can check less there. Stay near when the work matters.
 
 Some requests need no "big job" in front, because the words leave no doubt: "sort the files in this folder into photos, documents and music", "fill in this form", "make the text sound friendlier".
 
@@ -259,8 +302,9 @@ Tasklark sends no usage data, and nothing goes to its maker. The full text is th
 | Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day** |
 | You press **Download** or update | GitHub or Hugging Face sends the file | Don't press it |
 | You ask for a website, a search, the weather or the news | Your browser opens the page. A search has your words in it | Don't ask for it |
-| You hand over a [big job](#big-jobs) | Anthropic gets your request and what the windows it works in show, through your own account | **Settings > Big jobs > Never: all stays on this PC** |
-| A [coding agent](#for-coding-agents) uses Tasklark | The company that runs the agent gets what the agent reads | Off unless you turn it on |
+| You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request and what the windows it works in show. An AI on your PC sends nothing | **Settings > Big jobs > Never use it**, or an AI on your PC |
+| You connect an AI, or open its page in the settings | Its company gets your key and a short test, and is asked for the names of its models | Don't connect one |
+| [Another AI app](#let-other-ai-apps-use-tasklark-mcp) uses Tasklark | The company that runs it gets what it reads | Off unless you turn it on |
 
 ## Languages
 
@@ -323,14 +367,15 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | When it listens | While you hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | When you say "Hey Taski", or always |
 | Its name | Taski | Any name that's easy for you to say |
 | When it asks | Before it sends, deletes, buys or installs something, or closes several programs at once | Once for each app, never, or only show you where to click |
-| Big jobs | It asks before one goes to Claude | Go ahead, or never |
+| Who does big jobs | Claude, if Claude Code is on your PC | ChatGPT, Gemini, Grok, Kiro, one on your PC, or any other |
+| When a job is too big for this PC | It asks first | Go ahead, or never |
 | The bird | Always there | Hidden until you use it |
 | Start with Windows | On | Off |
 | Look for a new version once a day | On | Off |
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-dark.png">
-  <img src="docs/images/voice-light.png" alt="The settings window with its pages Welcome, General, Actions, Big jobs, Voice, Models, Agents and History. The Voice page is open.">
+  <img src="docs/images/voice-light.png" alt="The settings window with its pages Welcome, General, Actions, Big jobs, Voice, Models, Agents (MCP) and History. The Voice page is open.">
 </picture></p>
 
 <details>
@@ -349,6 +394,14 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Start with Windows | On | Tasklark starts when you sign in. |
 | Look for a new version once a day | On | It asks GitHub for the number of the newest version. Nothing is installed until you say so. |
 
+**AI**
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| The buttons | Claude, if Claude Code is on your PC | Each AI has **Connect**, **Use this one**, **Try it** and **Disconnect**. |
+| Model | The newest strong one of that company | Choose from the list, or write the name of any other. |
+| When a job is too much for this PC | Ask me first, unless I say "big job" | The others are **Go ahead** and **Never use it**. |
+
 **Actions**
 
 | Setting | Default | What it does |
@@ -359,13 +412,6 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Apps it must leave alone | None | Never opened, clicked or typed in. |
 
 With **Never ask** it goes on until it's done or you say "stop". It doesn't ask before it deletes, sends or buys either, so a misheard word can do harm.
-
-**Big jobs**
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| When a job is too much for this PC | Ask me first, unless I say "big job" | The others are **Go ahead** and **Never: all stays on this PC**. |
-| Which Claude | Claude Opus 5.6 | Claude Sonnet 5.6 uses less of your account. |
 
 **Voice**
 
@@ -388,11 +434,11 @@ With **Never ask** it goes on until it's done or you say "stop". It doesn't ask 
 | Use the graphics chip | On | Faster on most PCs. If it fails, the processor takes over. |
 | Keep it loaded | On | Takes about 3 GB of memory. When off, the model is unloaded five minutes after your last request. |
 
-**Agents**
+**Agents (MCP)**
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Let coding agents use Tasklark | Off | See [For coding agents](#for-coding-agents). |
+| Let AI apps use Tasklark | Off, and on when you connect one | See [Let other AI apps use Tasklark](#let-other-ai-apps-use-tasklark-mcp). |
 | Ask before an agent reads an app | On | What it reads goes to the company that runs the agent. |
 | Have the local model look at each step too | On | You're asked when it doubts a step. |
 | Let agents take pictures of windows | Off | Without it they get names and text only. |
@@ -410,13 +456,19 @@ The file is `%LOCALAPPDATA%\Tasklark\history.jsonl`, with one line for each requ
 
 **In the settings file only**
 
-`%LOCALAPPDATA%\Tasklark\settings.json` also has `BigJobBudget` (5, in dollars), `BigJobEffort` (`low`) and `HistoryDays` (30). Quit Tasklark before you change it.
+`%LOCALAPPDATA%\Tasklark\settings.json` also has `BigJobBudget` (5, in dollars) and `BigJobEffort` (`low`), both for Claude Code, and `HistoryDays` (30). Quit Tasklark before you change it.
 
 </details>
 
-## For coding agents
+## Let other AI apps use Tasklark (MCP)
 
-Claude Code, Codex, Cursor and others can work Windows programs through Tasklark. Open **Settings > Agents** and press **Connect** beside yours. For any other agent, add this to its list of MCP servers:
+This is the other way round: an AI app that you use already works Windows programs through Tasklark. MCP is the plug between the two.
+
+1. Open **Settings > Agents (MCP)**. The AI apps that Tasklark finds on your PC are listed there.
+2. Press **Connect** beside yours. **Disconnect** takes Tasklark off its list again.
+3. Close that app and open it again. Then ask it: "Use Tasklark to open Calculator."
+
+It knows Claude Code, Claude Desktop, Codex, Cursor, VS Code, Antigravity, Gemini CLI, Grok Build and Kiro. For any other app, copy the text from the same page into its list of MCP servers. It looks like this:
 
 ```json
 { "mcpServers": { "tasklark": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Tasklark\\Tasklark.exe", "args": ["--mcp"] } } }
@@ -500,13 +552,13 @@ When there is a new version, a small dot appears on the bird. To get it, do one 
 
 Tasklark downloads the new version from this page, checks its fingerprint, waits until nothing is running, and starts again as the new one. Your settings and the downloaded files stay. To see where you are, ask "which version are you?" or "is there a new version of you?".
 
-**Version 0.3 or older** can't do this yet. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) once more and open it. It closes the old version and takes its place. If you had version 0.2 or older in a folder of its own, you can delete that folder. A coding agent you connected to it needs **Connect** once more, under **Settings > Agents**.
+**Version 0.3 or older** can't do this yet. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) once more and open it. It closes the old version and takes its place. If you had version 0.2 or older in a folder of its own, you can delete that folder. An AI app you connected to it needs **Disconnect** and **Connect** once more, under **Settings > Agents (MCP)**.
 
 To remove it:
 
 1. In Windows, open **Settings > Apps > Installed apps**, find Tasklark and choose **Uninstall**.
-2. Tasklark asks whether to delete your settings and the downloaded models too. Choose **No** to keep them for later.
-3. If you connected a coding agent, take `tasklark` out of its list of MCP servers.
+2. Tasklark asks whether to delete your settings, AI keys and the downloaded models too. Choose **No** to keep them for later.
+3. If you connected other AI apps under **Settings > Agents (MCP)**, press **Disconnect** beside each before you uninstall. Otherwise `tasklark` stays on their lists.
 
 ## Build it yourself
 
@@ -536,7 +588,7 @@ Tasklark reads windows through UI Automation, the interface that screen readers 
 | [src/Tasklark.Core/Win](src/Tasklark.Core/Win) | Reading windows, mouse and keyboard |
 | [src/Tasklark.Core/Models](src/Tasklark.Core/Models) | Downloads and the language model |
 | [src/Tasklark.Core/Voice](src/Tasklark.Core/Voice) | Microphone and speech to text |
-| [src/Tasklark.Core/Agents](src/Tasklark.Core/Agents) | The MCP server, and big jobs |
+| [src/Tasklark.Core/Agents](src/Tasklark.Core/Agents) | The MCP server, the AIs and their big jobs |
 | [src/Tasklark](src/Tasklark) | The bird, the marks on the screen, the settings, putting itself in place |
 | [src/Tasklark.Setup](src/Tasklark.Setup) | The setup file, which unpacks the app |
 
@@ -554,10 +606,10 @@ Two kinds of tests are skipped unless you ask for them: those that move the real
 
 ## Code signing policy
 
-Tasklark isn't signed yet. That's why Windows warns you when you install it. I'm applying to [SignPath Foundation](https://signpath.org), which gives free certificates to open source projects. If they accept Tasklark, this will hold: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Tasklark isn't signed yet. That's why Windows warns you when you install it. It has no certificate so far. This is how releases are made, with or without one:
 
 - **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). Nothing is built on a private PC.
-- **What gets signed:** only Tasklark's own programs. Other people's parts stay as they are.
+- **What will be signed:** only Tasklark's own programs. Other people's parts stay as they are.
 - **Who does what:** [Monty Bagati](https://github.com/montbaga) writes the code, reviews what others send in, and approves each release by hand.
 - **Privacy:** see the [privacy policy](https://montbaga.github.io/tasklark/privacy.html).
 

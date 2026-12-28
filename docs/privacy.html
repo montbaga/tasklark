@@ -41,10 +41,11 @@
 <tr><th scope="row">Once a day, and when you ask for an update</th><td data-label="Who gets what">GitHub is asked for the number of the newest version. Like any website, it sees your internet address. Nothing about you or your PC is added.</td><td data-label="How to prevent it">Turn off <b>Settings &gt; General &gt; Look for a new version once a day</b></td></tr>
 <tr><th scope="row">You press Download or Update</th><td data-label="Who gets what">GitHub or Hugging Face sends the file, and sees your internet address.</td><td data-label="How to prevent it">Don’t press it</td></tr>
 <tr><th scope="row">You ask for a website, a search, the weather or the news</th><td data-label="Who gets what">Your own browser opens the page. A search has your words in it.</td><td data-label="How to prevent it">Don’t ask for it</td></tr>
-<tr><th scope="row">You hand over a big job</th><td data-label="Who gets what">Anthropic gets your request and what the windows it works in show, through your own Claude account.</td><td data-label="How to prevent it">Choose <b>Settings &gt; Big jobs &gt; Never: all stays on this PC</b></td></tr>
-<tr><th scope="row">You connect a coding agent</th><td data-label="Who gets what">The company that runs the agent gets what the agent reads. You let it into each app.</td><td data-label="How to prevent it">Off unless you turn it on</td></tr>
+<tr><th scope="row">You hand over a big job</th><td data-label="Who gets what">The company of the AI you chose gets your request and what the windows it works in show. An AI that runs on your PC sends nothing.</td><td data-label="How to prevent it">Choose <b>Settings &gt; Big jobs &gt; Never use it</b>, or an AI on your PC</td></tr>
+<tr><th scope="row">You connect an AI, or open its page in the settings</th><td data-label="Who gets what">Its company gets your key and a short test, and is asked for the names of its models.</td><td data-label="How to prevent it">Don’t connect one</td></tr>
+<tr><th scope="row">You let another AI app use Tasklark</th><td data-label="Who gets what">The company that runs it gets what it reads. You let it into each app.</td><td data-label="How to prevent it">Off unless you turn it on</td></tr>
 </tbody></table></div>
-<p>What GitHub, Hugging Face, Anthropic and the websites you open do with their data is in their own privacy policies.</p>
+<p>What GitHub, Hugging Face, the company of your AI and the websites you open do with their data is in their own privacy policies.</p>
 <h2>What is kept on your PC</h2>
 <div class="stack"><table>
 <thead><tr><th scope="col">What</th><th scope="col">How long</th></tr></thead>
@@ -53,11 +54,12 @@
 <tr><th scope="row">The history: what Tasklark did, and in which app. That something was typed, but not what.</th><td data-label="How long">30 days, or until you press <b>Clear the history</b>. You can turn it off.</td></tr>
 <tr><th scope="row">Your requests in your own words</th><td data-label="How long">Not kept, unless you turn on <b>Keep what I asked for too</b>. Then 30 days.</td></tr>
 <tr><th scope="row">A log with technical notes and errors. It can have names of files and folders in it.</th><td data-label="How long">Until you delete it. Look through it before you send it to anybody.</td></tr>
+<tr><th scope="row">The key of an AI that you connected. Windows keeps it in its Credential Manager, locked to your Windows account.</th><td data-label="How long">Until you press <b>Disconnect</b></td></tr>
 <tr><th scope="row">The models you downloaded</th><td data-label="How long">Until you remove them</td></tr>
 </tbody></table></div>
-<p>All of it is in the folder <code>%LOCALAPPDATA%\Tasklark</code>, and none of it is sent anywhere.</p>
+<p>All but the keys is in the folder <code>%LOCALAPPDATA%\Tasklark</code>. None of it is sent anywhere, except a key to the company it belongs to.</p>
 <h2>Remove everything</h2>
-<ol><li>In Windows, open <b>Settings &gt; Apps &gt; Installed apps</b>, find Tasklark and choose <b>Uninstall</b>.</li><li>Tasklark asks whether to delete your settings and models too. Choose <b>Yes</b>.</li></ol>
+<ol><li>In Windows, open <b>Settings &gt; Apps &gt; Installed apps</b>, find Tasklark and choose <b>Uninstall</b>.</li><li>Tasklark asks whether to delete your settings, keys and models too. Choose <b>Yes</b>.</li></ol>
 <h2>This website</h2>
 <p>This website sets no cookies and has no counters. It is hosted by GitHub, which sees your internet address when you open it. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a> says what it does with that.</p>
 <h2>Changes and questions</h2>

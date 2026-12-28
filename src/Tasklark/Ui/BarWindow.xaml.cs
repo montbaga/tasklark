@@ -42,9 +42,9 @@ public partial class BarWindow : Window
     private int _earlierAt;
     private TaskCompletionSource<string?>? _answer;
     private (string Label, string Value)[] _choices = [];
-    private bool _risky, _running, _listening, _byClaude, _open, _thinks;
+    private bool _risky, _running, _listening, _isBig, _open, _thinks;
     private int _stepsBefore;
-    private string _word = "", _status = "", _title = "";
+    private string _by = "", _word = "", _status = "", _title = "";
     private Point? _pressedAt;
     private readonly BirdWindow _bird;
 
@@ -363,7 +363,7 @@ public partial class BarWindow : Window
     private static void Announce(UIElement element) =>
         (UIElementAutomationPeer.FromElement(element) ?? UIElementAutomationPeer.CreatePeerForElement(element))?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
-    public void ShowModel() => Where.Text = _byClaude ? "By Claude, on the internet" : _host.Model.IsInstalled ? "On this PC" : "No model yet: only plain commands work";
+    public void ShowModel() => Where.Text = _isBig ? $"By {_by}, {(_host.IsJobHere ? "on this PC" : "on the internet")}" : _host.Model.IsInstalled ? "On this PC" : "No model yet: only plain commands work";
 
     public void ShowListening(bool on)
     {
@@ -392,7 +392,7 @@ public partial class BarWindow : Window
                 (_word, _thinks) = ("", false);
                 _steps.Clear();
                 _stepsBefore = 0;
-                _byClaude = started.IsJob;
+                (_isBig, _by) = (started.By is not null, started.By ?? "");
                 ShowModel();
                 _title = $"\u201C{Tasklark.Text.OneLine(started.Request, 80)}\u201D";
                 _status = started.IsJob ? "Thinking\u2026" : Tasklark.Text.OneLine(started.Request, 80);
@@ -408,7 +408,7 @@ public partial class BarWindow : Window
                 if (_steps.LastOrDefault(s => s.State == "Now") is { } row) row.State = done.Ok ? "Done" : "Failed";
                 break;
             // Of a big job it is what is done now; of a question to this PC the answer, as far as it is written.
-            case SessionEvent.Reply reply when _byClaude: _status = Tasklark.Text.OneLine(reply.Text, 120); break;
+            case SessionEvent.Reply reply when _isBig: _status = Tasklark.Text.OneLine(reply.Text, 120); break;
             case SessionEvent.Reply reply when reply.Text.Length > OneLine: SetReply(reply.Text); OpenCard(); break;
             case SessionEvent.Ended ended: End(ended.Outcome); break;
         }
@@ -419,14 +419,15 @@ public partial class BarWindow : Window
     {
         _running = false;
         foreach (var row in _steps.Where(s => s.State == "Now")) row.State = outcome.Kind == OutcomeKind.Shown ? "Shown" : "Failed";
-        // Claude goes on where the small planner stopped: there is nothing to say yet.
+        // The AI for big jobs goes on where the small planner stopped: there is nothing to say yet.
         if (_host.WillPassOn(outcome) || outcome.Message.Length == 0) return;
-        var offers = outcome.Kind is OutcomeKind.Failed or OutcomeKind.Declined && !_byClaude && (_host.CanDoBig || !_host.Model.IsInstalled);
+        var offers = outcome.Kind is OutcomeKind.Failed or OutcomeKind.Declined && !_isBig && (_host.CanDoBig || !_host.Model.IsInstalled);
         if (outcome.Message.Length <= OneLine && !offers) { Card.Visibility = Visibility.Collapsed; Say(outcome.Message); return; }
         ShowReply(outcome.Message);
         UndoButton.Visibility = _host.Session.CanUndo ? Visibility.Visible : Visibility.Collapsed;
         CopyButton.Visibility = outcome.Kind == OutcomeKind.Answered ? Visibility.Visible : Visibility.Collapsed;
         FixButton.Visibility = offers && !_host.Model.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        BigButton.Content = $"Let {_host.Ai.NameOf(_host.Settings.Ai)} do it";
         BigButton.Visibility = offers && _host.CanDoBig ? Visibility.Visible : Visibility.Collapsed;
     }
 
