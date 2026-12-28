@@ -13,7 +13,9 @@ public sealed partial class SettingsWindow
     /// <summary>The AI whose details show; empty: the one in use.</summary>
     private string _ai = "";
     /// <summary>What was typed and is not connected yet. The key is in no other place, and goes when the window does.</summary>
-    private string _key = "", _address = "", _model = "", _calls = "";
+    private string _key = "", _anyKey = "", _address = "", _model = "", _calls = "";
+    /// <summary>The key at the top does not show whose it is, so the person is asked.</summary>
+    private bool _asksWhose;
     private (string Id, CancellationTokenSource Stop)? _trying;
     private (string Id, string Text, bool Bad)? _told;
     private List<(string Name, string Address, List<string> Models)>? _here;
@@ -41,9 +43,11 @@ public sealed partial class SettingsWindow
         state.FontWeight = FontWeights.SemiBold;
         AutomationProperties.SetLiveSetting(state, AutomationLiveSetting.Polite);
 
+        AnyKey();
+
         var chosen = AiCatalog.Of(_ai.Length > 0 ? _ai : S.Ai) ?? AiCatalog.All[0];
         var cards = Add(new WrapPanel(), 14);
-        foreach (var maker in AiCatalog.All) cards.Children.Add(Card(maker, maker == chosen));
+        foreach (var maker in AiCatalog.All.Where(m => !m.IsMore || m == chosen || ai.IsConnected(m.Id))) cards.Children.Add(Card(maker, maker == chosen));
 
         Head(chosen.Name);
         if (chosen.About.Length > 0) Note(chosen.About, 6);
@@ -59,11 +63,54 @@ public sealed partial class SettingsWindow
         Note("It sees the windows it works in, so what they show goes to the company that makes it, unless the AI runs on this PC. Password apps and terminals are closed to it, and of your files it sees only what a window shows.", 6);
     }
 
+    /// <summary>A key is all that is needed: it shows whose it is, and the rest is known.</summary>
+    private void AnyKey()
+    {
+        Row("Have a key? Paste it", out var row);
+        row.IsEnabled = _trying is null;
+        var box = new PasswordBox { Name = "AnyKey", Password = _anyKey, Width = 320, Margin = new Thickness(0, 0, 8, 0) };
+        AutomationProperties.SetName(box, "Have a key? Paste it here");
+        box.PasswordChanged += (_, _) => _anyKey = box.Password;
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) TakeKey(_anyKey); };
+        row.Children.Add(box);
+        Press("Connect", () => TakeKey(_anyKey), 0, row).Name = "ConnectAnyKey";
+        if (!_asksWhose) return;
+        Part("Which company is this key from?");
+        Note("The key does not show it. Tasklark sends it only to the one you press.", 4);
+        var companies = Add(new WrapPanel(), 8);
+        foreach (var maker in AiCatalog.Unmarked.Append(AiCatalog.Of(AiCatalog.Other)!))
+        {
+            var isOther = maker.Id == AiCatalog.Other;
+            var one = Press(isOther ? "None of these" : maker.Name, () => HasKey(maker, _anyKey, isOther), 0, companies);
+            one.Name = "From_" + maker.Id;
+            one.Margin = new Thickness(0, 0, 8, 8);
+        }
+    }
+
+    private void TakeKey(string key)
+    {
+        _anyKey = AiRouter.Cleaned(key);
+        if (_anyKey.Length == 0 || _trying is not null) return;
+        if (AiCatalog.WhoseKey(_anyKey) is { } maker) { HasKey(maker, _anyKey, false); return; }
+        _asksWhose = true;
+        Draw();
+        _view.ScrollToTop();
+    }
+
+    private void HasKey(AiMaker maker, string key, bool needsAddress)
+    {
+        Choose(maker.Id);
+        (_key, _anyKey, _asksWhose) = (key, "", false);
+        if (!needsAddress) { Connect(maker, new AiSetup { Way = AiWay.Key }); return; }
+        _told = (maker.Id, _host.Ai.IsConnected(maker.Id) ? "Disconnect this one first. Then there is room for the new one." : "I don\u2019t know this company yet, so I need its address too. It stands where you got the key, often as \u201Cbase URL\u201D.", false);
+        Draw();
+    }
+
     private Button Card(AiMaker maker, bool isChosen)
     {
         var state = S.Ai == maker.Id && _host.Ai.ProblemOf(maker.Id) is null ? "In use" : _host.Ai.IsConnected(maker.Id) ? "Connected" : "";
         var name = new TextBlock { Text = maker.Name, FontWeight = FontWeights.SemiBold, FontSize = 14 };
-        var below = new TextBlock { Text = state.Length > 0 ? "\u2713  " + state : maker.Id switch { AiCatalog.Here => "Free, private", AiCatalog.Other => "New or old", "chatgpt" => "OpenAI, Codex", "openrouter" => "Many models", _ => maker.Company == maker.Name ? "With a key" : maker.Company }, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0) };
+        var below = new TextBlock { Text = state.Length > 0 ? "\u2713  " + state : maker.Id switch { AiCatalog.Here => "Free, private", AiCatalog.Other => "New or old", "codex" => "Your ChatGPT plan", "openrouter" => "Many models", _ => maker.Company == maker.Name ? "With a key" : maker.Company }, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0) };
         below.SetResourceReference(TextBlock.ForegroundProperty, state.Length > 0 ? "Good" : "InkSoft");
         var card = new Button
         {
@@ -157,26 +204,31 @@ public sealed partial class SettingsWindow
         }
         if (!maker.TakesKey) return;
         if (maker.HasApp) Part("Or with a key");
-        if (maker.Id == AiCatalog.Other)
-        {
-            Field("Address", "Address", _address, text => _address = text, "https://api.example.com/v1");
-            Field("Calls", "Name, if you like", _calls, text => _calls = text);
-        }
-        else Note("A key is a long password for programs. You pay for what you use, apart from a monthly plan.", 4);
+        if (maker.Id != AiCatalog.Other) Note("A key is a long password for programs. You pay for what you use, apart from a monthly plan.", 4);
         Row("Key", out var row);
         var key = new PasswordBox { Name = "Key", Password = _key, Width = 340, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(key, "Key");
         key.PasswordChanged += (_, _) => _key = key.Password;
-        void Go() => Connect(maker, new AiSetup { Way = AiWay.Key, Address = _address, Model = _model, Name = _calls });
+        void Go()
+        {
+            if (maker.Id == AiCatalog.Other && _address.Trim().Length == 0) TakeKey(_key);
+            else Connect(maker, new AiSetup { Way = AiWay.Key, Address = _address, Model = _model, Name = _calls });
+        }
         key.KeyDown += (_, e) => { if (e.Key == Key.Enter) Go(); };
         row.Children.Add(key);
-        if (maker.Id == AiCatalog.Other) Field("FirstModel", "Model, if you know it", _model, text => _model = text);
         var buttons = Add(new StackPanel { Orientation = Orientation.Horizontal }, 12);
         var connect = Press("Connect", Go, 0, buttons, main: true);
         connect.Name = "ConnectKey";
         connect.Margin = new Thickness(0, 0, 8, 0);
         if (maker.KeyPage.Length > 0) Press("Get a key", () => OpenPage(maker.KeyPage), 0, buttons);
         Note("Windows keeps the key for you, locked to your account on this PC.", 8);
+        if (maker.Id == AiCatalog.Other)
+        {
+            Part("Only if Tasklark asks for it");
+            Field("Address", "Address (optional)", _address, text => _address = text, "https://api.example.com/v1");
+            Field("FirstModel", "Model (optional)", _model, text => _model = text);
+            Field("Calls", "Name (optional)", _calls, text => _calls = text);
+        }
     }
 
     private void OnThisPc(AiMaker maker)

@@ -355,6 +355,45 @@ public sealed class AiRouterTests : IDisposable
         Assert.Null(keys.Get("x"));
     }
 
+    [Theory]
+    [InlineData("sk-ant-api03-abc", "claude")]
+    [InlineData("sk-proj-abc", "chatgpt")]
+    [InlineData("T3BlbkFJ", "chatgpt")]
+    [InlineData("AIzaSyabc", "gemini")]
+    [InlineData("AQ.abc", "gemini")]
+    [InlineData("xai-abc", "grok")]
+    [InlineData("sk-or-v1-abc", "openrouter")]
+    [InlineData("gsk_abc", "groq")]
+    [InlineData("nvapi-abc", "nvidia")]
+    [InlineData("0123456789abcdef0123456789abcdef.AbCdEfGhIjKlMnOp", "glm")]
+    [InlineData("sk-0123456789abcdef0123456789abcdef", null)]
+    [InlineData("AbCdEfGhIjKlMnOpQrStUvWxYz012345", null)]
+    public void AKeyTellsWhoseItIsOrTasklarkAsks(string key, string? id)
+    {
+        Assert.Equal(id, AiCatalog.WhoseKey(key)?.Id);
+        Assert.Single(AiCatalog.All, m => id is null ? m.Id == "kimi" && AiCatalog.Unmarked.Contains(m) : m.KeyForm.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(key, m.KeyForm));
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task AKeyIsSentToNobodyButItsOwner()
+    {
+        var ai = Good();
+        Assert.Contains("from Gemini, not from Mistral", await Make(ai).ConnectAsync("mistral", new AiSetup { Way = AiWay.Key }, "AIzaSyabc", default));
+        Assert.Empty(ai.Asked);
+        Assert.Empty(_keys.All);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task AModelThatCannotDoItIsPassedOver()
+    {
+        var ai = new PretendAi((request, body) => request.Method == HttpMethod.Get ? (200, """{"data":[{"id":"a-1"},{"id":"zai-org/GLM-5.4"},{"id":"openai/gpt-oss-120b"}]}""")
+            : body?["model"]?.ToString() == "zai-org/GLM-5.4" ? (403, PretendAi.Wrong("not in your plan")) : (200, PretendAi.Says(AiForm.Chat, "", "ready", """{"word":"yes"}""")));
+        var router = Make(ai);
+        Assert.Null(await router.ConnectAsync("groq", new AiSetup { Way = AiWay.Key }, "gsk_abc", default));
+        Assert.Equal(("openai/gpt-oss-120b", "Groq"), (_settings.Ais["groq"].Model, router.Name));
+        Assert.All(ai.Asked, a => Assert.StartsWith("https://api.groq.com/openai/v1/", a.Url));
+    }
+
     [Fact]
     public void TheListIsInOrder()
     {
@@ -378,6 +417,7 @@ public sealed class HelperAppsTests : IDisposable
 
     [Theory]
     [InlineData("chatgpt", "codex")]
+    [InlineData("codex", "codex")]
     [InlineData("grok", "grok")]
     [InlineData("kiro", "kiro-cli")]
     public void TheProgramItselfIsFound(string id, string file)
@@ -435,7 +475,7 @@ public class AiWordsTests
     [Theory]
     [InlineData("use Gemini for big jobs", "gemini")]
     [InlineData("please use chat gpt from now on", "chatgpt")]
-    [InlineData("Use Codex.", "chatgpt")]
+    [InlineData("Use Codex.", "codex")]
     [InlineData("switch the AI to Grok", "grok")]
     [InlineData("change my AI to Claude", "claude")]
     [InlineData("switch to deep seek for big jobs", "deepseek")]
@@ -447,6 +487,7 @@ public class AiWordsTests
     [InlineData("disconnect ChatGPT please", "chatgpt")]
     [InlineData("add another AI", null)]
     [InlineData("open AI settings", null)]
+    [InlineData("open big jobs settings", null)]
     public void ThePageIsShown(string said, string? id) => Assert.Equal(new AiAsk.Show(id is null ? null : AiCatalog.Of(id)), AiWords.Asked(said));
 
     [Theory]

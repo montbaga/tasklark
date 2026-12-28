@@ -46,8 +46,8 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
     /// <summary>Why this one can't take a job, in words for the person; null when it can.</summary>
     public string? ProblemOf(string id)
     {
-        if (AiCatalog.Of(id) is not { } maker) return "No AI is chosen for big jobs. Connect one in Settings, AI.";
-        if (SetupOf(id) is not { } setup) return id == AiCatalog.Claude && !settings.Ais.ContainsKey(id) ? BigJob.NotThereFor(maker) + " Or connect another AI in Settings, AI." : $"{Text.Capital(NameOf(id))} is not connected. You can do that in Settings, AI.";
+        if (AiCatalog.Of(id) is not { } maker) return "No AI is chosen for big jobs. Connect one in Settings, Big jobs.";
+        if (SetupOf(id) is not { } setup) return id == AiCatalog.Claude && !settings.Ais.ContainsKey(id) ? BigJob.NotThereFor(maker) + " Or connect another AI in Settings, Big jobs." : $"{Text.Capital(NameOf(id))} is not connected. You can do that in Settings, Big jobs.";
         return setup.Way == AiWay.App && !HasProgram(id) ? BigJob.NotThereFor(maker) : null;
     }
 
@@ -68,7 +68,7 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                 return await app.RunAsync(message, id == AiCatalog.Claude ? settings.BigJobModel : setup.Model, settings.BigJobEffort, settings.BigJobBudget, says, ct);
             }
             var key = setup.Way == AiWay.Key ? keys.Get(id) : null;
-            if (key is null && setup.Way == AiWay.Key && !AiTalk.IsNear(setup.Address)) return new(OutcomeKind.Failed, $"The key for {NameOf(id)} is gone from Windows. Connect it once more in Settings, AI.");
+            if (key is null && setup.Way == AiWay.Key && !AiTalk.IsNear(setup.Address)) return new(OutcomeKind.Failed, $"The key for {NameOf(id)} is gone from Windows. Connect it once more in Settings, Big jobs.");
             using var hands = lend();
             return await new ChatJob(_http, Link(id, setup, key), hands.DoAsync) { Wait = Wait }.RunAsync(message, BigJob.InstructionsFor(isAsking, setup.Form != AiForm.Chat), says, ct);
         }
@@ -93,6 +93,7 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                 key = Cleaned(key);
                 if (key.Any(c => c is < '!' or > '~')) return "That is no key: it has letters or spaces that no key has.";
                 if (wanted.Way == AiWay.Key && key.Length == 0 && !(id == AiCatalog.Other && AiTalk.IsNear(wanted.Address))) return "Paste the key first.";
+                if (id != AiCatalog.Other && AiCatalog.WhoseKey(key) is { } owner && owner != maker) return $"This key is from {owner.Name}, not from {maker.Name}, so I did not send it. Paste it at the top of this page.";
                 setup = await ReachAsync(maker, wanted, key.Length > 0 ? key : null, ct);
             }
             if (wanted.Way == AiWay.App && await TryAppAsync(id, setup.Model, ct) is { } why) return why;
@@ -170,10 +171,17 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                 var link = new AiLink(name.Length > 0 ? name : Text.Capital(maker.Name), at, form, setup.Model, key, wanted.Way == AiWay.Here);
                 try
                 {
-                    if (setup.Model.Length == 0) setup.Model = AiCatalog.Pick(maker, AiCatalog.Talkers(await new AiTalk(_http, link, "", []) { Wait = Wait }.ModelsAsync(ct)));
-                    if (setup.Model.Length == 0) { first ??= new AiException("It does not tell which models it has. Type the name of one below the address."); continue; }
-                    await ChatJob.TryAsync(_http, link with { Model = setup.Model }, ct, Wait);
-                    return setup;
+                    string[] models = setup.Model.Length > 0 ? [setup.Model] : [.. AiCatalog.Picks(maker, AiCatalog.Talkers(await new AiTalk(_http, link, "", []) { Wait = Wait }.ModelsAsync(ct))).Distinct().Take(maker.IsMore ? 3 : 1)];
+                    if (models.Length == 0) { first ??= new AiException("It does not tell which models it has. Type the name of one below the address."); continue; }
+                    for (var i = 0; ; i++)
+                        try
+                        {
+                            setup.Model = models[i];
+                            await ChatJob.TryAsync(_http, link with { Model = setup.Model }, ct, Wait);
+                            return setup;
+                        }
+                        // A company with the models of many lists some that this account can't use, or that can't use tools.
+                        catch (AiException e) when (i + 1 < models.Length && !e.IsAway && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { }
                 }
                 catch (AiException e)
                 {

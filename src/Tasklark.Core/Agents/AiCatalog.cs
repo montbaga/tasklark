@@ -24,6 +24,10 @@ public sealed record AiMaker(string Id, string Name, string Company)
     public string[] Prefers { get; init; } = [];
     /// <summary>What else people call it.</summary>
     public string[] AlsoCalled { get; init; } = [];
+    /// <summary>What its keys look like, where they look like nobody else's.</summary>
+    public string KeyForm { get; init; } = "";
+    /// <summary>It has no button until it is connected; its key is enough to find it.</summary>
+    public bool IsMore { get; init; }
     /// <summary>One sentence for the page, where there is something to know.</summary>
     public string About { get; init; } = "";
 
@@ -35,31 +39,42 @@ public static partial class AiCatalog
 {
     public const string Claude = "claude", Here = "here", Other = "other";
 
+    /// <summary>What to begin with at a company that has the models of many.</summary>
+    private static readonly string[] OpenModels =
+    [
+        @"(?:^|/)qwen-?(\d+(?:\.\d+)?)-max$", @"(?:^|/)glm-(\d+(?:\.\d+)?)$", @"(?:^|/)kimi-k(\d+(?:\.\d+)?)-pro$", @"(?:^|/)deepseek-v(\d+(?:\.\d+)?)-pro$",
+        @"(?:^|/)minimax-m(\d+(?:\.\d+)?)$", @"^command-a-(\d+)-\d{4}$", @"(?:^|/)nemotron-(\d+(?:\.\d+)?)-ultra", "(?:^|/)gpt-oss-120b$", @"(?:^|/)llama-(\d+(?:\.\d+)?)-70b",
+    ];
+
     public static readonly AiMaker[] All =
     [
         new(Claude, "Claude", "Anthropic")
         {
             App = "claude", AppName = "Claude Code", AppPage = "https://claude.com/claude-code", SignIn = "claude",
             Address = "https://api.anthropic.com/v1", Form = AiForm.Messages, KeyPage = "https://platform.claude.com/settings/keys",
-            Prefers = [@"^claude-opus-(\d+(?:-\d{1,2})?)$", @"^claude-sonnet-(\d+(?:-\d{1,2})?)$"], AlsoCalled = ["claude code"],
+            Prefers = [@"^claude-opus-(\d+(?:-\d{1,2})?)$", @"^claude-sonnet-(\d+(?:-\d{1,2})?)$"], AlsoCalled = ["claude code"], KeyForm = "^sk-ant-",
         },
         new("chatgpt", "ChatGPT", "OpenAI")
         {
             App = "codex", AppName = "Codex", AppPage = "https://developers.openai.com/codex/cli", SignIn = "codex login",
             Address = "https://api.openai.com/v1", Form = AiForm.Responses, KeyPage = "https://platform.openai.com/api-keys",
-            Prefers = [@"^gpt-(\d+(?:\.\d+)?)-sol$", @"^gpt-(\d+(?:\.\d+)?)$"], AlsoCalled = ["chat gpt", "gpt", "codex", "open ai", "openai"],
+            Prefers = [@"^gpt-(\d+(?:\.\d+)?)-sol$", @"^gpt-(\d+(?:\.\d+)?)$"], AlsoCalled = ["chat gpt", "gpt", "open ai", "openai"], KeyForm = "^sk-(?:proj|svcacct|admin)-|T3BlbkFJ",
+        },
+        new("codex", "Codex", "OpenAI")
+        {
+            App = "codex", AppName = "Codex", AppPage = "https://developers.openai.com/codex/cli", SignIn = "codex login", AlsoCalled = ["open ai codex"],
         },
         new("gemini", "Gemini", "Google")
         {
             Address = "https://generativelanguage.googleapis.com/v1beta/openai", KeyPage = "https://aistudio.google.com/apikey",
-            Prefers = [@"^gemini-(\d+(?:\.\d+)?)-hydrogen$", @"^gemini-(\d+(?:\.\d+)?)-flash$", @"^gemini-(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["google gemini"],
+            Prefers = [@"^gemini-(\d+(?:\.\d+)?)-hydrogen$", @"^gemini-(\d+(?:\.\d+)?)-flash$", @"^gemini-(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["google gemini"], KeyForm = @"^AIza|^AQ\.",
             About = "Gemini works with a key. Google's own app for its monthly plans can't be held to Tasklark's tools only, so Tasklark does not use it.",
         },
         new("grok", "Grok", "xAI")
         {
             App = "grok", AppName = "Grok Build", AppPage = "https://x.ai/cli", SignIn = "grok login",
             Address = "https://api.x.ai/v1", Form = AiForm.Responses, KeyPage = "https://console.x.ai",
-            Prefers = [@"^grok-(\d+(?:\.\d{1,2})?)$"], AlsoCalled = ["grock", "groc"],
+            Prefers = [@"^grok-(\d+(?:\.\d{1,2})?)$"], AlsoCalled = ["grock", "groc"], KeyForm = "^xai-",
         },
         new("kiro", "Kiro", "Amazon")
         {
@@ -80,13 +95,31 @@ public static partial class AiCatalog
         },
         new("openrouter", "OpenRouter", "OpenRouter")
         {
-            Address = "https://openrouter.ai/api/v1", KeyPage = "https://openrouter.ai/keys", AlsoCalled = ["open router"],
+            Address = "https://openrouter.ai/api/v1", KeyPage = "https://openrouter.ai/keys", AlsoCalled = ["open router"], KeyForm = "^sk-or-",
             Prefers = [@"^openai/gpt-(\d+(?:\.\d+)?)-sol$", @"^google/gemini-(\d+(?:\.\d+)?)-hydrogen$"],
             About = "One key for hundreds of models of many companies: Qwen, GLM, Llama and others too.",
         },
+        new("groq", "Groq", "Groq") { IsMore = true, Address = "https://api.groq.com/openai/v1", KeyPage = "https://console.groq.com/keys", Prefers = OpenModels, KeyForm = @"^gsk_" },
+        new("qwen", "Qwen", "Alibaba Cloud") { IsMore = true, Address = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", KeyPage = "https://modelstudio.console.alibabacloud.com/", Prefers = OpenModels, AlsoCalled = ["alibaba"] },
+        new("glm", "GLM", "Z.ai") { IsMore = true, Address = "https://api.z.ai/api/paas/v4", KeyPage = "https://z.ai/manage-apikey/apikey-list", Prefers = OpenModels, KeyForm = @"^[0-9a-f]{32}\.\w{16}$", AlsoCalled = ["zhipu"] },
+        new("minimax", "MiniMax", "MiniMax") { IsMore = true, Address = "https://api.minimax.io/v1", KeyPage = "https://platform.minimax.io", Prefers = OpenModels, AlsoCalled = ["mini max"] },
+        new("cohere", "Cohere", "Cohere") { IsMore = true, Address = "https://api.cohere.ai/compatibility/v1", KeyPage = "https://dashboard.cohere.com/api-keys", Prefers = OpenModels },
+        new("together", "Together AI", "Together AI") { IsMore = true, Address = "https://api.together.xyz/v1", KeyPage = "https://api.together.ai/settings/api-keys", Prefers = OpenModels, KeyForm = @"^tgp_v1_" },
+        new("fireworks", "Fireworks AI", "Fireworks AI") { IsMore = true, Address = "https://api.fireworks.ai/inference/v1", KeyPage = "https://app.fireworks.ai/settings/users/api-keys", Prefers = OpenModels, KeyForm = @"^fw_" },
+        new("nvidia", "NVIDIA", "NVIDIA") { IsMore = true, Address = "https://integrate.api.nvidia.com/v1", KeyPage = "https://build.nvidia.com/settings/api-keys", Prefers = OpenModels, KeyForm = @"^nvapi-" },
+        new("huggingface", "Hugging Face", "Hugging Face") { IsMore = true, Address = "https://router.huggingface.co/v1", KeyPage = "https://huggingface.co/settings/tokens", Prefers = OpenModels, KeyForm = @"^hf_" },
+        new("cerebras", "Cerebras", "Cerebras") { IsMore = true, Address = "https://api.cerebras.ai/v1", KeyPage = "https://cloud.cerebras.ai", Prefers = OpenModels, KeyForm = @"^csk-" },
+        new("sambanova", "SambaNova", "SambaNova") { IsMore = true, Address = "https://api.sambanova.ai/v1", KeyPage = "https://cloud.sambanova.ai/apis", Prefers = OpenModels },
+        new("vercel", "Vercel AI Gateway", "Vercel") { IsMore = true, Address = "https://ai-gateway.vercel.sh/v1", KeyPage = "https://vercel.com/ai-gateway", Prefers = [@"^openai/gpt-(\d+(?:\.\d+)?)-sol$", .. OpenModels], KeyForm = @"^vck_" },
         new(Here, "On this PC", "") { AlsoCalled = ["my own ai", "ollama", "lm studio", "the local model", "local ai"], About = "A model that runs here, in Ollama, LM Studio or a program like them. It costs nothing, and nothing leaves this PC. It needs a strong PC, and small models fail at long jobs." },
-        new(Other, "Another AI", "") { About = "Any AI, new or old, that speaks one of the usual forms. Its maker's page for developers gives you the address, often called \u201Cbase URL\u201D, and the key." },
+        new(Other, "Another AI", "") { About = "Paste its key and press Connect. Tasklark finds out the rest." },
     ];
+
+    /// <summary>Whose key this is, if one can see it. Null when several companies have keys like that: a key is shown to nobody but its owner, so nothing is tried out.</summary>
+    public static AiMaker? WhoseKey(string key) => All.FirstOrDefault(m => m.KeyForm.Length > 0 && Regex.IsMatch(key, m.KeyForm));
+
+    /// <summary>Those whose keys can't be told apart; the person says which one it is.</summary>
+    public static readonly AiMaker[] Unmarked = [.. All.Where(m => m.Address.Length > 0 && m.KeyForm.Length == 0)];
 
     public static AiMaker? Of(string id) => All.FirstOrDefault(m => m.Id == id);
 
@@ -102,14 +135,17 @@ public static partial class AiCatalog
         [.. models.Select(m => m.StartsWith("models/", StringComparison.Ordinal) ? m[7..] : m).Where(m => m.Length is > 0 and < 200 && !NoTalker().IsMatch(m)).Distinct().Order(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>The model to begin with; the first of the list when none is preferred, and empty when there is none.</summary>
-    public static string Pick(AiMaker maker, IReadOnlyList<string> models)
+    public static string Pick(AiMaker maker, IReadOnlyList<string> models) => Picks(maker, models).FirstOrDefault() ?? "";
+
+    /// <summary>The models to begin with, the best first.</summary>
+    public static IEnumerable<string> Picks(AiMaker maker, IReadOnlyList<string> models)
     {
         foreach (var pattern in maker.Prefers)
         {
             var best = models.Select(m => (Model: m, Match: Regex.Match(m, pattern, RegexOptions.IgnoreCase))).Where(m => m.Match.Success).OrderByDescending(m => Number(m.Match.Groups[1].Value)).Select(m => m.Model).FirstOrDefault();
-            if (best is not null) return best;
+            if (best is not null) yield return best;
         }
-        return models.Count > 0 ? models[0] : "";
+        if (models.Count > 0) yield return models[0];
     }
 
     /// <summary>"5-6" and "5.6" are the same, and both come before "5.10".</summary>

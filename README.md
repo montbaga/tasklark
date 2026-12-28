@@ -47,7 +47,7 @@ You need no account and no key. Only [big jobs](#big-jobs) need an AI of your ow
 | The Visual C++ runtime<br>0.02 GB | Only if Tasklark says it's missing. Many PCs already have it | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) |
 | The Hindi speech model<br>0.14 GB | Only for Hindi | **Settings > Voice** in Tasklark |
 | Whisper<br>0.57 GB | Only for [51 more languages](#languages) | **Settings > Voice** in Tasklark |
-| A stronger AI: Claude, ChatGPT, Gemini, Grok or another | Only for [big jobs](#big-jobs), with your own account or key | **Settings > AI** in Tasklark |
+| A stronger AI: Claude, ChatGPT, Gemini, Grok or another | Only for [big jobs](#big-jobs), with your own account or key | **Settings > Big jobs** in Tasklark |
 
 ### Install it
 
@@ -220,28 +220,34 @@ The model on your PC is quick and private, but long jobs are too much for it. Th
 
 ### Choose your AI
 
-1. Open **Settings > AI** and press the button of the AI you have.
-2. Press **Connect**. Tasklark tries it at once and tells you when it's ready.
+Open **Settings > Big jobs**. Then do one of these:
+
+- **You have a key:** paste it at the top and press **Connect**. That's all. Tasklark finds out which company it's from, the address and a good model.
+- **You have a monthly plan:** press the button of your AI, then **Connect**.
+
+Tasklark tries it at once and tells you when it's ready.
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ai-dark.png">
-  <img src="docs/images/ai-light.png" alt="The AI page, with a button for Claude, ChatGPT, Gemini, Grok, Kiro, DeepSeek, Mistral, Kimi, OpenRouter, On this PC and Another AI. Claude is in use.">
+  <img src="docs/images/ai-light.png" alt="The Big jobs page. At the top is a box to paste a key. Below it is a button each for Claude, ChatGPT, Codex, Gemini, Grok, Kiro, DeepSeek, Mistral, Kimi, OpenRouter, On this PC and Another AI. Claude is in use.">
 </picture></p>
 
 | AI | With your monthly account, through | With a key |
 | --- | --- | --- |
 | Claude | [Claude Code](https://claude.com/claude-code) | Yes |
 | ChatGPT | [Codex](https://developers.openai.com/codex/cli) | Yes |
+| Codex | [Codex](https://developers.openai.com/codex/cli), with your ChatGPT plan | No |
 | Gemini | No | Yes |
 | Grok | [Grok Build](https://x.ai/cli) | Yes |
 | Kiro | [Kiro CLI](https://kiro.dev/cli/) | No |
 | DeepSeek, Mistral, Kimi | No | Yes |
 | OpenRouter, for hundreds of other models | No | Yes |
 | On this PC: Ollama, LM Studio, llama.cpp or Jan | Free, no account | No key |
-| Another AI, new or old | No | Its address and key |
+| Groq, Qwen, GLM, MiniMax, Cohere, Together, Fireworks, NVIDIA, Hugging Face, Cerebras, SambaNova, Vercel | No | Yes, paste it at the top |
+| Another AI, new or old | No | Yes. Its address too, if Tasklark doesn't know the company |
 
 - **With your account:** install the maker's app from the table and sign in there once. Jobs count toward your plan. If Claude Code is on your PC already, Claude is ready without any setup.
-- **With a key:** a key is a long password for programs. The button **Get a key** opens the right page. You pay the company for what you use, apart from any monthly plan. Windows keeps the key in its Credential Manager.
+- **With a key:** a key is a long password for programs. The button **Get a key** opens the right page. Some companies' keys look alike. Then Tasklark asks which one yours is from, and sends the key only there. You pay the company for what you use, apart from any monthly plan. Windows keeps the key in its Credential Manager.
 - **On this PC:** start the program, then press **Find it**. It costs nothing and nothing leaves your PC, but it needs a strong PC, and small models fail at long jobs.
 - **To change or stop:** connect as many as you like and press **Use this one**. **Disconnect** deletes the key and the setup from your PC. Tasklark never moves to another company by itself.
 
@@ -296,7 +302,7 @@ Tasklark sends no usage data, and nothing goes to its maker. The full text is th
 | Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day** |
 | You press **Download** or update | GitHub or Hugging Face sends the file | Don't press it |
 | You ask for a website, a search, the weather or the news | Your browser opens the page. A search has your words in it | Don't ask for it |
-| You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request and what the windows it works in show. An AI on your PC sends nothing | **Settings > AI > Never use it**, or an AI on your PC |
+| You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request and what the windows it works in show. An AI on your PC sends nothing | **Settings > Big jobs > Never use it**, or an AI on your PC |
 | You connect an AI, or open its page in the settings | Its company gets your key and a short test, and is asked for the names of its models | Don't connect one |
 | [Another AI app](#let-other-ai-apps-use-tasklark-mcp) uses Tasklark | The company that runs it gets what it reads | Off unless you turn it on |
 
@@ -369,7 +375,7 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-dark.png">
-  <img src="docs/images/voice-light.png" alt="The settings window with its pages Welcome, General, AI, Actions, Voice, Models, Agents (MCP) and History. The Voice page is open.">
+  <img src="docs/images/voice-light.png" alt="The settings window with its pages Welcome, General, Actions, Big jobs, Voice, Models, Agents (MCP) and History. The Voice page is open.">
 </picture></p>
 
 <details>

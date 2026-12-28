@@ -305,7 +305,7 @@ public sealed class Host : IPerson, IDisposable
         var here = false;
         var outcome = await Session.JobAsync(job, async stop =>
         {
-            if (Settings.BigJobs == BigJobs.Off) return new(OutcomeKind.Failed, "Big jobs are switched off. You can change that in Settings, AI.");
+            if (Settings.BigJobs == BigJobs.Off) return new(OutcomeKind.Failed, "Big jobs are switched off. You can change that in Settings, Big jobs.");
             if (Ai.ProblemOf(who) is { } problem) return new(OutcomeKind.Failed, problem);
             if (Settings.Policy == ActingPolicy.ShowOnly) return new(OutcomeKind.Failed, "Settings says that I only show things, and a big job needs more. You can change that in Settings, Actions.");
             // Whoever says "big job" has said yes already.

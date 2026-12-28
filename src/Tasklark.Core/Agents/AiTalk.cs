@@ -386,7 +386,7 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
         {
             HttpStatusCode.Unauthorized => $"{link.Name} did not accept the key. Copy it once more, all of it.",
             HttpStatusCode.Forbidden => $"{link.Name} says that this key may not do that. Look at its rights on the page of the key.",
-            HttpStatusCode.NotFound => $"{link.Name} has nothing called \u201C{Text.OneLine(link.Model, 60)}\u201D at that address. Choose another model in Settings, AI.",
+            HttpStatusCode.NotFound => $"{link.Name} has nothing called \u201C{Text.OneLine(link.Model, 60)}\u201D at that address. Choose another model in Settings, Big jobs.",
             HttpStatusCode.TooManyRequests => $"{link.Name} is busy, or your limit there is reached." + (said.Length > 0 ? $" It says: {said}" : ""),
             >= HttpStatusCode.InternalServerError => $"{link.Name} has trouble of its own right now. Try again in a while.",
             // Google says it with another number.

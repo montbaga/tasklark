@@ -28,7 +28,7 @@ public static class AiWords
     private const string Jobs = @"(?:(?:the|my|your|all)\s+)*(?:big|long|large)\s+(?:jobs?|tasks?)";
     private static readonly Regex Uses = new($@"^(?:use|take)\s+(?<who>{Names})(?:\s+(?:for\s+(?:{Jobs}|everything|all|it\s+all)|from\s+now\s+on|as\s+(?:the|my|your)\s+ai|now|instead))*$|^(?:switch|change|go)\s+(?:over\s+)?to\s+(?<who>{Names})\s+(?:for\s+(?:{Jobs}|everything)|as\s+(?:the|my|your)\s+ai)$|^(?:switch|change|set)\s+(?:(?:the|my|your)\s+)?(?:ai|a\.\s?i\.?|ai\s+model|{Jobs})\s+to\s+(?<who>{Names})$", Plain);
     private static readonly Regex Asks = new(@"^(?:which|what)\s+(?:ai|a\.\s?i\.?|ai\s+model)\s+(?:are\s+you(?:\s+using)?|do\s+you\s+(?:use|have)|is\s+(?:it|this|on|in\s+use|connected)|does\s+(?:the|my)\s+big\s+jobs)$|^who\s+does\s+(?:the|my|your)\s+big\s+jobs$", Plain);
-    private static readonly Regex Shows = new($@"^(?:(?:dis)?connect|set\s+up|add)\s+(?:(?:to|from|with)\s+)?(?:(?<who>{Names})|(?:an?|another|a\s+new|my)\s+(?:other\s+)?ai)$|^(?:open|show(?:\s+me)?|go\s+to)\s+(?:the\s+|your\s+)?ai\s+settings$", Plain);
+    private static readonly Regex Shows = new($@"^(?:(?:dis)?connect|set\s+up|add)\s+(?:(?:to|from|with)\s+)?(?:(?<who>{Names})|(?:an?|another|a\s+new|my)\s+(?:other\s+)?ai)$|^(?:open|show(?:\s+me)?|go\s+to)\s+(?:the\s+|your\s+)?(?:ai|big\s+jobs?)\s+settings$", Plain);
     private static readonly Regex Polite = new(@"^(?:(?:please|now|okay|ok|can you|could you|will you|i want you to)\b,?\s+)+|,?\s+(?:please|for me)$", Plain);
 
     /// <summary>Null when it is about something else.</summary>

@@ -19,7 +19,7 @@ public static partial class HelperApps
 
     public static (string Program, string[] First)? Find(string id, IReadOnlyList<string> folders)
     {
-        var (name, script) = id switch { "chatgpt" => ("codex", @"@openai\codex\bin\codex.js"), "grok" => ("grok", @"@xai-official\grok\bin\grok"), "kiro" => ("kiro-cli", ""), _ => ("", "") };
+        var (name, script) = id switch { "chatgpt" or "codex" => ("codex", @"@openai\codex\bin\codex.js"), "grok" => ("grok", @"@xai-official\grok\bin\grok"), "kiro" => ("kiro-cli", ""), _ => ("", "") };
         if (name.Length == 0) return null;
         foreach (var folder in folders)
         {
@@ -45,7 +45,7 @@ public static partial class HelperApps
         };
         foreach (var argument in app.First.Concat(id switch
         {
-            "chatgpt" => Codex(exe, work, model, instructions),
+            "chatgpt" or "codex" => Codex(exe, work, model, instructions),
             "grok" => Grok(exe, work, message, model, instructions),
             "kiro" => Kiro(exe, work, model, instructions),
             _ => throw new ArgumentException(id),

@@ -33,7 +33,7 @@ public sealed partial class SettingsWindow : Window
         (Title, Width, Height, MinWidth, MinHeight, WindowStartupLocation) = ("Tasklark", 860, 700, 640, 420, WindowStartupLocation.CenterScreen);
         FontFamily = (FontFamily)FindResource("TextFont");
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Tasklark;component/Tasklark.ico"));
-        foreach (var name in (string[])["Welcome", "General", "AI", "Actions", "Voice", "Models", "Agents", "History"]) _pages.Items.Add(new ListBoxItem { Content = name == "Agents" ? "Agents (MCP)" : name, Tag = name, Style = (Style)FindResource("Page") });
+        foreach (var name in (string[])["Welcome", "General", "Actions", "AI", "Voice", "Models", "Agents", "History"]) _pages.Items.Add(new ListBoxItem { Content = name switch { "Agents" => "Agents (MCP)", "AI" => "Big jobs", _ => name }, Tag = name, Style = (Style)FindResource("Page") });
         AutomationProperties.SetName(_pages, "Pages");
         _pages.SelectionChanged += (_, _) => { if (!_drawing) Draw(); };
         var both = new DockPanel();
@@ -210,7 +210,7 @@ public sealed partial class SettingsWindow : Window
     private void Welcome()
     {
         Title_("Tell your PC what to do",
-            "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job goes to a stronger AI, if you let it: Claude, ChatGPT, Gemini or another one that you choose under AI.");
+            "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job goes to a stronger AI, if you let it: Claude, ChatGPT, Gemini or another one that you choose under Big jobs.");
         if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. Once a day it asks GitHub whether there is a new version. You can turn off both under General. The setup file or zip you downloaded can go.", 8);
         Head("1. Get the model");
         Download("model", "Gemma 4 E2B understands requests that are no plain command. Without it, \u201Copen Notepad\u201D, \u201Cscroll down\u201D or \u201Cclick Save\u201D still work.");
