@@ -7,7 +7,7 @@ public static partial class FileWords
 {
     private const RegexOptions Plain = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    [GeneratedRegex(@"^(?:create|make|add|set\s+up)\s+(?:me\s+)?(?:(?:an?|another|one|the)\s+)?(?:(?:new|empty|blank|simple)\s+)*(?:(?<folder>(?:sub\s?)?folder|directory)|(?:text\s+|txt\s+|note\s+)?file|text\s+document)(?:\s+(?:in|on|inside|into|under|within)\s+(?:(?:the|my|this|that)\s+)?(?<at>[\w][\w :'-]*?)(?:\s+(?:folder|directory))?(?=,?\s+(?:and\s+)?(?:called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name|by\s+the\s+name)\b))?,?\s+(?:(?:and\s+)?(?<named>called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name(?:\s+of)?|by\s+the\s+name(?:\s+of)?)\s+)?(?<name>.+)$", Plain)]
+    [GeneratedRegex(@"^(?:create|make|add|set\s+up|put(?=\s+(?:an?|another)\s))\s+(?:me\s+)?(?:(?:an?|another|one|the)\s+)?(?:(?:new|empty|blank|simple)\s+)*(?:(?<folder>(?:sub\s?)?folder|directory)|(?:text\s+|txt\s+|note\s+)?file|text\s+document)(?:\s+(?:in|on|inside|into|under|within)\s+(?:(?:the|my|this|that)\s+)?(?<at>[\w][\w :'-]*?)(?:\s+(?:folder|directory))?(?=,?\s+(?:and\s+)?(?:called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name|by\s+the\s+name)\b))?,?\s+(?:(?:and\s+)?(?<named>called|named|call\s+it|name\s+it|titled|with\s+(?:the\s+|a\s+)?name(?:\s+of)?|by\s+the\s+name(?:\s+of)?)\s+)?(?<name>.+)$", Plain)]
     private static partial Regex Makes();
     /// <summary>"New folder", "create a file": the name comes later, or never.</summary>
     [GeneratedRegex(@"^(?:(?:create|make|add|set\s+up)\s+(?:me\s+)?(?:(?:an?|another|one(?:\s+more)?)\s+)?(?:(?:new|empty|blank)\s+)*|(?:open\s+)?(?:(?:an?|another)\s+)?(?:(?:new|empty|blank)\s+)+|(?:another|one\s+more)\s+)(?:(?<folder>(?:sub\s?)?folder|directory)|(?:text\s+|txt\s+)?file|text\s+document)(?:\s+here)?$", Plain)]
@@ -26,7 +26,7 @@ public static partial class FileWords
     /// <summary>"... and inside it create a file called notes", "... and a file called notes in it": put the way the rules know it.</summary>
     [GeneratedRegex(@"(?<=\b(?:folder|file|directory)\b.*)(?:\s*,)?\s+(?:and\s+|then\s+)*(?:in|inside|within)\s+(?:it|that|there|this|(?:the|that|this)\s+(?:new\s+)?folder)\s*,?\s+(?:(?:create|make|add|put)\s+)?(?<what>(?:an?|another|one)\s+(?:(?:new|text|empty|sub)\s+)*(?:folder|file|document))\b", Plain)]
     private static partial Regex InsideIt();
-    [GeneratedRegex(@"(?<=^(?:create|make|add)\s.*\b(?:folder|file|directory)\b.*)(?:\s*,)?\s+(?:and|then)\s+(?:then\s+|also\s+)*(?=(?:an?|another|one)\s+(?:(?:new|text|empty)\s+)*(?:folder|file)\b)", Plain)]
+    [GeneratedRegex(@"(?<=^(?:create|make|add)\s.*\b(?:folder|file|directory)\b.*)(?:\s*,)?\s+(?:and|then)\s+(?:then\s+|also\s+)*(?:(?:put|place|save)\s+)?(?=(?:an?|another|one)\s+(?:(?:new|text|empty)\s+)*(?:folder|file)\b)", Plain)]
     private static partial Regex OneMore();
     [GeneratedRegex(@"^(?:create|make|add)\s+(?:me\s+)?(?:(?<count>\d|two|three|four|five|six|seven|eight|nine|some)\s+)?(?:(?:new|empty|different|separate)\s+)*(?:(?<folder>folders|directories)|(?:text\s+)?files)(?:\s+(?:in|on|inside|into|under)\s+(?:(?:the|my|this|that)\s+)?(?<at>[\w][\w :'-]*?)(?:\s+folder)?(?=[,:]?\s+(?:and\s+)?(?:called|named|call\s+them|name\s+them|with\s+the\s+names?)\b))?[,:]?\s+(?:(?:and\s+)?(?:called|named|call\s+them|name\s+them|with\s+the\s+names?|which\s+are)\s+)?(?<names>.+)$", Plain)]
     private static partial Regex MakesSeveral();
@@ -38,6 +38,21 @@ public static partial class FileWords
     private static partial Regex Renames();
     [GeneratedRegex(@"^(?:(?<copy>copy)|move|put)\s+" + Thing + From + @"\s+(?:to|into|in|onto|on|inside)\s+(?:(?:the|my)\s+)?(?<to>[\w][\w :'-]*?)(?:\s+folder)?$", Plain)]
     private static partial Regex Moves();
+    /// <summary>"Move the passport scan to the insurance folder": whether that is a file, only a folder in front can tell.</summary>
+    [GeneratedRegex(@"^(?:(?<copy>copy)|move|put)\s+(?:(?:the|my|that|this)\s+)?(?<name>\S.*?)\s+(?:to|into|in|onto|on|inside)\s+(?:(?:the|my)\s+)?(?<to>[\w][\w :'-]*?)(?:\s+(?:folder|directory))?$", Plain)]
+    private static partial Regex MovesBare();
+    [GeneratedRegex(@"^(?<verb>\w+)\s+(?:me\s+)?(?:the|my)\s+(?:very\s+)?(?<by>newest|latest|most\s+recent|oldest|biggest|largest|smallest)(?:\s+(?<kind>files?|ones?|documents?|items?|things?|downloads?|(?<folder>folder)))?(?:\s+(?:in|from|on|of)\s+(?:the\s+|my\s+)?(?<at>desktop|documents|downloads|pictures|music|videos|this\s+folder|here)(?:\s+folder)?)?$", Plain)]
+    private static partial Regex Extremes();
+
+    /// <summary>"Open the biggest one", "delete the oldest file in Downloads": the first, once they are in that order.</summary>
+    public static (string Verb, string By, bool IsDown, bool IsFolder, string? In)? Extreme(string clause)
+    {
+        if (Extremes().Match(Phrasing.WithoutEnding(clause)) is not { Success: true } match) return null;
+        var by = Regex.Replace(match.Groups["by"].Value.ToLowerInvariant(), @"\s+", " ");
+        var at = match.Groups["at"].Value.ToLowerInvariant();
+        return (match.Groups["verb"].Value, by is "biggest" or "largest" or "smallest" ? "size" : "date", by is not ("oldest" or "smallest"), match.Groups["folder"].Success,
+            at.Length > 0 && !at.StartsWith("this", StringComparison.Ordinal) && at != "here" ? at : match.Groups["kind"].Value.StartsWith("download", StringComparison.OrdinalIgnoreCase) ? "downloads" : null);
+    }
 
     /// <summary>"Local disk C", "the D drive" as C:\ and D:\. A spoken C is easily heard as "see".</summary>
     public static string? Drive(string name) => IsDrive().Match(name.Trim()) is { Success: true } match ? (match.Groups["letter"].Value.ToLowerInvariant() switch { "see" or "sea" => "C", "dee" => "D", var letter => letter.ToUpperInvariant() }) + @":\" : null;
@@ -157,6 +172,16 @@ public static partial class FileWords
             return (Regex.Replace(name, @"\s+dot\s+(?=\w{2,4}$)", ".", Plain), isFolder, match.Groups["in"].Success ? Placed(match.Groups["in"].Value) : null);
         }
     }
+
+    [GeneratedRegex(@"^rename\s+(?:(?:the|my|that|this)\s+)?(?<name>\S.*?)\s+(?:to|as|into)\s+(?<to>\S.*)$", Plain)]
+    private static partial Regex RenamesBare();
+
+    /// <summary>"Move the passport scan to the insurance folder", "rename it". So may a window, a mail or the PC be spoken of, so it counts only where such a file is.</summary>
+    public static Command.MoveFile? Moving(string clause) =>
+        RenamesBare().Match(Phrasing.WithoutEnding(clause)) is { Success: true } named && Text.Words(named.Groups["name"].Value) is { Count: >= 1 and <= 6 } old && old[0] is not ("it" or "this" or "that") && FileName(Text.Unquoted(named.Groups["to"].Value), true) is { Length: > 0 } called
+            ? new(Text.Unquoted(named.Groups["name"].Value), false, called) { Renames = true, IsLoose = true } :
+        MovesBare().Match(Phrasing.WithoutEnding(clause)) is { Success: true } bare && Text.Words(bare.Groups["name"].Value) is { Count: >= 1 and <= 6 } words && words[0] is not ("it" or "this" or "that" or "all" or "everything" or "a" or "an")
+            ? new(Text.Unquoted(bare.Groups["name"].Value), false, Placed(bare.Groups["to"].Value)) { Copies = bare.Groups["copy"].Success, IsLoose = true } : null;
 
     /// <summary>A name that Windows takes: "notes dot txt" is notes.txt, and a file without an ending is a text.</summary>
     private static string FileName(string said, bool isFolder)

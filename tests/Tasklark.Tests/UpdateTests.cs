@@ -244,6 +244,16 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void AFileOfTheSameSizeAndTimeIsStillLookedInto()
+    {
+        var (from, to) = Two();
+        var time = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories).Concat(Directory.GetFiles(to, "*", SearchOption.AllDirectories))) File.SetLastWriteTimeUtc(file, time);
+        Overlay.Copy(from, to);
+        Assert.Equal(All(from), All(to));
+    }
+
+    [Fact]
     public void AFileInUseIsReplacedToo()
     {
         var (from, to) = Two();

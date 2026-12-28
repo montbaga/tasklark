@@ -20,10 +20,9 @@ public static class Overlay
             {
                 var target = Path.Combine(to, Path.GetRelativePath(from, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                var source = new FileInfo(file);
                 if (File.Exists(target))
                 {
-                    if (new FileInfo(target) is var known && known.Length == source.Length && known.LastWriteTimeUtc == source.LastWriteTimeUtc) continue;
+                    if (IsSame(file, target)) continue;
                     var aside = $"{target}.{Guid.NewGuid():N}{Old}";
                     Patiently(() => File.Move(target, aside));
                     back.Push(() => File.Move(aside, target, true));
@@ -42,6 +41,25 @@ public static class Overlay
             throw;
         }
         Tidy(to);
+    }
+
+    /// <summary>By what is in them: two files can have one length and one time, and not be the same.</summary>
+    private static bool IsSame(string one, string other)
+    {
+        if (new FileInfo(one).Length != new FileInfo(other).Length) return false;
+        try
+        {
+            using var a = Open(one);
+            using var b = Open(other);
+            var (x, y) = (new byte[1 << 16], new byte[1 << 16]);
+            for (int n; (n = a.ReadAtLeast(x, x.Length, false)) > 0;)
+                if (b.ReadAtLeast(y, y.Length, false) != n || !x.AsSpan(0, n).SequenceEqual(y.AsSpan(0, n))) return false;
+            return true;
+        }
+        // One that can't be read is replaced, and that says what is wrong with it.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+
+        static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
     }
 
     /// <summary>What was replaced while it was in use, as soon as that is over.</summary>

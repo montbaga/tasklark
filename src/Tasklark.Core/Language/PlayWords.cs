@@ -29,6 +29,7 @@ public static class PlayWords
         // "Put on Bluetooth" is a switch.
         if (match.Groups["on"].Success && !Heard.IsMatch(what)) return null;
         if (Points.IsMatch(what) || Games.IsMatch(what) || Regex.IsMatch(what, @"\btabs?\b", Plain)) return null;
+        if (Clauses.GoesOn(what)) return null;
         // "Watch Netflix"
         if (Urls.HomeOf(what) is { } home) return new Command.OpenUrl(home, null) { Site = what.ToLowerInvariant() };
         var name = Some.Replace(Ends.Replace(what, ""), "");

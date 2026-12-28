@@ -67,6 +67,7 @@ public static class FieldWords
 
     private const string Not = @"(?!(?:to|from|of|for|in|into|on|about|that|which|and|or|at|as|is|it|this|field|box|here|there|with|address|id|number|saying|says|called|named|page|button|link|tab|settings?|box|list)\b)";
     private static readonly Regex Enters = new($@"^(?:type|write|put|enter|input|insert|fill\s+in|fill\s+out|use|give|add)\s+(?:in\s+)?(?:the\s+|my\s+|your\s+|this\s+)?(?<field>{Simple}|{Wide}|{Secret})(?:\s+(?:as|is|with|to|equals)|\s*[:,=])?\s+{Not}(?<text>.+)$", Plain);
+    private static readonly Regex EntersAs = new($@"^(?:type|write|put|enter|input|insert|use|give|add)\s+(?:in\s+)?(?<text>(?!(?:thanks|thank|sorry)\b).+?)\s+(?:as\s+(?:the|my|your)\s+(?<field>{Simple}|{Wide}|{Secret})|for\s+(?:the|my|your)\s+(?<field>{Simple}|{Secret}))$", Plain);
     private static readonly Regex States = new($@"^(?:and\s+)?(?:the\s+|my\s+|our\s+)?(?<field>{Simple}|{Wide}|{Secret})\s*(?:\s+is|\s+should\s+be|\s+will\s+be|:|=)\s+(?!(?:wrong|not|incorrect|missing|empty|right|correct|ok|okay|bad|too|a|an|the|already)\b)(?<text>.+)$", Plain);
     private static readonly Regex Bare = new($@"^(?:the\s+|my\s+)?(?<field>{Simple}|{Secret})\s*,?\s+{Not}(?!(?:me|us|him|her|them|the|a|an|my)\b)(?<text>.+)$", Plain);
     private static readonly Regex SignsIn = new(@"^(?:sign|log)\s?(?:in|on|up)\s+(?:with|using|as|by)\s+(?:the\s+|my\s+)?(?:" + Mail + @"\s+)?(?<text>.+)$", Plain);
@@ -82,6 +83,8 @@ public static class FieldWords
         if (SignsIn.Match(said) is { Success: true } sign) return Spoken.Address(sign.Groups["text"].Value, true) is { } address ? new(address, "email") : null;
         // "Add phone Dana to the list" fills in no form.
         if ((Enters.Match(said) is { Success: true } enters && !Regex.IsMatch(said, @"^add\b.*\sto\s(?:the|my|our)\s", Plain) ? enters : States.Match(said)) is { Success: true } sure) return Entry(sure) with { IsTold = !Enters.IsMatch(said) };
+        // "Type Riga as the city"
+        if (EntersAs.Match(said) is { Success: true } last) return Entry(last);
         if (Bare.Match(said) is not { Success: true } bare) return null;
         var entry = Entry(bare);
         // "Email Sam" writes to somebody, and "phone home" calls.
@@ -97,9 +100,18 @@ public static class FieldWords
 
     private static readonly Regex Many = new($@"^(?<verb>type|write|put|enter|input|insert|fill\s+in|use)\s+(?<part>(?:the\s+|my\s+)?(?:{Simple}|{Wide}|{Secret})\s+{Not.Replace("|as|is", "")}.+?)(?:(?:\s*,?\s+and\s+|\s*,\s*)(?<part>(?:the\s+|my\s+)?(?:{Simple}|{Wide}|{Secret})\s+.+?))+$", Plain);
 
+    private static readonly Regex Form = new($@"^(?:fill\s+(?:in|out)|complete)\s+(?:(?:the|this|that|my)\s+)?(?:\w+\s+)?(?:form|fields|details|page)\s*(?:\s+with|\s+using|:|,)\s+(?<part>(?:the\s+|my\s+|a\s+)?(?:{Simple}|{Wide}|{Secret})\s+{Not.Replace("|as|is", "")}.+?)(?:(?:\s*,?\s+and\s+|\s*,\s*)(?<part>(?:the\s+|my\s+|a\s+)?(?:{Simple}|{Wide}|{Secret})\s+.+?))*$", Plain);
+
+    private static readonly Regex Told = new($@"^(?<part>(?:my|the)\s+(?:{Simple}|{Wide})\s+is\s+.+?)(?:(?:\s*,?\s+and\s+|\s*,\s*)(?<part>(?:my|the)\s+(?:{Simple}|{Wide})\s+is\s+.+?))+$", Plain);
+
+    /// <summary>"Type Riga as the city": the words end with the name of their field, so what follows is something else.</summary>
+    public static bool NamesItsField(string clause) => EntersAs.IsMatch(clause.Trim()) || FieldEntry.In(clause) is not null;
+
     /// <summary>"Enter name Dana, city Riga and email …": one request for each field.</summary>
     public static List<string>? Several(string clause) =>
-        Many.Match(clause) is { Success: true } many ? [.. many.Groups["part"].Captures.Select(p => $"{many.Groups["verb"].Value} {p.Value}")] : null;
+        Told.Match(clause) is { Success: true } told ? [.. told.Groups["part"].Captures.Select(p => p.Value)] :
+        Many.Match(clause) is { Success: true } many ? [.. many.Groups["part"].Captures.Select(p => $"{many.Groups["verb"].Value} {p.Value}")]
+            : Form.Match(clause) is { Success: true } form ? [.. form.Groups["part"].Captures.Select(p => $"enter {p.Value}")] : null;
 
     /// <summary>Other words for the same field, the one that was said first.</summary>
     public static IEnumerable<string> AlsoCalled(string name)

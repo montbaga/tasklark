@@ -22,6 +22,9 @@ public static class EditWords
     private static readonly Regex Swaps = new(@"^(?:replace|swap|substitute|exchange)\s+(?:the\s+words?\s+|the\s+name\s+)?(?<old>.+?)\s+(?:with|by|for|to)\s+(?<new>.+)$", Plain);
     private static readonly Regex Lines = new($@"^(?:add|write|insert|put|type|append)\s+(?:(?:a|an|another|one\s+more|the|this)\s+)(?:new\s+|last\s+|final\s+|short\s+)?(?:{Units[5..]})(?:\s+(?:at|to)\s+the\s+(?:end|bottom))?(?:\s+(?:that|which))?(?:\s+(?:says?|saying|reads|reading|with\s+the\s+(?:text|words)|with))?[\s:,]+(?<new>.+)$", Plain);
     private static readonly Regex Ends = new(@"^(?:add|write|type|insert|append|put)\s+(?<new>.+?)\s+(?:at|to|on)\s+the\s+(?:very\s+)?(?<where>end|bottom|top|beginning|start)(?:\s+of\s+(?:it|this|(?:the|my)\s+(?:text|note|document|page|file|mail|email|message|letter)))?$", Plain);
+    /// <summary>"Write buy new gloves under it"</summary>
+    private static readonly Regex Below = new(@"^(?:add|write|type|insert|put)\s+(?<new>.+?)\s+(?:(?:right\s+)?(?:under|below|beneath|underneath|after)\s+(?:it|this|that|the\s+text|the\s+last\s+line)|underneath|(?<above>above|before)\s+(?:it|this|that|the\s+text|the\s+first\s+line))$", Plain);
+    private static readonly Regex AtLast = new(@"(?<=\S)[\s,]+(?:at|to|on)\s+the\s+(?:very\s+)?(?<where>end|bottom|top|beginning|start)(?:\s+of\s+(?:it|this|(?:the|my)\s+(?:text|note|document|page|file|mail|email|message|letter)))?$", Plain);
     private static readonly Regex Parts = new($@"^(?:delete|remove|erase|cut|clear|take\s+out|get\s+rid\s+of)\s+(?:the\s+|my\s+)?(?<part>(?:last|first)\s+(?:(?:{Units})|(?<count>\w+)\s+words))$", Plain);
     private static readonly Regex Words = new(@"^(?:delete|remove|erase|take\s+out|get\s+rid\s+of)\s+the\s+(?:words?|phrase)\s+(?<old>.+)$", Plain);
     private static readonly Regex Styles = new($@"^(?:make|set|put|turn)\s+(?:the\s+(?:words?|phrase)\s+)?(?<old>.+?)\s+(?:in(?:to)?\s+)?(?<style>bold|italics?|underlined?)$|^(?<style>bold|underline|italici[sz]e)\s+(?:the\s+(?:words?|phrase)\s+)?(?<old>.+)$", Plain);
@@ -45,7 +48,13 @@ public static class EditWords
     {
         var said = clause.Trim().TrimEnd('.');
         if (Swaps.Match(said) is { Success: true } swap) return Pointing(swap.Groups["old"].Value) ? null : new(EditAct.Swap, Bare(swap.Groups["old"].Value), Bare(swap.Groups["new"].Value));
-        if (Lines.Match(said) is { Success: true } line) return new(EditAct.Append, "", Sentence(Bare(line.Groups["new"].Value)));
+        if (Lines.Match(said) is { Success: true } line)
+        {
+            // Where it goes may be said last: "add the line bring the ladder at the end".
+            var (text, at) = (line.Groups["new"].Value, AtLast.Match(line.Groups["new"].Value));
+            return at.Success ? new(at.Groups["where"].Value.ToLowerInvariant() is "end" or "bottom" ? EditAct.Append : EditAct.Prepend, "", Sentence(Bare(text[..at.Index]))) : new(EditAct.Append, "", Sentence(Bare(text)));
+        }
+        if (Below.Match(said) is { Success: true } below) return new(below.Groups["above"].Success ? EditAct.Prepend : EditAct.Append, "", Sentence(Bare(below.Groups["new"].Value)));
         if (Ends.Match(said) is { Success: true } end && !Describes.IsMatch(end.Groups["new"].Value))
             return new(end.Groups["where"].Value.ToLowerInvariant() is "end" or "bottom" ? EditAct.Append : EditAct.Prepend, "", Sentence(Bare(end.Groups["new"].Value)));
         if (Parts.Match(said) is { Success: true } part && (!part.Groups["count"].Success || CountOf(part.Groups["count"].Value) is not null)) return new(EditAct.Cut, part.Groups["part"].Value.ToLowerInvariant()) { IsPart = true };

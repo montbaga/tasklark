@@ -15,6 +15,14 @@ public sealed class Job
     /// <summary>"A note called Plan": its title.</summary>
     public string? Title { get; private init; }
     public IReadOnlyList<FieldEntry> Entries { get; private init; } = [];
+    /// <summary>"On 8 January at 3 pm": for the fields of a calendar.</summary>
+    public IReadOnlyList<FieldEntry> When { get; private init; } = [];
+    /// <summary>The title with the day and the time still in it, for a form that has no fields for them.</summary>
+    public string? WholeTitle { get; private init; }
+    /// <summary>"Tell Nadia that …": it is to get there, and not only to be written.</summary>
+    public bool Sends { get; private init; }
+    /// <summary>`About` is somebody, and the words are for nobody else.</summary>
+    public bool IsForOne { get; private init; }
     public SwitchTo? Switch { get; private init; }
     public TextEdit? Edit { get; private init; }
     /// <summary>"My email is …": a field by its name, if the window has one.</summary>
@@ -39,6 +47,8 @@ public sealed class Job
     public bool HasMade { get; set; }
     public bool HasOpenedAbout { get; set; }
     public bool HasWritten { get; set; }
+    /// <summary>What the app asked back is answered.</summary>
+    public bool HasAgreed { get; set; }
 
     public string Verb => Text.Words(Clause).FirstOrDefault() ?? "";
     /// <summary>Clicks that only prepared the one that was asked for, such as "Load more".</summary>
@@ -69,10 +79,20 @@ public sealed class Job
     public static Job Read(string clause)
     {
         clause = Sayings.InPlainWords(Grammar.InEnglish(clause.Trim()));
+        // "Send Anna an email about lunch" is an email to Anna.
+        clause = MailsOne.Replace(clause, "${verb} ${what} to ${who}");
         var job = OfWords(clause);
         if (job.Kind is JobKind.Act or JobKind.Write) (job.Named, job.Clears) = (FieldWords.Named(clause), FieldWords.Clear(clause));
         return job;
     }
+
+    private const string One = @"(?!(?:an?|it|this|that|them|me|us|him|her|the|my|our)\b)[\w'-]+(?: (?!an?\b|the\b|message\b|text\b)[\w'-]+)?";
+    private static readonly Regex MailsOne = new($@"^(?<verb>send|write|draft) (?:my |the |our )?(?<who>{One}) (?<what>an? (?:new |short |quick )?(?:e-?mail|mail))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private const string AMessage = "(?:an? |another )?(?:new |short |quick |little )?(?:(?:text|whats ?app|teams|slack|signal|telegram|chat|direct|private) )?(?:message|text|dm)";
+    private static readonly Regex Messages = new($@"^(?<verb>send|write|drop|shoot|text) (?:(?:my |the |our )?(?<who>{One}) {AMessage}|{AMessage} to (?:my |the |our )?(?<who>{One}))(?:,? {Says}|,? that|\s*:|,)[ :]*(?<words>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>In a mail app a message to somebody is a new mail.</summary>
+    public Job AsMail() => new() { Clause = Clause, Kind = JobKind.Write, Words = Words, Entries = [new(About!, "to")], Maker = "new", NewThing = "mail", Sends = Sends };
 
     private static Job OfWords(string clause)
     {
@@ -100,6 +120,46 @@ public sealed class Job
     /// <summary>"Insert a picture": what an editor can put in, and no words to type.</summary>
     private const string Inserts = @"^insert (?:an? |the |some |another |new |one more )*(?:\w+ )?(?:tables?|pictures?|images?|photos?|charts?|graphs?|diagrams?|shapes?|icons?|links?|hyperlinks?|comments?|notes?|breaks?|pages?|numbers?|headers?|footers?|rows?|columns?|cells?|sheets?|slides?|emojis?|gifs?|symbols?|equations?|formulas?|boxes|box|videos?|audio|files?|attachments?|signatures?|bookmarks?|footnotes?|text ?box|date|time|function|line|bullets?|lists?|objects?|screenshots?|drawings?)(?: (?:here|below|above|there|with .+|of .+|from .+|to .+|at .+|on .+|after .+|before .+|in .+))?$";
 
+    /// <summary>"Write a shopping list with milk, eggs and bread": what is on it, line by line.</summary>
+    private static readonly Regex ListOf = new(@"^(?:write|make|create|start|type|note|jot)(?: me| down| up)* (?:an?|another|my|the|one) (?:new )?(?:[\w-]+ ){0,3}list(?: (?:with|saying|that says|that has|containing|including)|\s*:) (?<items>.+)$", RegexOptions.IgnoreCase);
+
+    private const string Dates = "(?:event|appointment|meeting|call|lunch|dinner|breakfast|party|birthday|visit|trip|class|lesson|interview)";
+    private static readonly Regex MakesDate = new($@"^(?:add|create|make|schedule|book|set up|plan|put|enter)(?: in)? (?:an? |my |the |another )?(?:new )?(?<what>(?:[\w'-]+ ){{0,3}}?{Dates}\b.*)$", RegexOptions.IgnoreCase);
+    private static readonly Regex InCalendar = new(@",? (?:to|in|into|on) (?:my |the |our )?(?:calendar|schedule|agenda|diary)$", RegexOptions.IgnoreCase);
+    /// <summary>"Put yoga with Lena in my calendar on Thursday from 6 to 7 pm": whatever it is, it goes into the calendar.</summary>
+    private static readonly Regex ForCalendar = new(@"^(?:add|put|enter|write|note|save)(?: down)? (?<what>.+?),? (?:to|in|into|on) (?:my |the |our )?(?:calendar|diary)(?<when>,? .+)?$", RegexOptions.IgnoreCase);
+    /// <summary>"Schedule yoga on Friday at 6"; but a mail that is scheduled is sent later.</summary>
+    private static readonly Regex Schedules = new(@"^schedule (?!.*\b(?:e-?mails?|messages?|posts?|send|sending|updates?|scan)\b)(?:an? |my |the )?(?<what>.+)$", RegexOptions.IgnoreCase);
+
+    /// <summary>"Make a new event called dentist on 8 January at 3 pm", "add lunch with Anna tomorrow at one": what, and when.</summary>
+    private static Job? Event(string clause, string said)
+    {
+        var bare = InCalendar.Replace(said, "");
+        string what;
+        var isSure = false;
+        if (ForCalendar.Match(said) is { Success: true } @for)
+        {
+            what = Regex.Replace(@for.Groups["what"].Value + @for.Groups["when"].Value, "^(?:an? |the |another )(?:new )?", "", RegexOptions.IgnoreCase);
+            isSure = @for.Groups["what"].Value.ToLowerInvariant() is not ("it" or "this" or "that" or "them");
+            if (!isSure) return null;
+        }
+        else if (MakesDate.Match(bare) is { Success: true } match) what = match.Groups["what"].Value;
+        else if (Schedules.Match(bare) is { Success: true } schedules) what = schedules.Groups["what"].Value;
+        else return null;
+        var name = Match(what, $@"\b{Names} (.+)$");
+        var (before, first) = WhenWords.Parted(name is null ? what : what[..name.Index]);
+        var (title, second) = name is null ? (before, first) : WhenWords.Parted(name.Groups[1].Value);
+        IReadOnlyList<FieldEntry> when = name is null ? first : [.. second, .. first.Where(f => !second.Any(s => s.Field == f.Field))];
+        if (when.Count == 0 && !isSure) return null;
+        // "An event for the club dinner" is that dinner.
+        if (name is null) title = Regex.Replace(title, "^(?:event|appointment|meeting) (?:for|about) (?:the |my )?(?=\\S)|^(?:event|appointment)$", "", RegexOptions.IgnoreCase);
+        title = Clean(title);
+        if (title.Length == 0) return new() { Clause = clause, Kind = JobKind.Write, Maker = "new", NewThing = "event", When = when };
+        title = char.ToUpperInvariant(title[0]) + title[1..];
+        var whole = name is null ? what : name.Groups[1].Value;
+        return new() { Clause = clause, Kind = JobKind.Write, Maker = "new", NewThing = "event", Title = title, WholeTitle = Clean(char.ToUpperInvariant(whole[0]) + whole[1..]), When = when };
+    }
+
     /// <summary>Every way to ask for words to be written down somewhere.</summary>
     private static Job? Writing(string clause, string said)
     {
@@ -109,20 +169,27 @@ public sealed class Job
         if (Match(said, "^rename (?:.+? )?(?:to|as) (.+)$") is { } rename) return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(rename.Groups[1].Value), Maker = "rename", About = Match(said, "^rename (?:the |my )?(.+?) (?:to|as) ")?.Groups[1].Value };
 
         // "Reply to Sam saying thanks", "answer that I'll be late", "tell Dana that it works".
-        if (Match(said, $"^(?:reply|answer|respond)(?: to (?<who>.+?))?(?:,? {Says}|,? with|,? that| (?=yes|no|ok|thanks))[ :]+(?<words>.+)$") is { } reply)
+        var whole = Phrasing.WithoutAsking(clause);
+        if (Match(whole, $"^(?:reply|answer|respond)(?: to (?<who>.+?))?(?:,? {Says}|,? with|,? that| (?=yes|no|ok|thanks))[ :]+(?<words>.+)$") is { } reply)
             return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(reply.Groups["words"].Value), Maker = "reply", About = reply.Groups["who"].Success ? reply.Groups["who"].Value : null };
         // "Forward it to Dana", "add Dana as a guest": a button first, and then the name into its field.
         if (Match(said, "^forward (?<what>.+?) to (?:the |my )?(?<who>.+)$") is { } forward)
             return new() { Clause = clause, Kind = JobKind.Write, Maker = "forward", About = forward.Groups["what"].Value is var what && Text.Words(what) is ["it" or "this" or "that", ..] ? null : what, Entries = [new(Clean(forward.Groups["who"].Value), "to")] };
         if (Match(said, "^(?:add|invite) (?<who>.+?) as (?:a |an |the )?(?<role>\\w+)$") is { } guest)
             return new() { Clause = clause, Kind = JobKind.Write, Maker = "new", Entries = [new(Clean(guest.Groups["who"].Value), guest.Groups["role"].Value)] };
-        if (Match(said, "^(?:tell|message|text) (?:the |my )?(?<who>\\S+)(?: that|,|:) (?<words>.+)$") is { } tell && tell.Groups["who"].Value.ToLowerInvariant() is not ("me" or "us"))
-            return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(tell.Groups["words"].Value), About = tell.Groups["who"].Value };
+        if (Match(whole, "^(?:tell|message|text) (?:the |my )?(?<who>\\S+)(?: that|,|:) (?<words>.+)$") is { } tell && tell.Groups["who"].Value.ToLowerInvariant() is not ("me" or "us"))
+            return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(tell.Groups["words"].Value), About = tell.Groups["who"].Value, Sends = true, IsForOne = true };
+        // "Send Stefan a message saying …"; one that is only written waits for its "send it".
+        if (Messages.Match(whole) is { Success: true } message)
+            return new() { Clause = clause, Kind = JobKind.Write, Words = Clean(message.Groups["words"].Value), About = message.Groups["who"].Value, Sends = !message.Groups["verb"].Value.Equals("write", StringComparison.OrdinalIgnoreCase), IsForOne = true };
+        if (ListOf.Match(said) is { Success: true } list && Regex.Split(list.Groups["items"].Value, @"\s*,\s*(?:and\s+)?|\s+and\s+", RegexOptions.IgnoreCase).Where(i => i.Trim().Length > 0).ToList() is { Count: > 1 } items)
+            return new() { Clause = clause, Kind = JobKind.Write, Maker = "new", Words = string.Join('\n', items.Select(Clean)) };
+        if (Event(clause, said) is { } dated) return dated;
 
-        var body = Match(said, $@"\b{Says}:? (.+)$");
-        var title = Match(body is null ? said : said[..body.Index], $@"\b{Names} (.+)$");
+        var body = Match(whole, $@"\b{Says}:? (.+)$");
+        var title = Match(body is null ? said : whole[..body.Index], $@"\b{Names} (.+)$");
         var entries = FieldEntry.OfMessage(said);
-        var makes = Text.Words(said) is var words && (Lexicon.IsMaker(words[0]) || words.Contains("new"));
+        var makes = Text.Words(said) is var words && (Lexicon.IsMaker(words[0]) || words.Contains("new") || words[0] == "send" && body is not null && entries.Any(e => e.Field == "to"));
         // "Open the note called Plan" looks for one, "open a new note called Plan" writes one.
         if (Lexicon.IsReaching(words[0]) && !makes) return null;
         if (body is not null || title is not null || (entries.Count > 0 && makes))
@@ -130,6 +197,8 @@ public sealed class Job
             {
                 Clause = clause, Kind = JobKind.Write, Words = body is null ? null : Clean(body.Groups[1].Value), Title = title is null ? null : Clean(title.Groups[1].Value),
                 Entries = entries, Maker = makes ? "new" : null,
+                // "Send an email to Anna saying …" is to be sent; one that is written, or has no words yet, is not.
+                Sends = words[0] == "send" && body is not null && entries.Any(e => e.Field == "to"),
                 NewThing = makes ? Match(said, $@"^(?:\w+ )?(?:an? |the |me an? )?(?:new )?(?<thing>\w+(?: \w+)?)(?= {Names}\b| {Says}\b)")?.Groups["thing"].Value.ToLowerInvariant() : null,
             };
 

@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\tests\Tasklark.Tests\Sim.cs;..\..\tests\Tasklark.Tests\PretendPc.cs;..\..\tests\Tasklark.Tests\WholeJobs.cs" LinkBase="Jobs" />
     <ProjectReference Include="..\..\src\Tasklark.Core\Tasklark.Core.csproj" />
   </ItemGroup>
 </Project>

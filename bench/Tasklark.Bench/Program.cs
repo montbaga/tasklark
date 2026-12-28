@@ -2,10 +2,12 @@ using System.Diagnostics;
 using System.Text.Json;
 using Tasklark;
 using Tasklark.Models;
+using Tasklark.Tests;
 
 // How well the local model picks, on made-up windows:   dotnet run --project bench/Tasklark.Bench -- picks bench/picks-test.json
 // How well it doubts risky steps of agents:             ... -- opinion cases.json [cutoff]
 // What the first step of whole requests is:  ... -- requests bench/requests.json
+// How many whole jobs get done, from the request to the end:  ... -- jobs all   (or a part of the name of one, to see its steps)
 // How well and how soon speech is understood: ... -- voice bench/spoken.txt [accuracy | time] [every n-th line, to be quick]
 // How long it takes to read the windows that are open now (prints counts and times, no contents): ... -- windows 10
 // How long the loading takes, and whether on the GPU, is printed first.
@@ -17,6 +19,7 @@ var settings = new Settings { UseGpu = !args.Contains("--cpu") };
 using var model = new LlamaModel(new ModelStore(), () => settings);
 var clock = Stopwatch.StartNew();
 await model.WarmAsync(default);
+if (args[0] == "jobs") return await JobsAsync(args[1]);
 Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:0.0} s, {(model.IsOnGpu ? "graphics chip" : "processor")}");
 using var file = JsonDocument.Parse(File.ReadAllText(args[1]));
 return args[0] switch { "picks" => await PicksAsync(file.RootElement), "requests" => await RequestsAsync(file.RootElement), _ => await OpinionAsync(file.RootElement) };
@@ -38,6 +41,24 @@ static int ReadWindows(int times)
         each.Sort();
         Console.WriteLine($"{Path.GetFileName(window.Exe),-28} {count,5} items: first {first,5:0} ms, median {each[times / 2],5:0} ms");
     }
+    return 0;
+}
+
+async Task<int> JobsAsync(string which)
+{
+    var results = new List<(WholeResult Result, double Seconds)>();
+    var isSet = which is "first" or "second" or "third" or "all";
+    var jobs = which == "first" ? WholeJobs.All : which == "second" ? WholeJobs.Second : which == "third" ? WholeJobs.Third : WholeJobs.All.Concat(WholeJobs.Second).Concat(WholeJobs.Third);
+    foreach (var job in jobs.Where(j => isSet || j.Name.Contains(which, StringComparison.OrdinalIgnoreCase)))
+    {
+        var watch = Stopwatch.StartNew();
+        var result = await WholeJobs.RunAsync(job, model);
+        results.Add((result, watch.Elapsed.TotalSeconds));
+        Console.WriteLine($"{(result.Verdict == Verdict.Right ? "ok       " : result.Verdict.ToString().PadRight(9))} {results[^1].Seconds,4:0.0} s  {job.Request}");
+        if (result.Verdict != Verdict.Right || !isSet) Console.WriteLine($"                  {result.Why}\n                  {string.Join("; ", result.Did)} -> {result.Outcome.Message}");
+    }
+    var times = results.Select(r => r.Seconds).Order().ToList();
+    Console.WriteLine($"\n{results.Count(r => r.Result.Verdict == Verdict.Right)} of {results.Count} whole jobs done right. " + string.Join(", ", results.GroupBy(r => r.Result.Verdict).Where(g => g.Key != Verdict.Right).Select(g => $"{g.Key}: {g.Count()}")) + $". Median {times[times.Count / 2]:0.0} s, slowest {times[^1]:0.0} s.");
     return 0;
 }
 

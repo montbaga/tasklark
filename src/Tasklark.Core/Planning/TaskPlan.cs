@@ -93,6 +93,8 @@ public sealed class TaskPlan
     private readonly IDesktop _desktop;
     private readonly Recall _recall;
     private readonly List<Job> _jobs;
+    /// <summary>What the clauses before this one ask for, while a request is read.</summary>
+    private List<Job> _before = [];
     private readonly HashSet<string> _refused = [];
     private Job? _now;
     private bool _changed = true;
@@ -124,7 +126,7 @@ public sealed class TaskPlan
         if (_recall.EmptyTabs > 0 && TabWords.Parse(_goal) is null && PageWords.Parse(_goal, tabsWait: true) is { } pages) return [.. pages.Select(c => Job.Of(c, _goal))];
         if (Grammar.Parse(_goal)?.Select(Parted).ToList() is { } all && all.All(IsClear)) return Joined([.. Ready(all).SelectMany(Spread).Select(c => JobOf(c, _goal))]);
         if (Job.IsQuestion(_goal)) return [Job.Read(_goal)];
-        var jobs = new List<Job>();
+        var jobs = _before = [];
         foreach (var clause in Sayings.WithoutRemarks(Clauses.Split(_goal)))
         {
             var made = jobs.LastOrDefault(j => j.Command is Command.MakeFile or Command.WriteFile);
@@ -134,7 +136,7 @@ public sealed class TaskPlan
                 if (made?.Command is Command.MakeFile { IsUnnamed: true } bare) jobs[jobs.IndexOf(made)] = Job.Of(bare with { Name = bare.IsFolder || Path.HasExtension(its) ? its : its + ".txt", IsUnnamed = false }, $"{made.Clause} {clause}");
                 else jobs.Add(Job.Of(new Command.MoveFile("", made?.Command is Command.MakeFile { IsFolder: true } || made is null && !Path.HasExtension(_recall.JustMade), its) { Renames = true }, clause));
             }
-            else if (FileWords.IsIt(clause) && (made is not null || _recall.Made is not null)) jobs.Add(Job.Of(new Command.OpenFile("", false), clause));
+            else if (FileWords.IsIt(clause) && (made is not null || jobs.LastOrDefault()?.Command is Command.MoveFile || _recall.Made is not null)) jobs.Add(Job.Of(new Command.OpenFile("", false), clause));
             else if (FileWords.Writing(clause) is { } words && (made is { Command: Command.WriteFile or Command.MakeFile { IsFolder: false } } || made is null && _recall.Made is { } last && Path.HasExtension(last)))
             {
                 // Said in one go, it is in the file from the start.
@@ -142,6 +144,7 @@ public sealed class TaskPlan
                 else jobs.Add(Job.Of(new Command.WriteFile(words), clause));
             }
             else if (Grammar.Clause(clause)?.Select(Parted).ToList() is { } own && own.All(IsClear)) jobs.AddRange((jobs.Count == 0 ? Ready(own) : own).SelectMany(Spread).Select(c => JobOf(c, clause)));
+            else if (FileWords.Moving(clause) is { } moving && IsClear(moving)) jobs.Add(Job.Of(moving, clause));
             // "Show me Chrome", "bring up WhatsApp"
             else if (Shows.Match(clause) is { Success: true } shown && shown.Groups["name"].Value is var name && (_apps.Named(name) is not null || Urls.HomeOf(name) is not null || WindowsPlaces.Find(name)?.Id.StartsWith("shell:", StringComparison.Ordinal) == true))
                 jobs.AddRange(Spread((Command?)Urls.ParseOpen("go to " + name) ?? new Command.Open([name])).Select(c => Job.Of(c, clause)));
@@ -225,6 +228,8 @@ public sealed class TaskPlan
     private static readonly Regex HasFolders = new(@"\b(?:drive|gmail|e?mail|outlook|dropbox|onedrive|sharepoint|box|notion|photos|bookmarks)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private string? Folder(string name) => name == "it" ? _recall.MadeFolder : _desktop.FolderOf(name, null) ?? _desktop.FindFile(name, true, _recall.MadeFolder) ?? _desktop.Exactly(name, true, null, _recall.MadeFolder);
+    /// <summary>"Make a folder called Letters and move the old letter into it": it isn't there yet, but it will be.</summary>
+    private bool IsToCome(string folder) => _before.Any(j => j.Command is Command.MakeFile { IsFolder: true, Name: var name } && (folder == "it" || Text.Normalized(name) == Text.Normalized(folder)));
     private string? Found(Command.OpenFile file) => file.In is null ? _desktop.FindFile(file.Name, file.IsFolder, _recall.MadeFolder) : Folder(file.In) is { } folder ? _desktop.Exactly(file.Name, file.IsFolder, folder, null) : null;
     private string? Exactly(string name, bool isFolder, string? place) => place is null ? _desktop.Exactly(name, isFolder, null, _recall.MadeFolder) : Folder(place) is { } folder ? _desktop.Exactly(name, isFolder, folder, null) : null;
 
@@ -415,7 +420,9 @@ public sealed class TaskPlan
         Command.MakeFile { In: null, IsFolder: true } or Command.MakeFile { In: null, IsUnnamed: true } => _desktop.FrontWindow() is not { } front || !HasFolders.IsMatch(front.AppName + " " + front.Title),
         Command.OpenFile { Name.Length: > 0 } file => Found(file) is not null,
         Command.DeleteFile file => Exactly(file.Name, file.IsFolder, file.In) is not null,
-        Command.MoveFile file => Exactly(file.Name, file.IsFolder, file.In) is not null && (file.Renames || Folder(file.To) is not null),
+        // Mails are moved to folders too.
+        Command.MoveFile { IsLoose: true } thing => _desktop.FrontWindow() is { } files && IsApp(files, "explorer") && (Exactly(thing.Name, false, null) ?? Exactly(thing.Name, true, null)) is not null && (thing.Renames || Folder(thing.To) is not null || IsToCome(thing.To)),
+        Command.MoveFile file => Exactly(file.Name, file.IsFolder, file.In) is not null && (file.Renames || Folder(file.To) is not null || IsToCome(file.To)),
         _ => true,
     };
 
@@ -451,7 +458,7 @@ public sealed class TaskPlan
             Command.Find find => find.Text.Length == 0 || step is Step.Type,
             // The window came first, or the quiet.
             Command.ToTabCalled or Command.OpenUrl { Name: not null } or Command.ClosePage when step is Step.OpenApp => false,
-            Command.Play when step is Step.Media => false,
+            Command.Play when step is Step.Media or Step.Type or Step.Click { Opens: true } => false,
             Command.SaveAs => false,
             _ => true,
         };
@@ -474,6 +481,12 @@ public sealed class TaskPlan
             var seen = -1;
             if (job.Steps.Count == 0 && (job.Named is not null || job.Clears is not null) && _keymap.IsBrowser(screen.Window.Exe))
                 screen = await LoadedAsync(screen, m => m.InPage > 2 || (m.InPage > 0 && m.InPage == seen) || (seen = m.InPage) < 0, ct, 5);
+            if (job is { Steps.Count: 0, Command: null } && new Matcher(screen.Controls, screen.Items).InItsWords(job.Clause) is { } worded) _jobs[n] = _now = job = Job.Read(worded);
+            if (job is { Steps.Count: 0, Command: null } && new Matcher(screen.Controls, screen.Items).Priced(job.Clause) is { } priced)
+            {
+                _jobs[n] = _now = job = Job.Read(priced.Clause);
+                _note = $"{(screen.Partial ? "Of those I can see" : "Of these")} it is {Text.OneLine(priced.Name, 60)}, {priced.Price}.";
+            }
             var move = IsCalculator(screen) && Arithmetic.Next(job.Clause) is { } more ? GoOn(job, more, screen) : OfField(job, screen) is { } own ? own : job.IsOver ? null : job.Kind switch
             {
                 JobKind.Command => await AtOnceAsync(job, screen, ct),
@@ -561,6 +574,8 @@ public sealed class TaskPlan
             case Command.Type type:
                 // On a page that has only a search field it is that one: YouTube takes single letters for commands.
                 var into = ForAddress(type.Text, screen) ?? (screen.Focused is { IsField: true } ? null : MainField(screen, job) ?? (_isBrowser ? SearchField(screen) : null));
+                // What is meant for a form is no address and no search.
+                if (into is { InPage: false } && _isBrowser && screen.Controls.Any(c => c is { InPage: true, IsField: true, Enabled: true }) && !Urls.IsEmptyTab(screen.Window.Title)) return new Move.Ask($"Which field is \u201C{Text.OneLine(type.Text, 60)}\u201D for? Say \u201Cput it in\u201D and the name of the field.");
                 var text = Spoken.For(into ?? screen.Focused, type.Text);
                 return Do(new Step.Type(text, into) { Replaces = !string.IsNullOrEmpty(into?.Value) && text.Contains('@') && TakesOneAddress(into) });
             case Command.OpenUrl { Tab: { } nth } url: return InTab(url, nth, screen) ?? Page(url.Url, url.Browser, screen);
@@ -644,12 +659,14 @@ public sealed class TaskPlan
                 return folder is null ? new Move.Stuck($"I found no folder called \u201C{make.In}\u201D.") : Do(new Step.MakeFile(Path.Combine(folder, make.IsUnnamed ? FreeName(make, folder) : make.Name), make.IsFolder, make.Text) { Quiet = _jobs.SkipWhile(j => j != job).ElementAtOrDefault(1)?.Command is Command.MakeFile or Command.OpenFile { Name.Length: 0 } });
             case Command.DeleteFile gone: return Exactly(gone.Name, gone.IsFolder, gone.In) is { } old ? Do(new Step.DeleteFile(old)) : new Move.Stuck($"I found nothing called \u201C{gone.Name}\u201D.");
             case Command.MoveFile move:
-                if ((move.Name.Length == 0 ? _recall.Made : Exactly(move.Name, move.IsFolder, move.In)) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
+                if ((move.Name.Length == 0 ? _recall.Made : Exactly(move.Name, move.IsFolder, move.In) ?? (move.IsLoose ? Exactly(move.Name, true, null) : null)) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
                 if (move.Renames) return Do(new Step.MoveFile(from, Path.Combine(Path.GetDirectoryName(from)!, move.IsFolder || Path.HasExtension(move.To) ? move.To : move.To + Path.GetExtension(from)), false));
                 return Folder(move.To) is { } aim ? Do(new Step.MoveFile(from, Path.Combine(aim, Path.GetFileName(from)), move.Copies)) : new Move.Stuck($"I found no folder called \u201C{move.To}\u201D.");
             case Command.OpenFile open: return (open.Name.Length == 0 ? _recall.Made : Found(open)) is { } there ? Do(new Step.OpenFile(there)) : new Move.Stuck("I don't see what to open.");
             case Command.WriteFile write: return _recall.Made is { } target ? Do(new Step.WriteFile(target, write.Text)) : new Move.Stuck("I don't know which file you mean.");
             case Command.Shortcut { Name: "undo" } when _recall.HasPlaced: return Do(new Step.Place(WindowPlace.Restore));
+            // A form has a button for it, and the keys would do nothing there, or save the page as a file.
+            case Command.Shortcut { Name: "save" } when screen.Focused is not { Role: "document" } && new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items).Called("save").Where(c => c.Role == "button").ToList() is [var saves]: return Click(saves, job);
             // Up one folder where there are folders, and up the page everywhere else.
             case Command.Shortcut { Name: "up" } when _keymap.Find(window.Exe, "up") is null: return Do(new Step.Scroll(Direction.Up, 1));
             // A document on a page of the browser is that page, and an app that shows one file closes with it.
@@ -763,6 +780,17 @@ public sealed class TaskPlan
     private Move? Listen(Job job, Command.Play play, ScreenState screen)
     {
         var matcher = new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items);
+        // The playlist is open, or the player has looked for the song: now it only has to play.
+        if (job.Steps.LastOrDefault() is Step.Click or Step.Type && !_isBrowser)
+        {
+            if (job.Steps[^1] is Step.Click && _desktop.IsPlaying) return null;
+            var called = OfAKind.Replace(play.What, "");
+            if (matcher.Called($"play {called}").Where(c => c.Role == "button").ToList() is [var plays, ..]) return Click(plays, job);
+            if (job.Steps[^1] is Step.Click) return matcher.Called("play").Where(c => c.Role == "button").ToList() is [var start] ? Click(start, job) : null;
+            if ((matcher.Titled(called) ?? matcher.OnlyOne(called)) is { IsField: false } song) return Click(song, job, opens: true);
+            _note = $"I searched for \u201C{Text.OneLine(play.What, 60)}\u201D. Say \u201Cplay the first one\u201D.";
+            return null;
+        }
         if (!play.IsSought && matcher.Titled(job.Clause) is { } own) return Click(own, job);
         if (play.IsAnything)
         {
@@ -954,6 +982,8 @@ public sealed class TaskPlan
         if (job.Steps.Any(s => s is Step.Radio)) return null;
         if (job.Steps.Count == 0 && WindowsPlaces.RadioOf(wanted.Name) is { } radio && _desktop.CanSwitch(radio) && wanted.Find(screen.Controls) is null) return Do(new Step.Radio(radio, wanted.On));
         var clicked = job.Steps.Any(s => s is Step.Click { Element.IsSwitch: true });
+        // "Open the settings for Bluetooth and turn it off": the only one of that page.
+        if (wanted.Name is "it" or "that" or "this" && (job.Steps.OfType<Step.Click>().LastOrDefault()?.Element.Label ?? (screen.Controls.Where(c => c is { IsSwitch: true, Enabled: true }).Take(2).ToList() is [var single] ? single.Label : null)) is { } itsName) wanted = wanted with { Name = itsName };
         if ((wanted.Find(screen.Controls) ?? OnThisPage(job, wanted, screen)) is { } found)
         {
             var on = wanted.Means(found);
@@ -1120,7 +1150,8 @@ public sealed class TaskPlan
     private static Move.Do Write(Job job, string words, Element? field, bool anew = false)
     {
         job.HasWritten = true;
-        var text = Spoken.For(field, words);
+        // A field of one line has no room for a list.
+        var text = Spoken.For(field, field is not null && IsLine(field) ? words.Replace("\n", ", ") : words);
         return Do(new Step.Type(text, field) { Replaces = !string.IsNullOrEmpty(field?.Value) && (anew || (text.Contains('@') && TakesOneAddress(field))) });
     }
 
@@ -1183,6 +1214,7 @@ public sealed class TaskPlan
         if (job.WordsUnclear && job.Steps.Count == 0 && new Matcher(screen.Controls, screen.Items).Inside(job.Clause) is { } inside) { job.IsOver = true; return Click(inside, job); }
         if (job.WordsUnclear) job.Say(await WordsOfAsync(job.Clause, ct));
         var controls = screen.Controls.Where(c => c.Enabled).ToList();
+        if (job is { IsForOne: true, Steps.Count: 0 } && Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Name == "mail" && IsInFront(t, screen))) _jobs[_jobs.IndexOf(job)] = _now = job = job.AsMail();
 
         // The mail that is replied to, or the file that gets a new name.
         if (job.About is { } about && !job.HasOpenedAbout)
@@ -1191,6 +1223,10 @@ public sealed class TaskPlan
             var rows = controls.Where(c => c.Role is "list item" or "data item" or "tree item" or "tab");
             if (new Matcher(rows, screen.Items).OnlyOne(about) is { Selected: false } row) return Click(row, job, opens: job.Verb != "rename");
         }
+        // What is meant for Nadia goes to nobody else.
+        if (job.IsForOne && !job.HasWritten && Text.Words(job.About).Where(w => !Lexicon.IsSmall(w)).ToList() is { Count: > 0 } person
+            && !screen.Items.Where(i => i.Selected).Select(i => i.Label).Append(screen.Window.Title).Any(l => Text.Words(l) is var label && person.All(label.Contains))
+            && job.Steps.OfType<Step.Click>().All(c => !Text.Words(c.Element.Label).Any(person.Contains))) return new Move.Stuck($"I don't see {job.About} in {screen.Window.AppName}, so I wrote nothing.");
         if (job.Maker is { } maker && !job.HasMade)
         {
             job.HasMade = true;
@@ -1203,18 +1239,32 @@ public sealed class TaskPlan
 
         var used = job.Steps.OfType<Step.Type>().ToList();
         List<FieldEntry> entries = [.. job.Entries];
-        if (job.Title is { } title) entries.AddRange([new(title, "title"), new(title, "name"), new(title, "subject")]);
+        // A day that has no field of its own stays in the title.
+        var isDated = job.When.Count > 0 && job.When.All(w => w.Field == "end" || WhenWords.FieldFor(w, controls) is not null);
+        if ((isDated ? job.Title : job.WholeTitle ?? job.Title) is { } title) entries.AddRange([new(title, "title"), new(title, "name"), new(title, "subject")]);
         foreach (var entry in entries)
         {
             var field = FieldEntry.FieldCalled(entry.Field, controls);
             if (used.Any(t => t.Text == entry.Text || t.Text == Spoken.For(t.Into, entry.Text))) continue;
             if (field is not null) return Do(new Step.Type(Spoken.For(field, entry.Text), field));
         }
+        foreach (var when in job.When)
+        {
+            if (WhenWords.FieldFor(when, controls) is not { } field || used.Any(t => t.Into?.Label == field.Label)) continue;
+            return Do(new Step.Type(WhenWords.Written(when, field, DateTime.Now), field) { Replaces = !string.IsNullOrEmpty(field.Value) });
+        }
+        // A calendar without a form that can be read: better nothing than "Done".
+        if (job.When.Count > 0 && used.Count == 0) return job.Steps.Count > 0 ? new Move.Stuck("I see no fields for the title and the day.") : await ActAsync(job, screen, ct);
+        if (isDated) return null;
         // Without a field of its own the title is the first line.
         var words = job.Words;
-        if (job.Title is { } first && !used.Any(t => t.Text == first)) words = words is null ? first : $"{first}\n{words}";
+        if ((job.WholeTitle ?? job.Title) is { } first && !used.Any(t => t.Text == first)) words = words is null ? first : $"{first}\n{words}";
         if (words is null) return job.Steps.Count > 0 ? null : await ActAsync(job, screen, ct);
-        if (job.HasWritten) return job.EndsWithEnter && job.Steps[^1] is Step.Type ? Do(new Step.Press(Enter)) : null;
+        if (job.HasWritten)
+        {
+            if (job.Sends && job.Steps[^1] is Step.Type) return new Matcher(controls, screen.Items).Called("send").Where(c => c.Role is "button" or "split button").ToList() is [var send] ? Click(send, job) : Do(new Step.Press(Enter));
+            return job.EndsWithEnter && job.Steps[^1] is Step.Type ? Do(new Step.Press(Enter)) : null;
+        }
 
         // The field that got the subject is not the one for the message.
         var target = ForAddress(words, screen) ?? controls.FirstOrDefault(c => c is { Focused: true, IsField: true } && !used.Any(t => t.Into?.Label == c.Label)) ?? MainField(screen, job);
@@ -1295,6 +1345,19 @@ public sealed class TaskPlan
             screen = await LoadedAsync(screen, m => m.Called(job.Clause).Count > 0 || m.Nth(job.Clause) is not null || isFull(m), ct, 20, 200);
         }
 
+        if (AsLines(job, screen) is { } added)
+        {
+            var from = _jobs.IndexOf(job);
+            _jobs.RemoveAt(from);
+            _jobs.InsertRange(from, added);
+            return await NextAsync(screen, ct);
+        }
+        // "Add the meeting that Stefan wrote about": what that is stands in some mail, and has to be read first.
+        if (!Lexicon.IsReaching(job.Verb) && ToldElsewhere.IsMatch(job.Clause)) return new Move.Stuck("For that somebody has to read what was written first, and I only do what you say.");
+        // "Open my calendar", and it is open behind this window.
+        if (job.Steps.Count == 0 && Lexicon.IsReaching(job.Verb) && !JustClick.Contains(job.Verb) && Wanted.Of(job.Clause) is { Nth: null, Words.Count: > 0 } app && new Matcher(screen.Controls, screen.Items).Called(job.Clause).Count == 0
+            && !IsAbout(screen.Window, app.Name) && _desktop.Windows().FirstOrDefault(w => w.Handle != screen.Window.Handle && Text.HasPhrase(w.AppName, app.Name)) is { } behind) { job.IsOver = true; return ToWindow(behind); }
+
         // The tab of a site that was opened for this says its name too, and has nothing to do with the rest.
         var cameHere = job.Steps.Any(s => s is Step.OpenUrl);
         var usable = screen.Controls.Where(c => !_refused.Contains(new Step.Click(c).Done) && !IsMenuOfBrowser(c, job, screen.Window) && !(cameHere && c is { Role: "tab", InPage: false })).ToList();
@@ -1317,9 +1380,22 @@ public sealed class TaskPlan
             job.Looks++;
             return Do(new Step.Scroll(Direction.Down, 2) { Seeks = true });
         }
+        if (job.Steps.Count == 0 && FileWords.Extreme(job.Clause) is { } most && (most.In is not null || IsApp(screen.Window, "explorer")))
+        {
+            _jobs[_jobs.IndexOf(job)] = _now = Job.Read($"{most.Verb} the first {(most.IsFolder ? "folder" : "file")}");
+            var at = _jobs.IndexOf(_now);
+            _jobs.Insert(at, Job.Read($"sort by {most.By}{(most.IsDown ? "" : " ascending")}"));
+            if (most.In is { } place && !(IsApp(screen.Window, "explorer") && Text.HasPhrase(screen.Window.Title, place))) _jobs.Insert(at, Job.Of(new Command.Open([$"{place} folder"]), job.Clause));
+            return await NextAsync(screen, ct);
+        }
+        // "Open it": the row that is picked.
+        if (job.Steps.Count == 0 && FileWords.IsIt(job.Clause) && screen.Controls.Where(c => c is { Selected: true, Enabled: true, Role: "list item" or "data item" }).ToList() is [var picked]) return Click(picked, job, opens: true);
         if (OfFiles(job, screen) is { } ofFiles) return ofFiles;
         if (FileWords.Order(job.Clause) is not null && !HasOwnFolder.IsMatch(job.Clause) && !screen.Items.Any(i => OwnOrder.IsMatch(i.Label))) return ToFolder(job);
+        if (OfASearch(job, screen) is { } found) return found;
+        if (job.IsOver) return null;
         if (BySaying(job, matcher, screen) is { } said) return said;
+        if (job.IsOver) return null;
         if (HomeOfSite(job, screen) is { } start) return start;
         if (job.Steps.Count == 0 && IsVideoPage(screen) && Comments.IsMatch(job.Clause)) { job.IsOver = true; return Do(new Step.Scroll(Direction.Down, 1)); }
         if (ThatOne(job, matcher) is { } first) return first;
@@ -1387,8 +1463,38 @@ public sealed class TaskPlan
         return Elsewhere(job, screen) ?? new Move.Stuck($"I don't see \u201C{Text.OneLine(Wanted.NameIn(job.Clause), 60)}\u201D in {screen.Window.AppName}.");
     }
 
+    private static readonly Regex AddsLine = new(@"^add (?!(?:an? |the |another |one more |new )*(?:tasks?|to-?dos?|items?|reminders?|notes?|lists?|steps?|files?|attachments?|(?:due )?dates?|sub-?tasks?|groups?|entry|entries|tags?|labels?|comments?|sections?|projects?|columns?|boards?|people|person|members?)$)(?<what>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex TakesLines = new(@"^(?:(?:add|new|create|enter|write)(?: an?| new| another| your)* (?:tasks?|to-?dos?|items?|reminders?|entry|line)\b|what (?:needs|do you (?:need|want)) to (?:be done|do)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"Add buy tomato food" in an app that keeps a list: a line for its "Add a task".</summary>
+    private static List<Job>? AsLines(Job job, ScreenState screen) =>
+        job.Steps.Count == 0 && AddsLine.Match(Phrasing.WithoutEnding(job.Clause)) is { Success: true } adds && screen.Controls.Count(c => c.Enabled && TakesLines.IsMatch(c.Label)) == 1
+            && !screen.Controls.Any(c => Text.Normalized(c.Label) == Text.Normalized(job.Clause)) ? [.. Clauses.Split($"add {adds.Groups["what"].Value} to my tasks").Select(Job.Read)] : null;
+
+    private static readonly Regex ToldElsewhere = new(@"\b(?:that|which|what|as) (?:\w+ ){1,3}?(?:wrote|said|mentioned|sent|asked|suggested|proposed|e-?mailed|texted|promised|told|talked)(?: (?:me|us|him|her|them))?(?: (?:about|for|to do))?(?: in (?:the|his|her|their|that) (?:\w+ )?\w+)?$", RegexOptions.IgnoreCase);
     private static readonly Regex Comments = new("^(?:(?:go|scroll|jump)(?: down)? to|open|show(?: me)?|see|view)(?: (?:the|all|all the))? comments?(?: section)?$", RegexOptions.IgnoreCase);
     private static readonly Regex GoesHome = new("^(?:(?:go|get|take me|come)(?: back)?(?: to)?|open|show(?: me)?|back to)? ?(?:the |my |its |this )?(?:home|home ?page|main page|start page|front page)(?: page)?(?: of (?:this|the) (?:site|website|page))?$", RegexOptions.IgnoreCase);
+
+    private static readonly Regex Asked = new("[?&](?:search|q|query|k|search_query|searchterm)=(?<words>[^&#]+)", RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// "Open the first result" on a site that was searched just now: a link with those words on it, and not the first
+    /// link of the page. Some sites go straight to the page that has that very name.
+    /// </summary>
+    private Move? OfASearch(Job job, ScreenState screen)
+    {
+        if (job.Steps.Count > 0 || !_isBrowser || !Matcher.IsAboutResults(job.Clause) || _jobs.TakeWhile(j => j != job).SelectMany(j => j.Steps).OfType<Step.OpenUrl>().LastOrDefault() is not { } last || Asked.Match(last.Url) is not { Success: true } asked) return null;
+        var words = Text.Words(Uri.UnescapeDataString(asked.Groups["words"].Value.Replace('+', ' '))).Where(w => !Lexicon.IsSmall(w)).ToList();
+        if (words.Count == 0 || new Matcher(screen.Controls, screen.Items).Results().Count > 0) return null;
+        if (Wanted.Of(job.Clause).Nth == 1 && Text.Words(Regex.Split(screen.Window.Title, @"\s[-\u2013|]\s")[0]).Where(w => !Lexicon.IsSmall(w)).SequenceEqual(words) && AddressOf(screen) is { } at && !Asked.IsMatch(at.Query))
+        {
+            job.IsOver = true;
+            _note = "It is open: the site went straight to that page.";
+            return null;
+        }
+        var links = screen.Controls.Where(c => c is { InPage: true, Enabled: true, Role: "link" } && Text.Words(c.Label) is var label && words.All(w => label.Any(l => Matcher.Closeness(w, l) >= 0.8))).ToList();
+        return links.Count > 0 && new Matcher(links, links).Nth(job.Clause) is { } one ? Click(one, job) : null;
+    }
 
     /// <summary>"Go to home" on a page that has no button for it: the start of that site.</summary>
     private Move? HomeOfSite(Job job, ScreenState screen)
@@ -1442,10 +1548,19 @@ public sealed class TaskPlan
     {
         if (job.Steps.Any(s => s is not Step.OpenApp) || !IsApp(screen.Window, "explorer")) return null;
         if (FileWords.Order(job.Clause) is { } order) { job.IsOver = true; return Do(new Step.Arrange(order.By, order.IsDown)); }
-        if (Text.Words(job.Clause).FirstOrDefault(w => w is "file" or "folder" or "document") is not { } kind || Wanted.Of(job.Clause) is not { Nth: not null, Words.Count: 0 }) return null;
-        bool IsFolder(Element row) => screen.Items.Any(i => i.Label == "Type" && row.Bounds.Contains(i.Bounds.CenterX, i.Bounds.CenterY) && i.Value?.Contains("folder", StringComparison.OrdinalIgnoreCase) == true);
+        if (Text.Words(job.Clause).FirstOrDefault(w => w is "file" or "folder" or "document") is not { } kind || Wanted.Of(job.Clause) is not { Nth: not null } wanted || wanted.Words.Any(w => w != job.Verb)) return null;
+        // Only some views have a column that says so; the disk knows it always.
+        var hasTypes = screen.Items.Any(i => i.Label == "Type");
+        var here = hasTypes ? null : _desktop.FolderOf(null, screen.Window);
+        bool IsFolder(Element row) => hasTypes ? screen.Items.Any(i => i.Label == "Type" && row.Bounds.Contains(i.Bounds.CenterX, i.Bounds.CenterY) && i.Value?.Contains("folder", StringComparison.OrdinalIgnoreCase) == true)
+            : here is not null && _desktop.Exactly(row.Label, true, here, null) is not null;
         var rows = screen.Controls.Where(c => c.Role == "list item" && IsFolder(c) == (kind == "folder")).ToList();
-        return rows.Count > 0 && new Matcher(rows, screen.Items).Nth(job.Clause) is { } one ? Click(one, job) : null;
+        if (rows.Count == 0 || new Matcher(rows, screen.Items).Nth(wanted.Words.Count == 0 ? job.Clause : job.Clause[(job.Clause.IndexOf(' ') + 1)..]) is not { } one) return null;
+        if (Lexicon.IsReaching(job.Verb)) return Click(one, job);
+        // "Delete the first file": it is picked, and what comes next is done to it.
+        job.HasOpenedAbout = true;
+        job.Aside++;
+        return Do(new Step.Click(one));
     }
 
     /// <summary>A list, a table or a shop that can be sorted by itself.</summary>
@@ -1465,6 +1580,9 @@ public sealed class TaskPlan
     /// <summary>What the words alone settle.</summary>
     private static readonly Regex Mails = new(@"^(?:(?:go\s+to|open|show(?:\s+me)?|read)\s+)?(?:the\s+)?(?<way>next|previous)\s+(?:e-?mail|mail|message|conversation|one)$", RegexOptions.IgnoreCase);
 
+    private static readonly Regex Submits = new(@"^(?:(?:now|then) )?(?<act>submit|send|post|publish) (?:the|this|my) (?:form|page|answers?|details|request|application)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Ticks = new(@"^(?:tick|check|cross|mark)(?: off)? (?<what>.+?)(?: off| as (?:done|completed?|finished|ticked))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private Move? BySaying(Job job, Matcher matcher, ScreenState screen)
     {
         // The next mail is an older one.
@@ -1472,6 +1590,9 @@ public sealed class TaskPlan
             && matcher.Called(turn.Groups["way"].Value.Equals("next", StringComparison.OrdinalIgnoreCase) ? "older" : "newer") is [{ Enabled: true } page, ..]) return Click(page, job);
         if (matcher.Called(job.Clause) is { Count: > 0 } called)
         {
+            // "Archive it" is what a button does, and "open the archive" is about the folder of that name.
+            var goes = Lexicon.IsReaching(job.Verb) && !JustClick.Contains(job.Verb);
+            if ((goes || Text.Words(called[0].Label).FirstOrDefault() == job.Verb) && called.Where(c => goes ? c.Role is "list item" or "tree item" or "tab" or "link" : c.Role is "button" or "split button").ToList() is [var own]) return Click(own, job);
             if (Which(called, matcher, job.Clause, screen) is { } one) return Click(one, job);
             // The same command in a menu and on a button does the same.
             if (called.Where(c => c.Role == "button").ToList() is [var button] && called.All(c => c.Role is "button" or "menu item" or "link" or "text")) return Click(button, job);
@@ -1480,6 +1601,15 @@ public sealed class TaskPlan
         var (twins, inRow) = matcher.ByRow(job.Clause, _goal);
         if (inRow is not null) return Click(inRow, job);
         if (matcher.Inside(job.Clause) is { } inside) return Click(inside, job);
+        // "Submit the form", and "tick off the bike" in a list of things to do.
+        if (Submits.Match(job.Clause) is { Success: true } submits && matcher.Called(submits.Groups["act"].Value).Where(c => c.Role is "button" or "split button").ToList() is [var sends]) return Click(sends, job);
+        if (Ticks.Match(job.Clause) is { Success: true } ticks && new Matcher(screen.Controls.Where(c => c.Role == "check box"), screen.Items).OnlyOne(ticks.Groups["what"].Value, isPart: true) is { } box)
+        {
+            if (box.On is not true) return Click(box, job);
+            job.IsOver = true;
+            _note = $"\u201C{Text.OneLine(box.Label, 60)}\u201D is ticked already.";
+            return null;
+        }
         if (WithThing(job, matcher, screen) is { } step) return step;
         if (matcher.Nth(job.Clause) is { } nth) return Click(nth, job);
         if (matcher.OnlyOne(job.Clause) is { } only) return Click(only, job);
@@ -1498,6 +1628,8 @@ public sealed class TaskPlan
     {
         if (Lexicon.IsReaching(job.Verb) || Deed(job) is not { } deed) return null;
         var buttons = matcher.Called(deed.Verb).Where(b => b.Role is "button" or "split button" or "menu item").ToList();
+        // "Delete task", for the task that is picked.
+        if (buttons.Count == 0 && Text.Words(deed.Thing) is var thing) buttons = [.. screen.Controls.Where(c => c is { Enabled: true, Role: "button" or "split button" } && Text.Words(c.Label) is [var does, _, ..] label && does == deed.Verb && label.Skip(1).All(w => Lexicon.IsSmall(w) || thing.Contains(w)))];
         if (job.HasOpenedAbout) return buttons.Count > 0 ? Click(buttons[0], job) : ByMenuOrKeys(deed.Verb, screen.Window) is { } other ? Do(other) : null;
         var rows = new Matcher(screen.Controls.Where(c => c.Role is "list item" or "data item" or "tree item"), screen.Items);
         if ((rows.Nth(deed.Thing) ?? rows.OnlyOne(deed.Thing)) is not { } row) return null;
@@ -1551,7 +1683,8 @@ public sealed class TaskPlan
     private Element? Which(List<Element> twins, Matcher matcher, string clause, ScreenState screen)
     {
         if (twins.Count == 1) return twins[0];
-        if (matcher.InRow(twins, _goal) is { } named) return named;
+        // With two of them in one request, each clause says its own.
+        if ((matcher.InRow(twins, clause) ?? matcher.InRow(twins, _goal)) is { } named) return named;
         if (!IsPointing(clause)) return null;
         var row = screen.Items.FirstOrDefault(i => i.Selected && i.Role is "list item" or "data item" or "tree item")?.Label ?? _recall.Thing;
         return row is null ? null : matcher.InRow(twins, row);
@@ -1563,6 +1696,14 @@ public sealed class TaskPlan
     /// </summary>
     private async Task<Move?> FollowAsync(Job job, ScreenState screen, CancellationToken ct)
     {
+        // The app asks once more: that is still the same deed.
+        if (screen.Dialog is { } asks && !job.HasAgreed && !JustClick.Contains(job.Verb) && !Lexicon.IsReaching(job.Verb) && Deed(job) is { } deed && job.Steps[^1] is Step.Click { Element.Dialog: null } && Lexicon.HarmIn(deed.Verb) is not Harm.None and var done
+            && ((Lexicon.HarmIn(asks) & done) != Harm.None || Text.Words(asks).Any(w => w.StartsWith(deed.Verb.TrimEnd('e'), StringComparison.Ordinal))))
+        {
+            job.HasAgreed = true;
+            var buttons = screen.Controls.Where(c => c is { Enabled: true, Dialog: not null, Role: "button" }).ToList();
+            if ((buttons.FirstOrDefault(b => Text.Words(b.Label).FirstOrDefault() == deed.Verb) ?? buttons.FirstOrDefault(b => Text.Normalized(b.Label) is "yes" or "ok" or "confirm")) is { } agrees) return Click(agrees, job);
+        }
         var rest = LeftOver(job, screen);
         if (JustClick.Contains(job.Verb) || rest.Count == 0 || !_changed || job.Clicks >= 3) return null;
         var usable = screen.Controls.Where(c => !job.Steps.Any(s => s.Target is { } t && t.Label == c.Label && t.Role == c.Role)).ToList();
@@ -1709,7 +1850,12 @@ public sealed class TaskPlan
     {
         var window = screen.Window;
         // A mail is a message too.
-        if (topic.Name is "messages" or "mail" && Safety.SendsMessages(window)) return true;
+        return topic.Name is "messages" or "mail" && Safety.SendsMessages(window) || IsInFront(topic, screen);
+    }
+
+    private bool IsInFront(Lexicon.Topic topic, ScreenState screen)
+    {
+        var window = screen.Window;
         if (topic.Words.Matches($"{window.AppName} {window.Title}") || topic.Apps.Any(a => Text.HasPhrase(window.AppName, a))) return true;
         if (!_keymap.IsBrowser(window.Exe)) return false;
         if (topic.Apps.Any(a => a[0] == '*')) return true;
