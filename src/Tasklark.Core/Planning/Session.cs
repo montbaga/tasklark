@@ -22,7 +22,7 @@ public sealed record Outcome(OutcomeKind Kind, string Message)
 
 public abstract record SessionEvent
 {
-    public sealed record Started(string Request, WindowInfo? Window, bool IsJob = false) : SessionEvent;
+    public sealed record Started(string Request, WindowInfo? Window, bool IsJob = false, string? By = null) : SessionEvent;
     public sealed record Status(string Text) : SessionEvent;
     /// <summary>About to be done, or shown when nothing may be done.</summary>
     public sealed record Proposed(Step Step) : SessionEvent;
@@ -150,8 +150,9 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     /// <summary>
     /// Runs a job that somebody else thinks through. To the person it is one request like any other: one card,
     /// one Stop. Its steps come in through `AgentStepAsync`, and none is taken once it is over.
+    /// `by` is who thinks, and null when it is Tasklark itself.
     /// </summary>
-    public async Task<Outcome> JobAsync(string request, Func<CancellationToken, Task<Outcome>> work, CancellationToken ct, bool byClaude = true)
+    public async Task<Outcome> JobAsync(string request, Func<CancellationToken, Task<Outcome>> work, CancellationToken ct, string? by = Agents.BigJob.Name)
     {
         await _one.WaitAsync(ct);
         var job = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -159,7 +160,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         _undoable = null;
         var run = _run = NextRun();
         _job = job;
-        Happened?.Invoke(new SessionEvent.Started(request, desktop.FrontWindow(), true));
+        Happened?.Invoke(new SessionEvent.Started(request, desktop.FrontWindow(), true, by));
         Outcome outcome;
         try { outcome = await work(job.Token); }
         catch (OperationCanceledException) { outcome = new(OutcomeKind.Stopped, "Stopped."); }
@@ -181,7 +182,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             lock (_gate) { _pause?.TrySetResult(); _pause = null; }
             _one.Release();
         }
-        history.Asked(request, outcome, byClaude, run);
+        history.Asked(request, outcome, by, run);
         _over = DateTime.Now;
         Happened?.Invoke(new SessionEvent.Ended(outcome));
         return outcome;

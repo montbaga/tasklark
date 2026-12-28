@@ -201,9 +201,13 @@ public static class Install
         if (Directory.Exists(data) && !Same(data, Home))
         {
             var size = Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
-            var answer = System.Windows.MessageBox.Show($"Delete your settings, history and downloaded models too? They take {size / (double)(1L << 30):0.#} GB.\n\nChoose No to keep them for when you put Tasklark back.", "Tasklark", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question, System.Windows.MessageBoxResult.No);
+            var answer = System.Windows.MessageBox.Show($"Delete your settings, history, AI keys and downloaded models too? They take {size / (double)(1L << 30):0.#} GB.\n\nChoose No to keep them for when you put Tasklark back.", "Tasklark", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question, System.Windows.MessageBoxResult.No);
             if (answer == System.Windows.MessageBoxResult.Yes)
+            {
+                var keys = Agents.WindowsKeys.Here();
+                foreach (var maker in Agents.AiCatalog.All) keys.Set(maker.Id, null);
                 try { Directory.Delete(data, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
         }
         // The program itself, once this one has ended.
         if (IsHome)

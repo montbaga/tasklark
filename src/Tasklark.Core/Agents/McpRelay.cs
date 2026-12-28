@@ -81,13 +81,7 @@ public sealed class McpRelay(Stream input, Stream output, string? pipeName = nul
         {
             var name = parameters["name"]?.ToString() ?? "";
             var a = parameters["arguments"] as JsonObject ?? [];
-            var tool = Tools().OfType<JsonObject>().FirstOrDefault(t => t["name"]!.ToString() == name);
-            if (tool is null) { await FailAsync(id, -32602, "Unknown tool"); return; }
-            foreach (var needed in (tool["inputSchema"]!["required"] as JsonArray)!.Select(n => n!.ToString()))
-                if (a[needed] is null || a[needed]!.ToString().Length == 0) { await FailAsync(id, -32602, $"`{needed}` is missing"); return; }
-            AgentCall call;
-            try { call = ToCall(name, a); }
-            catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { await FailAsync(id, -32602, "An argument has the wrong type"); return; }
+            if (Read(name, a, _client, out var problem) is not { } call) { await FailAsync(id, -32602, problem); return; }
             var reply = await SendAsync(call) ?? new AgentReply(Unavailable, true);
             var content = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = reply.Text } };
             if (reply.PictureBase64 is { } picture) content.Add(new JsonObject { ["type"] = "image", ["data"] = picture, ["mimeType"] = "image/jpeg" });
@@ -96,13 +90,25 @@ public sealed class McpRelay(Stream input, Stream output, string? pipeName = nul
         catch (Exception e) when (e is IOException or ObjectDisposedException) { }
     }
 
-    private AgentCall ToCall(string tool, JsonObject a) => new(tool, _client, "")
+    /// <summary>A call as an agent or a model words it; null when it makes no sense, and `problem` says why.</summary>
+    public static AgentCall? Read(string name, JsonObject arguments, string client, out string problem)
+    {
+        problem = "";
+        var tool = Tools().OfType<JsonObject>().FirstOrDefault(t => t["name"]!.ToString() == name);
+        if (tool is null) { problem = "Unknown tool"; return null; }
+        foreach (var needed in (tool["inputSchema"]!["required"] as JsonArray)!.Select(n => n!.ToString()))
+            if (arguments[needed] is null || arguments[needed]!.ToString().Length == 0) { problem = $"`{needed}` is missing"; return null; }
+        try { return ToCall(name, arguments, client); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { problem = "An argument has the wrong type"; return null; }
+    }
+
+    private static AgentCall ToCall(string tool, JsonObject a, string client) => new(tool, client, "")
     {
         App = a["app"]?.ToString(), Find = a["find"]?.ToString(), Id = a["id"]?.ToString(), Ids = a["ids"]?.Deserialize<string[]>(), Text = a["text"]?.ToString(), Keys = a["keys"]?.ToString(),
         Submit = a["submit"]?.GetValue<bool>() ?? false, Replace = a["replace"]?.GetValue<bool>() ?? false, Then = a["then"]?.ToString() == "look",
         Mouse = a["mouse"]?.GetValue<bool>() ?? false, X = a["x"]?.GetValue<double>(), Y = a["y"]?.GetValue<double>(), Name = a["name"]?.ToString(), Where = a["where"]?.ToString(),
         Direction = a["direction"]?.ToString(), Amount = a["amount"]?.GetValue<int>() ?? 1, Url = a["url"]?.ToString(), Lines = a["lines"]?.Deserialize<double[][][]>(), Area = a["area"]?.Deserialize<double[]>(), Circles = a["circles"]?.Deserialize<double[][]>(),
-        Steps = (a["steps"] as JsonArray)?.Select(s => s is JsonObject step ? ToCall(step["do"]?.ToString() ?? "", step) : throw new FormatException()).ToArray(),
+        Steps = (a["steps"] as JsonArray)?.Select(s => s is JsonObject step ? ToCall(step["do"]?.ToString() ?? "", step, client) : throw new FormatException()).ToArray(),
     };
 
     /// <summary>Null when the app can't be reached.</summary>

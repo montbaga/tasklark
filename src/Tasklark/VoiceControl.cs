@@ -340,7 +340,7 @@ public sealed class VoiceControl(Host host) : IDisposable
             return;
         }
         _begun = request;
-        // While it is awake a command is for it, whether the name was said again or not: it may ask Claude then too.
+        // While it is awake a command is for it, whether the name was said again or not: it may be a big job then too.
         host.Run(isBig && BigWork.Named(request) is null ? "big job: " + request : request, isSure || IsAwake);
     }
 

@@ -509,6 +509,41 @@ public sealed class AgentClientsTests : IDisposable
         Assert.Equal("Claude Code", Assert.Single(clients.Found()).Name);
         Assert.Null(await clients.ConnectAsync("Claude Code"));
         Assert.Equal("mcp add tasklark --scope user -- Tasklark.exe --mcp", File.ReadAllText(Path.Combine(tools, "said.txt")).Trim());
+        Assert.Null(await clients.DisconnectAsync("Claude Code"));
+        Assert.Equal("mcp remove tasklark --scope user", File.ReadAllText(Path.Combine(tools, "said.txt")).Trim());
+    }
+
+    [Theory]
+    [InlineData("Claude Desktop", "AppData/Roaming/Claude/claude_desktop_config.json", "mcpServers")]
+    [InlineData("VS Code", "AppData/Roaming/Code/User/mcp.json", "servers")]
+    [InlineData("Antigravity", ".gemini/config/mcp_config.json", "mcpServers")]
+    [InlineData("Kiro", ".kiro/settings/mcp.json", "mcpServers")]
+    [InlineData("Cursor", ".cursor/mcp.json", "mcpServers")]
+    public async Task EachIsConnectedAndDisconnected(string name, string at, string list)
+    {
+        var file = Path.Combine(_home, at);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var clients = new AgentClients(_home, "", @"C:\Apps\Tasklark.exe");
+        Assert.False(Assert.Single(clients.Found(), c => c.Name == name).IsConnected);
+        Assert.Null(await clients.ConnectAsync(name));
+        Assert.True(clients.Found().Single(c => c.Name == name).IsConnected);
+        Assert.Equal(@"C:\Apps\Tasklark.exe", JsonNode.Parse(File.ReadAllText(file))![list]!["tasklark"]!["command"]!.GetValue<string>());
+        // What came on the list since then stays when Tasklark goes.
+        var all = JsonNode.Parse(File.ReadAllText(file))!;
+        all[list]!["other"] = new JsonObject { ["command"] = "x" };
+        File.WriteAllText(file, all.ToJsonString());
+        Assert.Null(await clients.DisconnectAsync(name));
+        Assert.False(clients.Found().Single(c => c.Name == name).IsConnected);
+        Assert.Equal("""{"other":{"command":"x"}}""", JsonNode.Parse(File.ReadAllText(file))![list]!.ToJsonString());
+    }
+
+    [Fact]
+    public void AllThatItKnowsAreListed()
+    {
+        var clients = new AgentClients(_home, "", @"C:\Apps\Tasklark.exe");
+        Assert.Empty(clients.Found());
+        Assert.Contains("Codex", clients.Everyone().Select(c => c.Name));
+        Assert.Equal(@"C:\Apps\Tasklark.exe", JsonNode.Parse(clients.Entry)!["mcpServers"]!["tasklark"]!["command"]!.GetValue<string>());
     }
 }
 

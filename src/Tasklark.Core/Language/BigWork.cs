@@ -13,6 +13,8 @@ public static class BigWork
     private static readonly Regex Says = new(
         @"^(?:(?:please|now|can you|could you|i have|here is|here's|do|start|take on)[\s,]+)*(?:(?:a|an|the|this|my|as|one)\s+)*(?:big|pig|bigger|long|large|huge)\s+(?:jobs?|tasks?)\b[\s:;,.\u2013\u2014-]*(?:(?:for you|please)[\s:;,.\u2013\u2014-]*)?(?:to\s+)?(?<rest>.*)$", Plain);
     private static readonly Regex Calls = new(@"^(?:please\s+)?(?:(?:ask|let|have|tell|get|use)\s+claude\b[\s:,]*(?:to\s+)?|claude\s*[,:]\s*)(?<rest>.+)$", Plain);
+    // Another AI by its name. "Tell Kimi I am late" may well be meant for a friend, so it takes clearer words than for Claude.
+    private static readonly Regex Names = new($@"^(?:please\s+)?(?:(?:ask|have|get|use)\s+(?<who>{AiWords.Names})\b[\s:,]*\bto\s+|let\s+(?<who>{AiWords.Names})\s+|(?<who>{AiWords.Names})\s*[,:]\s*)(?<rest>.+)$", Plain);
     private static readonly Regex Again = new(@"^(?:do|try|finish|handle)\s+(?:it|this|that)(?:\s+(?:again|instead|for me))?[.!]?$", Plain);
 
     private static readonly Regex Gathers = new(@"\b(?:find|compare|research|collect|gather|look\s+up|go\s+through|check|get|list|pick)\b", Plain);
@@ -40,12 +42,12 @@ public static class BigWork
 
     /// <summary>To do something with the window in front, and never an answer.</summary>
     private static readonly HashSet<string> OwnVerbs = ["open", "close", "shut", "quit", "exit", "click", "tap", "press", "hit", "scroll", "play", "watch", "listen", "pause", "stop", "resume", "minimize", "minimise", "maximize", "maximise", "mute", "unmute", "reload", "refresh", "zoom", "undo", "redo", "skip", "go", "switch", "turn", "lock"];
-    /// <summary>The same, unless it points at what Claude spoke of: "find it in the second one".</summary>
+    /// <summary>The same, unless it points at what the AI spoke of: "find it in the second one".</summary>
     private static readonly HashSet<string> Verbs = ["launch", "start", "search", "google", "look", "find", "show", "type", "select", "copy", "paste", "cut", "take", "read", "save", "delete", "bookmark", "download"];
-    private static readonly Regex Refers = new(@"\b(?:it|its|that|this|them|those|these|they|ones?|both|all|none|neither|either|any|first|second|third|last|latter|former|others?|same|instead|you|yours?|claude)\b", Plain);
+    private static readonly Regex Refers = new(@"\b(?:it|its|that|this|them|those|these|they|ones?|both|all|none|neither|either|any|first|second|third|last|latter|former|others?|same|instead|you|yours?|claude|gemini|chatgpt|grok)\b", Plain);
 
     /// <summary>
-    /// Whether this answers what Claude asked: "the second one", "Riga", "yes, in Word". "Open YouTube" stands on
+    /// Whether this answers what the AI asked: "the second one", "Riga", "yes, in Word". "Open YouTube" stands on
     /// its own and has nothing to do with it.
     /// </summary>
     public static bool Answers(string request)
@@ -63,7 +65,15 @@ public static class BigWork
     {
         var said = request.Trim();
         if (Says.Match(said) is { Success: true } job) return job.Groups["rest"].Value.Trim();
-        return Calls.Match(said) is { Success: true } call ? call.Groups["rest"].Value.Trim() : null;
+        return Calls.Match(said) is { Success: true } call || (call = Names.Match(said)).Success ? call.Groups["rest"].Value.Trim() : null;
+    }
+
+    /// <summary>The AI that is asked for by name: "ask Gemini to …". Null when none is.</summary>
+    public static Agents.AiMaker? Who(string request)
+    {
+        var said = request.Trim();
+        if (Says.IsMatch(said)) return null;
+        return Calls.IsMatch(said) ? Agents.AiCatalog.Of(Agents.AiCatalog.Claude) : Names.Match(said) is { Success: true } call ? Agents.AiCatalog.Called(call.Groups["who"].Value) : null;
     }
 
     /// <summary>"Let Claude do it" is about the request before.</summary>

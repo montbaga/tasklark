@@ -32,7 +32,8 @@ public sealed class Host : IPerson, IDisposable
     public History History { get; }
     public Session Session { get; }
     public AgentServer Agents { get; }
-    public BigJob Big { get; } = new(Environment.ProcessPath!, Log.Folder);
+    /// <summary>The AIs that can do big jobs, and the one the person chose.</summary>
+    public AiRouter Ai { get; }
     public VoiceControl Voice { get; }
     public Updater Updater { get; }
     public BarWindow Bar { get; }
@@ -48,7 +49,9 @@ public sealed class Host : IPerson, IDisposable
         History = new History(Settings);
         Session = new Session(Desktop, Model, () => _apps.GetAwaiter().GetResult(), Keymap.Default, Settings, this, History);
         Agents = new AgentServer(Desktop, Session, () => _apps.GetAwaiter().GetResult(), Settings);
-        Agents.IsOwn = Big.Owns;
+        Ai = new AiRouter(Environment.ProcessPath!, Log.Folder, Settings, WindowsKeys.Here(), () => Agents.Lend());
+        Agents.IsOwn = Ai.Owns;
+        Agents.OwnName = () => Ai.Name;
         Voice = new VoiceControl(this);
         Updater = new Updater(this);
         Bar = new BarWindow(this);
@@ -170,13 +173,13 @@ public sealed class Host : IPerson, IDisposable
 
     private static string AsBig(string request) => BigWork.Named(request) is null ? "big job: " + request : request;
 
-    /// <summary>The small planner gave up, and Claude takes over at once, or asks whether it may.</summary>
+    /// <summary>The small planner gave up, and the AI for big jobs takes over at once, or Tasklark asks whether it may.</summary>
     public bool WillPassOn(Outcome outcome) => outcome.CanPassOn && _isSure && CanDoBig && !BigWork.IsScrap(_small);
 
     /// <summary>What is done on this PC now, or was done last.</summary>
     private string _small = "";
 
-    /// <summary>What just failed here goes to Claude.</summary>
+    /// <summary>What just failed here goes to the AI for big jobs.</summary>
     public void RunLastBig() { if (_last.Length > 0) Run(_last, isBig: true, isSure: true); }
 
     private void Run(string request, bool isBig, bool isSure)
@@ -185,7 +188,7 @@ public sealed class Host : IPerson, IDisposable
         var corrects = DateTime.Now - _saidNo < TimeSpan.FromSeconds(20);
         if (Corrections.Begins(said) is { } meant)
         {
-            // Claude asked, and "no, the blue one" is the answer: nothing went wrong, and the "no" is part of it.
+            // The AI asked, and "no, the blue one" is the answer: nothing went wrong, and the "no" is part of it.
             corrects |= Open is null or BrokenOff;
             if (Open is null || Grammar.Parse(meant) is not null) said = meant;
         }
@@ -194,6 +197,7 @@ public sealed class Host : IPerson, IDisposable
         // In a moment another version is here, and would find it half done.
         if (Updater.Updates.State == UpdateState.Placing) { Bar.Say("One moment, I am changing to the new version."); return; }
         if (!isBig && UpdateWords.Asked(request, Voice.Name) is { } about) { Updater.Answer(about, isSure); return; }
+        if (!isBig && AiWords.Asked(request) is { } ai) { Answer(ai); return; }
         if (Grammar.Parse(request) is [Command.Repeat { All: true }])
         {
             if (_again.Length == 0) { Bar.Say("I have done nothing yet that I could do again."); return; }
@@ -208,7 +212,7 @@ public sealed class Host : IPerson, IDisposable
         // What no phrase table knows is put into English first; a question is answered in the words it was asked in.
         var isHindi = Hindi.Is(request);
         var isForeign = !isBig && (isHindi && !Hindi.IsQuestion(request) || Foreign.Is(request));
-        var job = isBig ? (request, Sure.Said) : isForeign ? null : JobIn(request);
+        var job = isBig ? (request, Sure.Said, Settings.Ai) : isForeign ? null : JobIn(request);
         if (job is { Text: "" }) { Bar.Say("What is the big job? Say it after \u201Cbig job\u201D."); return; }
         var stop = _stop = new CancellationTokenSource();
         _isDone = false;
@@ -225,8 +229,8 @@ public sealed class Host : IPerson, IDisposable
                     if (UpdateWords.Asked(request, Voice.Name) is { } ask) { await _app.Dispatcher.InvokeAsync(() => Updater.Answer(ask, isSure)); return; }
                     job = await _app.Dispatcher.InvokeAsync(() => JobIn(request));
                 }
-                if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? PcState.Storage(request) ?? Alarms.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, byClaude: false);
-                else if (job is not { } big || !await BigAsync(big.Text, big.Sure, stop.Token)) await SmallAsync(request, stop.Token);
+                if (!isBig && (Clock.Answer(request, DateTime.Now) ?? PcState.Answer(request) ?? PcState.Storage(request) ?? Alarms.Answer(request) ?? SmallTalk.Answer(request, Settings.WakeName)) is { } time) await Session.JobAsync(request, _ => Task.FromResult(new Outcome(OutcomeKind.Answered, time)), stop.Token, by: null);
+                else if (job is not { } big || !await BigAsync(big.Text, big.Sure, big.Who, stop.Token)) await SmallAsync(request, stop.Token);
             }
             catch (OperationCanceledException) { }
             finally
@@ -252,20 +256,22 @@ public sealed class Host : IPerson, IDisposable
         _isDone = outcome.Kind == OutcomeKind.Done;
         _failed = outcome.Kind == OutcomeKind.Failed ? (request, DateTime.Now) : null;
         _before = outcome.Kind == OutcomeKind.Failed ? (new BigJob.Before(request, "Tasklark's small planner on this PC tried it first and stopped: " + outcome.Message), DateTime.Now) : null;
-        if (WillPassOn(outcome)) await BigAsync(request, Sure.Failed, ct);
+        if (WillPassOn(outcome)) await BigAsync(request, Sure.Failed, Settings.Ai, ct);
     }
 
     // Big jobs -----------------------------------------------------------------------------
 
-    /// <summary>Why this goes to Claude: the person said so, it goes on with what Claude did last, it looks big, or the small planner gave up.</summary>
+    /// <summary>Why this is a big job: the person said so, it goes on with the last one, it looks big, or the small planner gave up.</summary>
     private enum Sure { Said, Answers, Looks, Failed }
 
     private const string BrokenOff = "The person broke it off half way, to say what comes next.";
-    private string _last = "";
+    private string _last = "", _by = "";
+    /// <summary>The AI that does the job runs on this PC.</summary>
+    public bool IsJobHere { get; private set; }
     private (BigJob.Before What, DateTime At)? _before;
-    /// <summary>What Claude asked last, or that it was broken off; null when it waits for nothing.</summary>
+    /// <summary>What the AI asked last, or that it was broken off; null when it waits for nothing.</summary>
     private string? Open => _before is { } before && DateTime.Now - before.At < TimeSpan.FromMinutes(5) && (before.What.Answer.TrimEnd().EndsWith('?') || before.What.Answer == BrokenOff) ? before.What.Answer : null;
-    /// <summary>What Claude made last, and where: small requests in between do not end that.</summary>
+    /// <summary>What the AI made last, and where: small requests in between do not end that.</summary>
     private (BigJob.Before What, nint Window, DateTime At)? _made;
 
     /// <summary>What the small planner just gave up on: "big job" and no more is about that. Empty when there is none.</summary>
@@ -275,33 +281,37 @@ public sealed class Host : IPerson, IDisposable
     /// <summary>"Big job", and nothing yet that it could be.</summary>
     public bool NeedsTheJob(string request) => BigWork.Named(request) is "" && LastFailed.Length == 0;
 
-    public bool CanDoBig => Settings.BigJobs != BigJobs.Off && Settings.Policy != ActingPolicy.ShowOnly && Big.IsThere;
+    public bool CanDoBig => Settings.BigJobs != BigJobs.Off && Settings.Policy != ActingPolicy.ShowOnly && Ai.IsThere;
 
     /// <summary>The big job in a request; null for one that is done on this PC.</summary>
-    private (string Text, Sure Sure)? JobIn(string request)
+    private (string Text, Sure Sure, string Who)? JobIn(string request)
     {
-        if (BigWork.Named(request) is { } named) return (named.Length == 0 ? LastFailed : BigWork.MeansTheLast(named) ? _last : named, Sure.Said);
+        if (BigWork.Named(request) is { } named) return (named.Length == 0 ? LastFailed : BigWork.MeansTheLast(named) ? _last : named, Sure.Said, BigWork.Who(request)?.Id ?? Settings.Ai);
         if (!CanDoBig) return null;
-        // "The second one" right after Claude asked which: a plain command is one all the same.
-        if (_isSure && Open is not null && BigWork.Answers(request)) return (request, Sure.Answers);
-        // What Claude just made is still in front, and this is about it.
-        if (_isSure && _made is { } made && DateTime.Now - made.At < TimeSpan.FromMinutes(5) && BigWork.GoesOn(request) && Grammar.Parse(request) is null && Desktop.FrontWindow()?.Handle == made.Window) return (request, Sure.Answers);
-        return _isSure && BigWork.Looks(request) ? (request, Sure.Looks) : null;
+        // "The second one" right after the AI asked which: a plain command is one all the same.
+        if (_isSure && Open is not null && BigWork.Answers(request)) return (request, Sure.Answers, _by);
+        // What the AI just made is still in front, and this is about it.
+        if (_isSure && _made is { } made && DateTime.Now - made.At < TimeSpan.FromMinutes(5) && BigWork.GoesOn(request) && Grammar.Parse(request) is null && Desktop.FrontWindow()?.Handle == made.Window) return (request, Sure.Answers, _by);
+        return _isSure && BigWork.Looks(request) ? (request, Sure.Looks, Settings.Ai) : null;
     }
 
     /// <summary>False when the person would rather have it tried on this PC.</summary>
-    private async Task<bool> BigAsync(string job, Sure sure, CancellationToken ct)
+    private async Task<bool> BigAsync(string job, Sure sure, string who, CancellationToken ct)
     {
+        // What answers a question goes to the one that asked, unless it is gone.
+        if (sure == Sure.Answers && Ai.ProblemOf(who) is not null) who = Settings.Ai;
+        var name = Ai.NameOf(who);
+        IsJobHere = Ai.IsHere(who);
         var here = false;
         var outcome = await Session.JobAsync(job, async stop =>
         {
-            if (!Big.IsThere) return new(OutcomeKind.Failed, BigJob.NotThere);
-            if (Settings.BigJobs == BigJobs.Off) return new(OutcomeKind.Failed, "Big jobs are switched off. You can change that in Settings, Big jobs.");
+            if (Settings.BigJobs == BigJobs.Off) return new(OutcomeKind.Failed, "Big jobs are switched off. You can change that in Settings, AI.");
+            if (Ai.ProblemOf(who) is { } problem) return new(OutcomeKind.Failed, problem);
             if (Settings.Policy == ActingPolicy.ShowOnly) return new(OutcomeKind.Failed, "Settings says that I only show things, and a big job needs more. You can change that in Settings, Actions.");
             // Whoever says "big job" has said yes already.
             if (Settings.BigJobs == BigJobs.AskFirst && Settings.Policy != ActingPolicy.NeverAsk && sure is Sure.Looks or Sure.Failed)
             {
-                var answer = await _app.Dispatcher.InvokeAsync(() => Bar.AskAsync(sure == Sure.Failed ? "I can't do that alone. Let Claude do it?" : "Let Claude do this?", "It thinks on the internet, and sees the windows it works in. I ask this only once.", true, stop,
+                var answer = await _app.Dispatcher.InvokeAsync(() => Bar.AskAsync(sure == Sure.Failed ? $"I can't do that alone. Let {name} do it?" : $"Let {name} do this?", $"It {(IsJobHere ? "thinks on this PC" : "thinks on the internet")}, and sees the windows it works in. I ask this only once.", true, stop,
                     ("Yes", "always"), ("Just this time", "yes"), ("No", "no"))).Task.Unwrap();
                 if (answer == "always") { Settings.BigJobs = BigJobs.GoAhead; Settings.Save(); }
                 else if (answer != "yes")
@@ -313,19 +323,35 @@ public sealed class Host : IPerson, IDisposable
                 }
             }
             Session.Tell("Thinking about it\u2026");
-            Big.IsAsking = Settings.Policy != ActingPolicy.NeverAsk;
             var before = _before is { } b && DateTime.Now - b.At < TimeSpan.FromMinutes(15) ? b.What : sure == Sure.Answers ? _made?.What : null;
             var open = Desktop.Windows().Where(w => !Safety.IsPasswordApp(w)).Select(w => w.AppName).ToList();
             var front = Desktop.FrontWindow() is { } window && !Safety.IsPasswordApp(window) ? window.AppName : null;
-            return await Big.RunAsync(BigJob.Message(Hindi.Original(job) is { } said && said != job ? $"{said}\n(In English, put roughly: {job})" : job, before, front, open, BigJob.ForDocuments(Apps.Names), DateTime.Now), Settings.BigJobModel, Settings.BigJobEffort, Settings.BigJobBudget, Session.Tell, stop);
-        }, ct);
+            return await Ai.RunAsync(who, BigJob.Message(Hindi.Original(job) is { } said && said != job ? $"{said}\n(In English, put roughly: {job})" : job, before, front, open, BigJob.ForDocuments(Apps.Names), DateTime.Now), Settings.Policy != ActingPolicy.NeverAsk, Session.Tell, stop);
+        }, ct, name);
         if (here) return false;
-        _last = job;
-        _failed = null;
+        (_last, _by, _failed) = (job, who, null);
         _made = outcome.Kind == OutcomeKind.Answered && Desktop.FrontWindow() is { } last ? (new BigJob.Before(job, outcome.Message), last.Handle, DateTime.Now) : null;
         _before = outcome.Kind == OutcomeKind.Answered ? (new BigJob.Before(job, outcome.Message), DateTime.Now)
             : outcome.Kind == OutcomeKind.Stopped && _next is not null ? (new BigJob.Before(job, BrokenOff), DateTime.Now) : null;
         return true;
+    }
+
+    /// <summary>Something about the AIs themselves: which one is used, or another one from now on.</summary>
+    private void Answer(AiAsk ask)
+    {
+        switch (ask)
+        {
+            case AiAsk.Which: Bar.Say(Ai.ProblemOf(Settings.Ai) ?? $"{Tasklark.Text.Capital(Ai.NameOf(Settings.Ai))} does the big jobs. The small ones are done on this PC."); break;
+            case AiAsk.Use { Maker: var maker } when Ai.ProblemOf(maker.Id) is null: Ai.Use(maker.Id); Bar.Say($"{Tasklark.Text.Capital(Ai.NameOf(maker.Id))} does the big jobs from now on."); break;
+            case AiAsk.Use { Maker: var maker }: OpenAi(maker.Id); Bar.Say($"Connect {Ai.NameOf(maker.Id)} here first."); break;
+            case AiAsk.Show { Maker: var maker }: OpenAi(maker?.Id); break;
+        }
+    }
+
+    private void OpenAi(string? id)
+    {
+        OpenSettings("AI");
+        _settingsWindow?.ShowAi(id);
     }
 
     /// <summary>A timer is up: it rings for a minute, or until "stop".</summary>
@@ -415,7 +441,7 @@ public sealed class Host : IPerson, IDisposable
     public async Task<bool> ConfirmAsync(string question, Step step, WindowInfo app, Harm harm, string? agent, CancellationToken ct)
     {
         var risky = harm != Harm.None;
-        var detail = agent is null ? $"In {app.AppName}" : $"{agent} asks for this, in {app.AppName}";
+        var detail = agent is null ? $"In {app.AppName}" : $"{Tasklark.Text.Capital(agent)} asks for this, in {app.AppName}";
         if (risky) detail = $"{Safety.Why(harm)} {detail}";
         if (agent is not null && Session.IsJob && step is Step.ClickPoint && harm == Harm.Unknown) detail = $"This app does not tell what its buttons do, so {agent} goes by what it sees. Your yes counts for this whole job; please watch.";
         if (step is Step.OpenUrl url) detail += $": {Tasklark.Text.OneLine(url.Url, 200)}";

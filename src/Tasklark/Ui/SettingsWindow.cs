@@ -12,7 +12,7 @@ using Tasklark.Voice;
 namespace Tasklark.App.Ui;
 
 /// <summary>Every page is drawn anew from the settings, so nothing in it can be out of date.</summary>
-public sealed class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window
 {
     private readonly Host _host;
     private readonly ListBox _pages = new() { Width = 190, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Margin = new Thickness(8, 12, 0, 12) };
@@ -30,10 +30,10 @@ public sealed class SettingsWindow : Window
     {
         _host = host;
         ThemeMode = ThemeMode.System;
-        (Title, Width, Height, MinWidth, MinHeight, WindowStartupLocation) = ("Tasklark", 860, 640, 640, 420, WindowStartupLocation.CenterScreen);
+        (Title, Width, Height, MinWidth, MinHeight, WindowStartupLocation) = ("Tasklark", 860, 700, 640, 420, WindowStartupLocation.CenterScreen);
         FontFamily = (FontFamily)FindResource("TextFont");
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Tasklark;component/Tasklark.ico"));
-        foreach (var name in (string[])["Welcome", "General", "Actions", "Big jobs", "Voice", "Models", "Agents", "History"]) _pages.Items.Add(new ListBoxItem { Content = name, Tag = name, Style = (Style)FindResource("Page") });
+        foreach (var name in (string[])["Welcome", "General", "AI", "Actions", "Voice", "Models", "Agents", "History"]) _pages.Items.Add(new ListBoxItem { Content = name == "Agents" ? "Agents (MCP)" : name, Tag = name, Style = (Style)FindResource("Page") });
         AutomationProperties.SetName(_pages, "Pages");
         _pages.SelectionChanged += (_, _) => { if (!_drawing) Draw(); };
         var both = new DockPanel();
@@ -42,7 +42,7 @@ public sealed class SettingsWindow : Window
         both.Children.Add(_view);
         Content = both;
         _host.Updater.Updates.Moved += OnArriving;
-        Closed += (_, _) => { _host.Updater.Updates.Moved -= OnArriving; foreach (var d in _downloads.Values) d.Stop.Cancel(); };
+        Closed += (_, _) => { _host.Updater.Updates.Moved -= OnArriving; foreach (var d in _downloads.Values) d.Stop.Cancel(); _trying?.Stop.Cancel(); };
     }
 
     public void Open(string page)
@@ -73,7 +73,7 @@ public sealed class SettingsWindow : Window
     public void Refresh()
     {
         // Not under the person's hands.
-        if (IsLoaded && Keyboard.FocusedElement is not TextBox { IsReadOnly: false }) Draw();
+        if (IsLoaded && Keyboard.FocusedElement is not (TextBox { IsReadOnly: false } or PasswordBox)) Draw();
     }
 
     private void Draw()
@@ -92,7 +92,7 @@ public sealed class SettingsWindow : Window
                 case "Welcome": Welcome(); break;
                 case "General": General(); break;
                 case "Actions": Actions(); break;
-                case "Big jobs": BigJobsPage(); break;
+                case "AI": AiPage(); break;
                 case "Voice": VoicePage(); break;
                 case "Models": Models(); break;
                 case "Agents": AgentsPage(); break;
@@ -210,7 +210,7 @@ public sealed class SettingsWindow : Window
     private void Welcome()
     {
         Title_("Tell your PC what to do",
-            "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job, if you let it, goes to Claude on the internet.");
+            "Tasklark reads the window in front of you and works it as you would: it opens, clicks, types and answers questions about what is there. The model runs on this PC, and what is on your screen stays here. Only a big job goes to a stronger AI, if you let it: Claude, ChatGPT, Gemini or another one that you choose under AI.");
         if (Install.IsHome) Note("Tasklark is in your Start menu and on your desktop now, and starts with Windows. Once a day it asks GitHub whether there is a new version. You can turn off both under General. The setup file or zip you downloaded can go.", 8);
         Head("1. Get the model");
         Download("model", "Gemma 4 E2B understands requests that are no plain command. Without it, \u201Copen Notepad\u201D, \u201Cscroll down\u201D or \u201Cclick Save\u201D still work.");
@@ -230,23 +230,6 @@ public sealed class SettingsWindow : Window
         foreach (var example in (string[])["open calculator and add 12 and 30", "what is this window about?", "scroll down", "turn on dark mode"]) Note("\u2022  " + example, 4);
         Note("Before it sends, deletes, buys or installs anything, Tasklark asks, and a spoken yes is enough. Esc stops it, and it pauses when you use the mouse or keyboard yourself.", 14);
         Press("Start", () => { Change(() => S.SetupDone = true); Close(); if (follows) _host.Bar.Say($"Say \u201CHey {S.WakeName}, open Calculator\u201D."); else _host.Ask(); }, 20, main: true);
-    }
-
-    private void BigJobsPage()
-    {
-        Title_("Big jobs", "Short requests are done on this PC. A long one, such as \u201Cbig job: find five hotels in Rome and put them in a table\u201D, can go to Claude: it does the thinking on the internet, and Tasklark does the clicking here.");
-        Note("Claude sees the windows it works in, so they reach Anthropic, the company that makes it. Password apps and terminals are closed to it, and of your files it sees only what a window shows. It uses your own Claude account.", 10);
-        Head("When a job is too much for this PC");
-        Choice("BigAsk", "big", "Ask me first, unless I say \u201Cbig job\u201D", S.BigJobs == BigJobs.AskFirst, () => S.BigJobs = BigJobs.AskFirst);
-        Choice("BigGo", "big", "Go ahead", S.BigJobs == BigJobs.GoAhead, () => S.BigJobs = BigJobs.GoAhead, S.Policy == ActingPolicy.NeverAsk ? "It asks nothing in between. Say \u201Cstop\u201D to end it." : "Sending, deleting, buying and installing are still asked about.");
-        Choice("BigOff", "big", "Never: all stays on this PC", S.BigJobs == BigJobs.Off, () => S.BigJobs = BigJobs.Off);
-        Head("Which Claude");
-        Choice("Opus", "claude", "Claude Opus 5.6: the best at long jobs", S.BigJobModel == "claude-opus-5-6", () => S.BigJobModel = "claude-opus-5-6");
-        Choice("Sonnet", "claude", "Claude Sonnet 5.6: uses less of your account", S.BigJobModel == "claude-sonnet-5-6", () => S.BigJobModel = "claude-sonnet-5-6");
-        Head("Claude Code");
-        if (_host.Big.IsThere) { Note("It is on this PC. If a job says that you are not signed in: open a terminal, type claude, and sign in there once.", 8); return; }
-        Note("Big jobs need this program. Get it, sign in once, and come back.", 8);
-        Press("Get Claude Code", () => { using var page = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://claude.com/claude-code") { UseShellExecute = true }); });
     }
 
     private void General()
@@ -516,31 +499,22 @@ public sealed class SettingsWindow : Window
 
     private void AgentsPage()
     {
-        Title_("Agents", "Claude Code, Codex and others can work the apps of this PC through Tasklark. You let each of them into each app, and every risky step waits for your own yes. They never get into password managers, terminals or Windows Settings.");
-        Toggle("AgentsOn", "Let coding agents use Tasklark", S.AgentsOn, on => S.AgentsOn = on);
-        Head("Connect one");
+        Title_("Agents (MCP)", "This is the other way round: an AI app that you use already, such as Claude Code or Cursor, can work the apps of this PC through Tasklark. MCP is the plug between the two.");
+        Note("You let each of them into each app, and every risky step waits for your own yes. They never get into password managers, terminals or Windows Settings.", 8);
+        Toggle("AgentsOn", "Let AI apps use Tasklark", S.AgentsOn, on => S.AgentsOn = on);
+        Head("Your AI apps");
         var clients = AgentClients.Here();
-        foreach (var client in clients.Found())
-        {
-            var row = Add(new DockPanel(), 8);
-            row.Children.Add(new TextBlock { Text = client.Name, Width = 170, VerticalAlignment = VerticalAlignment.Center });
-            var button = new Button { Content = client.IsConnected ? "Connected" : "Connect", IsEnabled = !client.IsConnected, HorizontalAlignment = HorizontalAlignment.Left };
-            AutomationProperties.SetName(button, client.IsConnected ? $"{client.Name} is connected" : $"Connect {client.Name}");
-            button.Click += async (_, _) =>
-            {
-                (button.IsEnabled, button.Content) = (false, "Connecting\u2026");
-                if (await clients.ConnectAsync(client.Name) is { } why) _problems[client.Name] = why; else _problems.Remove(client.Name);
-                if (!S.AgentsOn && !_problems.ContainsKey(client.Name)) Change(() => S.AgentsOn = true);
-                Draw();
-            };
-            row.Children.Add(button);
-            if (_problems.TryGetValue(client.Name, out var why)) Note(why, 4, bad: true);
-        }
-        var exe = Environment.ProcessPath ?? "Tasklark.exe";
-        Note("Any other: add this to its list of MCP servers.", 12);
-        Command($"{{ \"mcpServers\": {{ \"tasklark\": {{ \"command\": \"{exe.Replace("\\", "\\\\")}\", \"args\": [\"--mcp\"] }} }} }}");
+        var all = clients.Everyone();
+        if (!all.Any(c => c.IsHere)) Note("I found none that I know on this PC.", 8);
+        foreach (var client in all.Where(c => c.IsHere)) AgentApp(clients, client);
+        if (all.Where(c => !c.IsHere).Select(c => c.Name).ToList() is { Count: > 0 } others) Note($"These show up here too, once they are on this PC: {string.Join(", ", others)}.", 14);
+        Head("Any other app");
+        Note("1. Open the settings of that app and look for \u201CMCP servers\u201D.\n2. Add this text to its list and save.\n3. Close the app and open it again.", 8);
+        Command(clients.Entry);
+        Note("If it asks for single fields instead: the name is tasklark, the argument is --mcp, and the command is", 12);
+        Command(Environment.ProcessPath ?? "Tasklark.exe");
 
-        Head("Connected now");
+        Head("Working here now");
         var agents = _host.Agents.Connected;
         if (agents.Count == 0) Note("None. An agent shows up here with its first look or step.", 8);
         foreach (var agent in agents.Union(S.AgentLimits.Keys).Order())
@@ -586,6 +560,35 @@ public sealed class SettingsWindow : Window
         Toggle("Pictures", "Let agents take pictures of windows", S.AgentPictures, on => S.AgentPictures = on, "A picture goes to the agent, and from there to the company that runs it. Without it, they get names and text only, which go there too.");
         Toggle("MyApps", "Don't ask again for apps I always allow", S.AgentsUseMyApps, on => S.AgentsUseMyApps = on);
     }
+
+    /// <summary>One app, and the button that puts Tasklark on its list or takes it off.</summary>
+    private void AgentApp(AgentClients clients, AgentClients.Client client)
+    {
+        var row = Add(new DockPanel(), 10);
+        var button = new Button { Name = "Agent_" + client.Name.Replace(" ", ""), Content = client.IsConnected ? "Disconnect" : "Connect", MinWidth = 104 };
+        AutomationProperties.SetName(button, $"{button.Content} {client.Name}");
+        DockPanel.SetDock(button, Dock.Right);
+        button.Click += async (_, _) =>
+        {
+            (button.IsEnabled, button.Content) = (false, "One moment\u2026");
+            var why = client.IsConnected ? await clients.DisconnectAsync(client.Name) : await clients.ConnectAsync(client.Name);
+            _problems.Remove(client.Name);
+            _news.Remove(client.Name);
+            if (why is not null) _problems[client.Name] = why;
+            else _news[client.Name] = client.IsConnected ? $"Disconnected. {client.Name} forgets it when you open it anew." : $"Close {client.Name} and open it again. Then ask it, for example: \u201CUse Tasklark to open Calculator\u201D.";
+            if (!client.IsConnected && !S.AgentsOn && why is null) Change(() => S.AgentsOn = true);
+            Draw();
+        };
+        row.Children.Add(button);
+        row.Children.Add(new TextBlock { Text = client.Name, Width = 170, VerticalAlignment = VerticalAlignment.Center });
+        var state = new TextBlock { Text = client.IsConnected ? "\u2713  Connected" : "Not connected", VerticalAlignment = VerticalAlignment.Center };
+        state.SetResourceReference(TextBlock.ForegroundProperty, client.IsConnected ? "Good" : "InkSoft");
+        row.Children.Add(state);
+        if (_problems.TryGetValue(client.Name, out var problem)) Note(problem, 4, bad: true);
+        else if (_news.TryGetValue(client.Name, out var news)) Note(news, 4);
+    }
+
+    private readonly Dictionary<string, string> _news = [];
 
     private void Command(string text)
     {

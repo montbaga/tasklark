@@ -46,6 +46,9 @@ public static class Text
 
     public static string Unquoted(string text) => text.Trim('"', '\u201C', '\u201D', '\'', ' ');
 
+    /// <summary>As it stands at the beginning of a sentence.</summary>
+    public static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
     /// <summary>One line, no longer than `limit`, and nothing a model takes for the end of a turn.</summary>
     public static string OneLine(string? text, int limit)
     {

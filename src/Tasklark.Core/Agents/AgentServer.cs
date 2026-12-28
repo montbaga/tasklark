@@ -75,6 +75,8 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
 
     /// <summary>Tells the helper of the person's own big job by its process. It needs no switch in Settings: the person just asked for it.</summary>
     public Func<uint, bool>? IsOwn { get; set; }
+    /// <summary>What the person calls whoever does their big job.</summary>
+    public Func<string> OwnName { get; set; } = () => BigJob.Name;
 
     /// <summary>What `look` told one agent: the ids it knows, and the window it works in.</summary>
     private sealed class Memory
@@ -154,7 +156,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
                     }
                     next = reader.ReadLineAsync(gone.Token).AsTask();
                     using var step = CancellationTokenSource.CreateLinkedTokenSource(gone.Token);
-                    var work = AnswerAsync(call with { Client = own ? BigJob.Name : Shown(call.Client, program), Session = key }, step.Token);
+                    var work = AnswerAsync(call with { Client = own ? OwnName() : Shown(call.Client, program), Session = key }, step.Token);
                     _ = next.ContinueWith(t =>
                     {
                         // The step may be long over by then.
@@ -177,6 +179,27 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
             }
         }
     }
+
+    /// <summary>The hands for a big job that is thought through inside Tasklark: the same door as the pipe, without the pipe.</summary>
+    public sealed class Hands : IDisposable
+    {
+        private readonly AgentServer _server;
+        private readonly string _key = Guid.NewGuid().ToString("n");
+        internal Hands(AgentServer server)
+        {
+            _server = server;
+            lock (server._gate) server._memories[_key] = new Memory { IsOwn = true };
+        }
+        public Task<AgentReply> DoAsync(AgentCall call, CancellationToken ct) => _server.AnswerAsync(call with { Client = _server.OwnName(), Session = _key }, ct);
+        public void Dispose()
+        {
+            lock (_server._gate) _server._memories.Remove(_key);
+            _server.Forget("", _key);
+        }
+    }
+
+    public Hands Lend() => new(this);
+    private void Forget(string name, string key) => session.Forget(name, key);
 
     /// <summary>
     /// The file name of the program that asks. A name anybody can give themselves; so the person also sees

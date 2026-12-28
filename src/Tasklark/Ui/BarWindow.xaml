@@ -81,7 +81,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="UndoButton" Style="{StaticResource Plain}" Content="Undo" Visibility="Collapsed" />
                             <Button x:Name="CopyButton" Style="{StaticResource Plain}" Content="Copy" Visibility="Collapsed" />
-                            <Button x:Name="BigButton" Style="{StaticResource Plain}" Content="Let Claude do it" Visibility="Collapsed" />
+                            <Button x:Name="BigButton" Style="{StaticResource Plain}" Content="Let the AI do it" Visibility="Collapsed" />
                             <Button x:Name="FixButton" Style="{StaticResource Plain}" Content="Get the model&#x2026;" Visibility="Collapsed" />
                         </StackPanel>
                     </DockPanel>
