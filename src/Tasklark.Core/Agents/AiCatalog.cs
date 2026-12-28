@@ -26,6 +26,8 @@ public sealed record AiMaker(string Id, string Name, string Company)
     public string[] AlsoCalled { get; init; } = [];
     /// <summary>What its keys look like, where they look like nobody else's.</summary>
     public string KeyForm { get; init; } = "";
+    /// <summary>What its keys look like, where they have no mark of their own: whether one is, only the company can tell.</summary>
+    public string MayBe { get; init; } = "";
     /// <summary>It has no button until it is connected; its key is enough to find it.</summary>
     public bool IsMore { get; init; }
     /// <summary>One sentence for the page, where there is something to know.</summary>
@@ -83,15 +85,15 @@ public static partial class AiCatalog
         },
         new("deepseek", "DeepSeek", "DeepSeek")
         {
-            Address = "https://api.deepseek.com", KeyPage = "https://platform.deepseek.com/api_keys", Prefers = ["^deepseek-flash$", @"^deepseek-v(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["deep seek"],
+            Address = "https://api.deepseek.com", MayBe = @"^sk-[0-9a-f]{32}$", KeyPage = "https://platform.deepseek.com/api_keys", Prefers = ["^deepseek-flash$", @"^deepseek-v(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["deep seek"],
         },
         new("mistral", "Mistral", "Mistral AI")
         {
-            Address = "https://api.mistral.ai/v1", KeyPage = "https://console.mistral.ai/api-keys", Prefers = ["^mistral-large-latest$", "^mistral-medium-latest$"],
+            Address = "https://api.mistral.ai/v1", MayBe = @"^[A-Za-z0-9]{32}$", KeyPage = "https://console.mistral.ai/api-keys", Prefers = ["^mistral-large-latest$", "^mistral-medium-latest$"],
         },
         new("kimi", "Kimi", "Moonshot AI")
         {
-            Address = "https://api.moonshot.ai/v1", KeyPage = "https://platform.kimi.ai/console/api-keys", Prefers = [@"^kimi-k(\d+(?:\.\d+)?)-pro$", @"^kimi-k(\d+(?:\.\d+)?)$"], AlsoCalled = ["kimmy"],
+            Address = "https://api.moonshot.ai/v1", MayBe = @"^sk-[A-Za-z0-9]{40,60}$", KeyPage = "https://platform.kimi.ai/console/api-keys", Prefers = [@"^kimi-k(\d+(?:\.\d+)?)-pro$", @"^kimi-k(\d+(?:\.\d+)?)$"], AlsoCalled = ["kimmy"],
         },
         new("openrouter", "OpenRouter", "OpenRouter")
         {
@@ -99,27 +101,29 @@ public static partial class AiCatalog
             Prefers = [@"^openai/gpt-(\d+(?:\.\d+)?)-sol$", @"^google/gemini-(\d+(?:\.\d+)?)-hydrogen$"],
             About = "One key for hundreds of models of many companies: Qwen, GLM, Llama and others too.",
         },
+        new("otari", "Otari", "Otari") { IsMore = true, Address = "https://api.otari.ai/api/v1", KeyPage = "https://otari.ai/dashboard#/keys", KeyForm = "^otk_(?!v1_eu_)", Prefers = [@"^alibaba/qwen(\d+(?:\.\d+)?)-flash$", .. OpenModels] },
+        new("otarieu", "Otari EU", "Otari") { IsMore = true, Address = "https://eu.api.otari.ai/api/v1", KeyPage = "https://otari.ai/dashboard#/keys", KeyForm = "^otk_v1_eu_", Prefers = [@"^alibaba/qwen(\d+(?:\.\d+)?)-flash$", .. OpenModels] },
         new("groq", "Groq", "Groq") { IsMore = true, Address = "https://api.groq.com/openai/v1", KeyPage = "https://console.groq.com/keys", Prefers = OpenModels, KeyForm = @"^gsk_" },
-        new("qwen", "Qwen", "Alibaba Cloud") { IsMore = true, Address = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", KeyPage = "https://modelstudio.console.alibabacloud.com/", Prefers = OpenModels, AlsoCalled = ["alibaba"] },
+        new("qwen", "Qwen", "Alibaba Cloud") { IsMore = true, Address = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", MayBe = @"^sk-[0-9a-f]{32}$|^sk-ws-", KeyPage = "https://modelstudio.console.alibabacloud.com/", Prefers = OpenModels, AlsoCalled = ["alibaba"] },
         new("glm", "GLM", "Z.ai") { IsMore = true, Address = "https://api.z.ai/api/paas/v4", KeyPage = "https://z.ai/manage-apikey/apikey-list", Prefers = OpenModels, KeyForm = @"^[0-9a-f]{32}\.\w{16}$", AlsoCalled = ["zhipu"] },
-        new("minimax", "MiniMax", "MiniMax") { IsMore = true, Address = "https://api.minimax.io/v1", KeyPage = "https://platform.minimax.io", Prefers = OpenModels, AlsoCalled = ["mini max"] },
-        new("cohere", "Cohere", "Cohere") { IsMore = true, Address = "https://api.cohere.ai/compatibility/v1", KeyPage = "https://dashboard.cohere.com/api-keys", Prefers = OpenModels },
+        new("minimax", "MiniMax", "MiniMax") { IsMore = true, Address = "https://api.minimax.io/v1", MayBe = @"^eyJ|^sk-(?:cp|api)-", KeyPage = "https://platform.minimax.io", Prefers = OpenModels, AlsoCalled = ["mini max"] },
+        new("cohere", "Cohere", "Cohere") { IsMore = true, Address = "https://api.cohere.ai/compatibility/v1", MayBe = @"^(?:co_)?[A-Za-z0-9]{40}$", KeyPage = "https://dashboard.cohere.com/api-keys", Prefers = OpenModels },
         new("together", "Together AI", "Together AI") { IsMore = true, Address = "https://api.together.xyz/v1", KeyPage = "https://api.together.ai/settings/api-keys", Prefers = OpenModels, KeyForm = @"^tgp_v1_" },
         new("fireworks", "Fireworks AI", "Fireworks AI") { IsMore = true, Address = "https://api.fireworks.ai/inference/v1", KeyPage = "https://app.fireworks.ai/settings/users/api-keys", Prefers = OpenModels, KeyForm = @"^fw_" },
         new("nvidia", "NVIDIA", "NVIDIA") { IsMore = true, Address = "https://integrate.api.nvidia.com/v1", KeyPage = "https://build.nvidia.com/settings/api-keys", Prefers = OpenModels, KeyForm = @"^nvapi-" },
         new("huggingface", "Hugging Face", "Hugging Face") { IsMore = true, Address = "https://router.huggingface.co/v1", KeyPage = "https://huggingface.co/settings/tokens", Prefers = OpenModels, KeyForm = @"^hf_" },
         new("cerebras", "Cerebras", "Cerebras") { IsMore = true, Address = "https://api.cerebras.ai/v1", KeyPage = "https://cloud.cerebras.ai", Prefers = OpenModels, KeyForm = @"^csk-" },
-        new("sambanova", "SambaNova", "SambaNova") { IsMore = true, Address = "https://api.sambanova.ai/v1", KeyPage = "https://cloud.sambanova.ai/apis", Prefers = OpenModels },
+        new("sambanova", "SambaNova", "SambaNova") { IsMore = true, Address = "https://api.sambanova.ai/v1", MayBe = @"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$", KeyPage = "https://cloud.sambanova.ai/apis", Prefers = OpenModels },
         new("vercel", "Vercel AI Gateway", "Vercel") { IsMore = true, Address = "https://ai-gateway.vercel.sh/v1", KeyPage = "https://vercel.com/ai-gateway", Prefers = [@"^openai/gpt-(\d+(?:\.\d+)?)-sol$", .. OpenModels], KeyForm = @"^vck_" },
         new(Here, "On this PC", "") { AlsoCalled = ["my own ai", "ollama", "lm studio", "the local model", "local ai"], About = "A model that runs here, in Ollama, LM Studio or a program like them. It costs nothing, and nothing leaves this PC. It needs a strong PC, and small models fail at long jobs." },
         new(Other, "Another AI", "") { About = "Paste its key and press Connect. Tasklark finds out the rest." },
     ];
 
-    /// <summary>Whose key this is, if one can see it. Null when several companies have keys like that: a key is shown to nobody but its owner, so nothing is tried out.</summary>
+    /// <summary>Whose key this is, by the mark that it begins with. Null when it has none that is known.</summary>
     public static AiMaker? WhoseKey(string key) => All.FirstOrDefault(m => m.KeyForm.Length > 0 && Regex.IsMatch(key, m.KeyForm));
 
-    /// <summary>Those whose keys can't be told apart; the person says which one it is.</summary>
-    public static readonly AiMaker[] Unmarked = [.. All.Where(m => m.Address.Length > 0 && m.KeyForm.Length == 0)];
+    /// <summary>Those whose keys look just like this one, seldom more than one. No other company is ever shown the key.</summary>
+    public static IEnumerable<AiMaker> MayOwn(string key) => WhoseKey(key) is null ? All.Where(m => m.MayBe.Length > 0 && Regex.IsMatch(key, m.MayBe)) : [];
 
     public static AiMaker? Of(string id) => All.FirstOrDefault(m => m.Id == id);
 

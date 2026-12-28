@@ -14,8 +14,6 @@ public sealed partial class SettingsWindow
     private string _ai = "";
     /// <summary>What was typed and is not connected yet. The key is in no other place, and goes when the window does.</summary>
     private string _key = "", _anyKey = "", _address = "", _model = "", _calls = "";
-    /// <summary>The key at the top does not show whose it is, so the person is asked.</summary>
-    private bool _asksWhose;
     private (string Id, CancellationTokenSource Stop)? _trying;
     private (string Id, string Text, bool Bad)? _told;
     private List<(string Name, string Address, List<string> Models)>? _here;
@@ -74,36 +72,29 @@ public sealed partial class SettingsWindow
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) TakeKey(_anyKey); };
         row.Children.Add(box);
         Press("Connect", () => TakeKey(_anyKey), 0, row).Name = "ConnectAnyKey";
-        if (!_asksWhose) return;
-        Part("Which company is this key from?");
-        Note("The key does not show it. Tasklark sends it only to the one you press.", 4);
-        var companies = Add(new WrapPanel(), 8);
-        foreach (var maker in AiCatalog.Unmarked.Append(AiCatalog.Of(AiCatalog.Other)!))
-        {
-            var isOther = maker.Id == AiCatalog.Other;
-            var one = Press(isOther ? "None of these" : maker.Name, () => HasKey(maker, _anyKey, isOther), 0, companies);
-            one.Name = "From_" + maker.Id;
-            one.Margin = new Thickness(0, 0, 8, 8);
-        }
     }
 
     private void TakeKey(string key)
     {
-        _anyKey = AiRouter.Cleaned(key);
-        if (_anyKey.Length == 0 || _trying is not null) return;
-        if (AiCatalog.WhoseKey(_anyKey) is { } maker) { HasKey(maker, _anyKey, false); return; }
-        _asksWhose = true;
-        Draw();
-        _view.ScrollToTop();
+        key = AiRouter.Cleaned(key);
+        if (key.Length > 0 && _trying is null) _ = TakeKeyAsync(key);
     }
 
-    private void HasKey(AiMaker maker, string key, bool needsAddress)
+    private async Task TakeKeyAsync(string key)
     {
+        var maker = AiCatalog.WhoseKey(key);
+        if (maker is null)
+        {
+            Choose(AiCatalog.Other);
+            (_key, _anyKey) = (key, "");
+            await TryAsync(AiCatalog.Other, "", async stop => (maker = await _host.Ai.OwnerAsync(key, stop)) is not null ? null
+                : _host.Ai.IsConnected(AiCatalog.Other) ? "I don\u2019t know the company of that key. Disconnect this one, then connect the new one with its address."
+                : "I don\u2019t know the company of this key yet. Paste its address below too: it stands where you got the key, often as \u201Cbase URL\u201D.");
+            if (maker is null) return;
+        }
         Choose(maker.Id);
-        (_key, _anyKey, _asksWhose) = (key, "", false);
-        if (!needsAddress) { Connect(maker, new AiSetup { Way = AiWay.Key }); return; }
-        _told = (maker.Id, _host.Ai.IsConnected(maker.Id) ? "Disconnect this one first. Then there is room for the new one." : "I don\u2019t know this company yet, so I need its address too. It stands where you got the key, often as \u201Cbase URL\u201D.", false);
-        Draw();
+        (_key, _anyKey) = (key, "");
+        Connect(maker, new AiSetup { Way = AiWay.Key });
     }
 
     private Button Card(AiMaker maker, bool isChosen)
@@ -211,7 +202,8 @@ public sealed partial class SettingsWindow
         key.PasswordChanged += (_, _) => _key = key.Password;
         void Go()
         {
-            if (maker.Id == AiCatalog.Other && _address.Trim().Length == 0) TakeKey(_key);
+            // A key that shows another company goes there, wherever it is pasted.
+            if (maker.Id == AiCatalog.Other ? _address.Trim().Length == 0 : AiCatalog.WhoseKey(AiRouter.Cleaned(_key)) is { } owner && owner != maker) TakeKey(_key);
             else Connect(maker, new AiSetup { Way = AiWay.Key, Address = _address, Model = _model, Name = _calls });
         }
         key.KeyDown += (_, e) => { if (e.Key == Key.Enter) Go(); };

@@ -192,6 +192,8 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
         }
         else if (link.Key is { Length: > 0 }) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + link.Key);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        // Some turn away a program that does not say its name.
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Tasklark", null));
         return request;
     }
 

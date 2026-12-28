@@ -109,6 +109,21 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
         return null;
     }
 
+    /// <summary>Whose key this is: by its mark, or else by asking the one or two whose keys look like it. Null when it is from none of them.</summary>
+    public async Task<AiMaker?> OwnerAsync(string key, CancellationToken ct)
+    {
+        key = Cleaned(key);
+        if (AiCatalog.WhoseKey(key) is { } sure) return sure;
+        foreach (var maker in AiCatalog.MayOwn(key))
+            try
+            {
+                await new AiTalk(_http, new AiLink(maker.Name, maker.Address, maker.Form, "", key), "", []) { Wait = Wait }.ModelsAsync(ct);
+                return maker;
+            }
+            catch (AiException e) when (e.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest) { }
+        return null;
+    }
+
     /// <summary>The key goes, and so does all else that was set up for it. The account at the company stays as it is.</summary>
     public void Disconnect(string id)
     {
@@ -173,6 +188,7 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                 {
                     string[] models = setup.Model.Length > 0 ? [setup.Model] : [.. AiCatalog.Picks(maker, AiCatalog.Talkers(await new AiTalk(_http, link, "", []) { Wait = Wait }.ModelsAsync(ct))).Distinct().Take(maker.IsMore ? 3 : 1)];
                     if (models.Length == 0) { first ??= new AiException("It does not tell which models it has. Type the name of one below the address."); continue; }
+                    AiException? best = null;
                     for (var i = 0; ; i++)
                         try
                         {
@@ -181,7 +197,9 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                             return setup;
                         }
                         // A company with the models of many lists some that this account can't use, or that can't use tools.
-                        catch (AiException e) when (i + 1 < models.Length && !e.IsAway && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { }
+                        catch (AiException e) when (i + 1 < models.Length && !e.IsAway && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { best ??= e; }
+                        // What the best model said tells more than the last resort.
+                        catch (AiException e) when (best is not null && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { throw best; }
                 }
                 catch (AiException e)
                 {

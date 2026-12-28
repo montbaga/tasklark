@@ -366,12 +366,41 @@ public sealed class AiRouterTests : IDisposable
     [InlineData("gsk_abc", "groq")]
     [InlineData("nvapi-abc", "nvidia")]
     [InlineData("0123456789abcdef0123456789abcdef.AbCdEfGhIjKlMnOp", "glm")]
-    [InlineData("sk-0123456789abcdef0123456789abcdef", null)]
-    [InlineData("AbCdEfGhIjKlMnOpQrStUvWxYz012345", null)]
-    public void AKeyTellsWhoseItIsOrTasklarkAsks(string key, string? id)
+    [InlineData("otk_v1_abc", "otari")]
+    [InlineData("otk_v1_eu_abc", "otarieu")]
+    public void AKeyTellsWhoseItIs(string key, string id)
     {
         Assert.Equal(id, AiCatalog.WhoseKey(key)?.Id);
-        Assert.Single(AiCatalog.All, m => id is null ? m.Id == "kimi" && AiCatalog.Unmarked.Contains(m) : m.KeyForm.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(key, m.KeyForm));
+        Assert.Single(AiCatalog.All, m => m.KeyForm.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(key, m.KeyForm));
+        Assert.Empty(AiCatalog.MayOwn(key));
+    }
+
+    [Theory(Timeout = 30000)]
+    [InlineData("sk-0123456789abcdef0123456789abcdef", "api.deepseek.com", "deepseek", 1)]
+    [InlineData("sk-0123456789abcdef0123456789abcdef", "dashscope-intl.aliyuncs.com", "qwen", 2)]
+    [InlineData("sk-0123456789abcdef0123456789abcdef", "nobody", null, 2)]
+    [InlineData("AbCdEfGhIjKlMnOpQrStUvWxYz012345", "api.mistral.ai", "mistral", 1)]
+    [InlineData("brand-new-company-1234", "nobody", null, 0)]
+    public async Task AKeyWithoutAMarkIsShownOnlyToThoseItLooksLike(string key, string takes, string? id, int asked)
+    {
+        var ai = new PretendAi((request, _) => request.RequestUri!.Host == takes ? (200, """{"data":[{"id":"small-1"}]}""") : (401, PretendAi.Wrong("bad key")));
+        Assert.Equal(id, (await Make(ai).OwnerAsync($" {key} ", default))?.Id);
+        Assert.Equal(asked, ai.Asked.Count);
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task EveryRequestSaysWhichProgramItIs()
+    {
+        var names = new List<string>();
+        var router = Make(new PretendAi((request, _) =>
+        {
+            names.Add(request.Headers.UserAgent.ToString());
+            return request.Method == HttpMethod.Get ? (200, """{"data":[{"id":"alibaba/qwen3.8-flash"},{"id":"a-1"}]}""") : (200, PretendAi.Says(AiForm.Chat, "", "ready", """{"word":"yes"}"""));
+        }));
+        Assert.Null(await router.ConnectAsync("otari", new AiSetup { Way = AiWay.Key }, "otk_v1_abc", default));
+        Assert.Equal("alibaba/qwen3.8-flash", _settings.Ais["otari"].Model);
+        Assert.Equal(["Tasklark"], names.Distinct());
+        Assert.True(names.Count >= 2);
     }
 
     [Fact(Timeout = 30000)]
@@ -400,6 +429,8 @@ public sealed class AiRouterTests : IDisposable
         Assert.Equal(AiCatalog.All.Length, AiCatalog.All.Select(m => m.Id).Distinct().Count());
         Assert.All(AiCatalog.All, m =>
         {
+            // Its button is named after it, and such a name takes letters only.
+            Assert.All(m.Id, c => Assert.True(char.IsAsciiLetterLower(c)));
             Assert.True(m.HasApp || m.TakesKey || m.Id == AiCatalog.Here);
             Assert.True(!m.HasApp || m.AppName.Length > 0 && m.SignIn.Length > 0 && m.AppPage.StartsWith("https://", StringComparison.Ordinal));
             Assert.True(m.Address.Length == 0 || m.Address.StartsWith("https://", StringComparison.Ordinal) && m.KeyPage.StartsWith("https://", StringComparison.Ordinal));

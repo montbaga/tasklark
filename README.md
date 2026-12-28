@@ -243,11 +243,11 @@ Tasklark tries it at once and tells you when it's ready.
 | DeepSeek, Mistral, Kimi | No | Yes |
 | OpenRouter, for hundreds of other models | No | Yes |
 | On this PC: Ollama, LM Studio, llama.cpp or Jan | Free, no account | No key |
-| Groq, Qwen, GLM, MiniMax, Cohere, Together, Fireworks, NVIDIA, Hugging Face, Cerebras, SambaNova, Vercel | No | Yes, paste it at the top |
+| Otari, Groq, Qwen, GLM, MiniMax, Cohere, Together, Fireworks, NVIDIA, Hugging Face, Cerebras, SambaNova, Vercel | No | Yes, paste it at the top |
 | Another AI, new or old | No | Yes. Its address too, if Tasklark doesn't know the company |
 
 - **With your account:** install the maker's app from the table and sign in there once. Jobs count toward your plan. If Claude Code is on your PC already, Claude is ready without any setup.
-- **With a key:** a key is a long password for programs. The button **Get a key** opens the right page. Some companies' keys look alike. Then Tasklark asks which one yours is from, and sends the key only there. You pay the company for what you use, apart from any monthly plan. Windows keeps the key in its Credential Manager.
+- **With a key:** a key is a long password for programs. The button **Get a key** opens the right page. Most keys show which company they're from. DeepSeek and Qwen keys look the same, so Tasklark asks DeepSeek first and then Qwen. You pay the company for what you use, apart from any monthly plan. Windows keeps the key in its Credential Manager.
 - **On this PC:** start the program, then press **Find it**. It costs nothing and nothing leaves your PC, but it needs a strong PC, and small models fail at long jobs.
 - **To change or stop:** connect as many as you like and press **Use this one**. **Disconnect** deletes the key and the setup from your PC. Tasklark never moves to another company by itself.
 
