@@ -69,7 +69,7 @@ public static partial class AiCatalog
         new("gemini", "Gemini", "Google")
         {
             Address = "https://generativelanguage.googleapis.com/v1beta/openai", KeyPage = "https://aistudio.google.com/apikey",
-            Prefers = [@"^gemini-(\d+(?:\.\d+)?)-hydrogen$", @"^gemini-(\d+(?:\.\d+)?)-flash$", @"^gemini-(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["google gemini"], KeyForm = @"^AIza|^AQ\.",
+            Prefers = [@"^gemini-(\d+(?:\.\d+)?)-flash$", @"^gemini-(\d+(?:\.\d+)?)-flash-lite$", @"^gemini-(\d+(?:\.\d+)?)-hydrogen$", @"^gemini-(\d+(?:\.\d+)?)-pro$"], AlsoCalled = ["google gemini"], KeyForm = @"^AIza|^AQ\.",
             About = "Gemini works with a key. Google's own app for its monthly plans can't be held to Tasklark's tools only, so Tasklark does not use it.",
         },
         new("grok", "Grok", "xAI")

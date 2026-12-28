@@ -45,9 +45,15 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
     {
         AiForm.Messages => (string[])["fallback", "search", "effort", "cache", "schema"],
         AiForm.Responses => ["search", "effort", "sealed", "schema"],
-        _ => ["schema", "asitcame"],
+        // Google's models think long when nobody says how long, and that before every single step.
+        _ => link.Address.Contains("generativelanguage.googleapis.com", StringComparison.Ordinal) ? ["effort", "schema", "asitcame"] : ["schema", "asitcame"],
     }];
     private bool _answered, _sees = true;
+
+    /// <summary>False for a test of the connection: one that is busy is told at once, and not waited for.</summary>
+    public bool IsPatient { get; init; } = true;
+    /// <summary>Gets the words on why it takes longer.</summary>
+    public Action<string>? Tells { get; init; }
 
     /// <summary>What the pauses between tries are made of; a test has no time for them.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
@@ -162,7 +168,9 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
                     foreach (var said in history.OfType<JsonObject>().Where(h => h["role"]?.ToString() == "assistant"))
                         foreach (var name in said.Select(p => p.Key).Where(k => k is not ("role" or "content" or "tool_calls")).ToList()) said.Remove(name);
                 history.Insert(0, new JsonObject { ["role"] = "system", ["content"] = instructions });
-                return new JsonObject { ["model"] = link.Model, ["messages"] = history, ["tools"] = list };
+                var chat = new JsonObject { ["model"] = link.Model, ["messages"] = history, ["tools"] = list };
+                if (Has("effort")) chat["reasoning_effort"] = "low";
+                return chat;
         }
     }
 
@@ -201,7 +209,12 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
     public async Task<List<string>> ModelsAsync(CancellationToken ct)
     {
         using var request = Request(HttpMethod.Get, link.Form == AiForm.Messages ? "/models?limit=1000" : "/models");
-        var (status, text, _) = await SendAsync(request, ct);
+        using var late = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        late.CancelAfter(TimeSpan.FromSeconds(20));
+        (HttpStatusCode, string, TimeSpan?) got;
+        try { got = await SendAsync(request, late.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new AiException($"{link.Name} took too long to answer.") { IsAway = true }; }
+        var (status, text, _) = got;
         if (status is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return [];
         if ((int)status is < 200 or >= 300) throw Problem(status, text);
         // One that lists tools per model says which of them have none.
@@ -231,9 +244,11 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
         {
             using var request = Request(HttpMethod.Post, link.Form switch { AiForm.Messages => "/messages", AiForm.Responses => "/responses", _ => "/chat/completions" });
             request.Content = new StringContent(Body().ToJsonString(), Encoding.UTF8, "application/json");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var (status, text, after) = await SendAsync(request, ct);
             if ((int)status is >= 200 and < 300)
             {
+                Win.Log.Write("ai", $"{link.Name}, {link.Model}: answered after {clock.ElapsedMilliseconds} ms");
                 if (Parse(text) is not { } answer) throw new AiException($"{link.Name} sent an answer that I can't read. Is the address right?");
                 // Some report trouble with a good status.
                 if (answer["error"] is JsonObject) throw Problem(status, text);
@@ -244,10 +259,10 @@ public sealed class AiTalk(HttpClient http, AiLink link, string instructions, Js
             }
             if (status is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity && !IsTooLong(text) && !HasNoTools(text) && !IsUnpaid(text) && GiveUpSomething(text)) continue;
             // Busy, or broken for a moment. No money left does not pass by waiting.
-            if ((status == HttpStatusCode.TooManyRequests && !IsUnpaid(text) || (int)status >= 500) && again++ < 3)
+            if ((status == HttpStatusCode.TooManyRequests && !IsUnpaid(text) || (int)status >= 500) && IsPatient && again++ < 3)
             {
                 var pause = after is { } asked && asked > TimeSpan.Zero ? asked : TimeSpan.FromSeconds(2 << again);
-                if (pause < TimeSpan.FromSeconds(70)) { await Wait(pause, ct); continue; }
+                if (pause < TimeSpan.FromSeconds(70)) { Win.Log.Write("ai", $"{link.Name}, {link.Model}: {(int)status}, again in {pause.TotalSeconds:0} s"); Tells?.Invoke($"{link.Name} is busy. I try again in {pause.TotalSeconds:0} seconds."); await Wait(pause, ct); continue; }
             }
             throw Problem(status, text);
         }

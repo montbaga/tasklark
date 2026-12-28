@@ -389,6 +389,18 @@ public sealed class AiRouterTests : IDisposable
     }
 
     [Fact(Timeout = 30000)]
+    public async Task ABusyOrSlowModelGivesWayToTheNext()
+    {
+        var waits = 0;
+        var ai = new PretendAi((request, body) => request.Method == HttpMethod.Get ? (200, """{"data":[{"id":"models/gemini-4-hydrogen"},{"id":"models/gemini-3.8-flash"},{"id":"models/gemini-3.5-flash-lite"}]}""")
+            : body!["model"]!.ToString() == "gemini-3.8-flash" ? (429, PretendAi.Wrong("slow down")) : (200, PretendAi.Says(AiForm.Chat, "", "ready", """{"word":"yes"}""")));
+        var router = new AiRouter("x", _folder, _settings, _keys, _server.Lend, ai, _ => null) { Wait = (_, _) => { waits++; return Task.CompletedTask; } };
+        Assert.Null(await router.ConnectAsync("gemini", new AiSetup { Way = AiWay.Key }, "AIzaX", default));
+        Assert.Equal(("gemini-3.5-flash-lite", 0, 3), (_settings.Ais["gemini"].Model, waits, ai.Asked.Count));
+        Assert.All(ai.Asked.Skip(1), a => Assert.Equal("low", a.Body!["reasoning_effort"]?.ToString()));
+    }
+
+    [Fact(Timeout = 30000)]
     public async Task EveryRequestSaysWhichProgramItIs()
     {
         var names = new List<string>();

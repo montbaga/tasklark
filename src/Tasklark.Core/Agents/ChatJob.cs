@@ -19,9 +19,9 @@ public sealed class ChatJob(HttpClient http, AiLink link, Func<AgentCall, Cancel
     /// <summary>`stop` is the person's; a model that works for them has no use for it.</summary>
     private static JsonArray Tools() => new([.. McpRelay.Tools().Where(t => t!["name"]!.ToString() != "stop").Select(t => t!.DeepClone())]);
 
-    private AiTalk Begin(string message, string instructions)
+    private AiTalk Begin(string message, string instructions, Action<string> says)
     {
-        var talk = new AiTalk(http, link, instructions, Tools()) { Wait = Wait };
+        var talk = new AiTalk(http, link, instructions, Tools()) { Wait = Wait, Tells = says };
         talk.Say(message);
         return talk;
     }
@@ -29,7 +29,7 @@ public sealed class ChatJob(HttpClient http, AiLink link, Func<AgentCall, Cancel
     /// <summary>`says` gets the short words on what is done now.</summary>
     public async Task<Outcome> RunAsync(string message, string instructions, Action<string> says, CancellationToken ct)
     {
-        var talk = Begin(message, instructions);
+        var talk = Begin(message, instructions, says);
         var done = new List<string>();
         var (last, spent, asked, idle, fresh) = ("", 0L, false, 0, true);
         for (var round = 0; round < Rounds; round++)
@@ -73,7 +73,7 @@ public sealed class ChatJob(HttpClient http, AiLink link, Func<AgentCall, Cancel
             var text = new StringBuilder(message).Append("\n\nYou are in the middle of this job. What you did so far, and what came of each step:\n");
             foreach (var line in done.TakeLast(60)) text.Append("- ").Append(line).Append('\n');
             text.Append("\nThe last answer you got:\n").Append(last.Length > kept ? last[..kept] + "\u2026" : last).Append("\n\nIds from before may be old: look again, then go on from there.");
-            talk = Begin(text.ToString(), instructions);
+            talk = Begin(text.ToString(), instructions, says);
             fresh = true;
         }
     }
@@ -88,15 +88,26 @@ public sealed class ChatJob(HttpClient http, AiLink link, Func<AgentCall, Cancel
 
     // Is it any good for this? --------------------------------------------------------------------
 
-    /// <summary>Has the model use a tool that does nothing. It throws `AiException` when it can't.</summary>
+    /// <summary>Longer than this nobody wants to wait for each step. A model on a PC takes its time to wake up.</summary>
+    private static TimeSpan Soon(AiLink link) => link.IsHere || AiTalk.IsNear(link.Address) ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(20);
+
+    /// <summary>Has the model use a tool that does nothing. It throws `AiException` when it can't, or not soon.</summary>
     public static async Task TryAsync(HttpClient http, AiLink link, CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? wait = null)
+    {
+        using var late = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        late.CancelAfter(Soon(link));
+        try { await AskAsync(http, link, late.Token, wait); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new AiException($"{link.Model} took too long to answer. Try again, or choose another model."); }
+    }
+
+    private static async Task AskAsync(HttpClient http, AiLink link, CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? wait)
     {
         var tool = new JsonObject
         {
             ["name"] = "ready", ["description"] = "Tells Tasklark that you can use tools.",
             ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["word"] = new JsonObject { ["type"] = "string", ["description"] = "The word yes." } }, ["required"] = new JsonArray("word"), ["additionalProperties"] = false },
         };
-        var talk = new AiTalk(http, link, "This is a short test of whether you can use tools. Do only what is asked.", [tool]) { Wait = wait ?? Task.Delay };
+        var talk = new AiTalk(http, link, "This is a short test of whether you can use tools. Do only what is asked.", [tool]) { Wait = wait ?? Task.Delay, IsPatient = link.IsHere };
         talk.Say("Call the tool `ready` with the word \u201Cyes\u201D. Nothing else is to be done.");
         for (var i = 0; i < 2; i++)
         {

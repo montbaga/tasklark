@@ -186,7 +186,7 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                 var link = new AiLink(name.Length > 0 ? name : Text.Capital(maker.Name), at, form, setup.Model, key, wanted.Way == AiWay.Here);
                 try
                 {
-                    string[] models = setup.Model.Length > 0 ? [setup.Model] : [.. AiCatalog.Picks(maker, AiCatalog.Talkers(await new AiTalk(_http, link, "", []) { Wait = Wait }.ModelsAsync(ct))).Distinct().Take(maker.IsMore ? 3 : 1)];
+                    string[] models = setup.Model.Length > 0 ? [setup.Model] : [.. AiCatalog.Picks(maker, AiCatalog.Talkers(await new AiTalk(_http, link, "", []) { Wait = Wait }.ModelsAsync(ct))).Distinct().Take(3)];
                     if (models.Length == 0) { first ??= new AiException("It does not tell which models it has. Type the name of one below the address."); continue; }
                     AiException? best = null;
                     for (var i = 0; ; i++)
@@ -196,10 +196,10 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
                             await ChatJob.TryAsync(_http, link with { Model = setup.Model }, ct, Wait);
                             return setup;
                         }
-                        // A company with the models of many lists some that this account can't use, or that can't use tools.
-                        catch (AiException e) when (i + 1 < models.Length && !e.IsAway && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { best ??= e; }
+                        // Some list models that this account can't use or that can't use tools; and one may be busy or slow where the next is not.
+                        catch (AiException e) when (i + 1 < models.Length && !e.IsAway && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired)) { best ??= e; }
                         // What the best model said tells more than the last resort.
-                        catch (AiException e) when (best is not null && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests)) { throw best; }
+                        catch (AiException e) when (best is not null && e.Status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired)) { throw best; }
                 }
                 catch (AiException e)
                 {
