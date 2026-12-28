@@ -936,12 +936,38 @@ public sealed class TaskPlan
 
     private static Move ClickOn(Box place, string name) => Do(new Step.ClickPoint(place.CenterX, place.CenterY, name));
 
+    private static readonly HashSet<string> ChatApps = ["discord", "slack", "ms-teams", "teams", "whatsapp", "whatsapp.root", "telegram", "signal"];
+    private static bool IsChatApp(WindowInfo window) => ChatApps.Contains(Path.GetFileNameWithoutExtension(window.Exe).ToLowerInvariant());
+    private readonly HashSet<nint> _chats = [];
+
+    /// <summary>To where the people are: the direct messages of this app, or a chat app that is open behind the one in front.</summary>
+    private Move? ToChats(Job job, List<Element> usable, ScreenState screen)
+    {
+        if (IsChatApp(screen.Window) && !job.HasOpenedAbout && usable.Where(e => e is { Enabled: true, InPage: true, Selected: false } && Text.Normalized(e.Label) is "direct messages" or "dms").MinBy(e => e.Bounds.X) is { } entry)
+        {
+            job.HasOpenedAbout = true;
+            job.Aside++;
+            return Do(new Step.Click(entry));
+        }
+        // From one chat app to the next only when the first was not the one in front to begin with.
+        if (IsChatApp(screen.Window) && !_chats.Contains(screen.Window.Handle)) return null;
+        var next = _desktop.Windows().FirstOrDefault(w => IsChatApp(w) && w.Handle != screen.Window.Handle && !_chats.Contains(w.Handle));
+        next ??= new[] { "Discord", "Slack", "WhatsApp", "Microsoft Teams", "Telegram", "Signal" }.Select(_desktop.WindowOf).FirstOrDefault(w => w is not null && IsChatApp(w) && !_chats.Contains(w.Handle));
+        if (next is null) return null;
+        _chats.Add(next.Handle);
+        job.HasOpenedAbout = false;
+        return ToWindow(next);
+    }
+
     /// <summary>"Message Alex": opens the chat and writes nothing. When several people may be meant, they are shown.</summary>
     private async Task<Move> ChatAsync(Job job, string who, List<Element> usable, ScreenState screen)
     {
+        // Somebody's name in an editor is no chat, when there is an app for those.
+        if (!IsChatApp(screen.Window) && !_isBrowser && ToChats(job, usable, screen) is { } there) return there;
         var people = InSight.People(usable.Where(e => e.Enabled && (e.InPage || !_isBrowser) && e.Role is not ("edit" or "document" or "text" or "menu item")), who);
         var isRead = people.Count > 0;
         if (!isRead) people = InSight.People(InSight.Names(await _desktop.ReadPictureAsync(screen.Window)).Select(Written), who);
+        if (people.Count == 0 && ToChats(job, usable, screen) is { } way) return way;
         job.IsOver = true;
         return people switch
         {

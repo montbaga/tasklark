@@ -182,6 +182,32 @@ public sealed class InSightTests
         Assert.Equal("Monty Fitness (direct message), Online", Assert.IsType<Step.Click>(Assert.Single(rig.Desktop.Steps)).Element.Label);
     }
 
+    /// <summary>Another app is in front, and the chat app shows a server: it goes there, to the direct messages, and to the chat.</summary>
+    [Theory]
+    [InlineData("message Monty")]
+    [InlineData("message Monty on Discord")]
+    public async Task ItGoesToWhereTheChatsAre(string request)
+    {
+        Func<Element, Element> inPage = e => e with { InPage = true };
+        var discord = new SimWindow("Discord", "Discord.exe", "#memes | Test - Discord");
+        discord.Add("button", "Direct Messages", w => { w.Items.RemoveAt(0); w.Add("link", "Monty Fitness (direct message)", with: inPage); }, inPage).Add("link", "memes (text channel)", with: inPage);
+        var editor = new SimWindow("Visual Studio Code", "Code.exe", "monty.md - Visual Studio Code").Add("tab", "monty.md", with: inPage).Add("button", "Add", with: inPage);
+        var rig = new Rig(editor, discord);
+        rig.Settings.Policy = ActingPolicy.NeverAsk;
+        await rig.Run(request);
+        Assert.Equal(["Direct Messages", "Monty Fitness (direct message)"], rig.Desktop.Steps.OfType<Step.Click>().Select(c => c.Element.Label));
+        Assert.DoesNotContain(rig.Desktop.Steps, s => s is Step.Scroll);
+    }
+
+    [Fact]
+    public void ANameIsNoReasonToWait()
+    {
+        var name = new Voice.WakeName("Taski");
+        Assert.True(Voice.SpeechGate.QuietAfter("Hey Taski, message Monty", Rig.Apps, name) < 0.5f);
+        Assert.True(Voice.SpeechGate.IsCommand("message Monty"));
+        Assert.False(new Voice.SecondEar((_, _, _, _) => Task.FromResult(""), new FakeModel(), "am").Wants("Hey Taski, message Monty", name, Rig.Apps));
+    }
+
     [Fact]
     public async Task TheListComesBeforeWhatWasWritten()
     {
