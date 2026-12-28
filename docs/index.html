@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasklark: tell your PC what to do</title>
+<meta name="description" content="A free, open source Windows app. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
+<link rel="canonical" href="https://montbaga.github.io/tasklark/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tasklark: tell your PC what to do">
+<meta property="og:description" content="A free, open source Windows app. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
+<meta property="og:url" content="https://montbaga.github.io/tasklark/">
+<meta property="og:image" content="https://montbaga.github.io/tasklark/media/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1a17" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar"><nav class="wrap" aria-label="Main">
+  <a class="brand" href="#main"><img src="logo.svg" alt="">Tasklark</a>
+  <a class="wide" href="#say">What you can say</a>
+  <a class="wide" href="privacy.html">Privacy</a>
+  <a class="wide" href="https://github.com/montbaga/tasklark">GitHub</a>
+  <a class="button" href="#get">Get Tasklark</a>
+</nav></header>
+<main id="main">
+<div class="wrap">
+  <div class="hero">
+    <h1>Tell your PC what to do.</h1>
+    <p class="lead">Tasklark is a small bird in the corner of your screen. Say what you want, and it does the clicking and typing for you.</p>
+    <div class="actions"><a class="button" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a><a href="#get">See how to install it</a></div>
+    <p class="small">Free and open source. For Windows 10 and 11.</p>
+  </div>
+  <div class="film">
+    <div class="player"><video id="film" controls playsinline preload="metadata" poster="media/tasklark.jpg" width="1920" height="1080" aria-label="Tasklark carries out four spoken requests on a Windows PC. The words are shown on the picture."><source src="media/tasklark.mp4" type="video/mp4"></video></div>
+    <ul class="lines" aria-label="Pick a sentence and see what happens">
+      <li><button type="button" data-at="0.4">“Open two tabs in Chrome, YouTube in the first and Instagram in the second.”</button></li>
+      <li><button type="button" data-at="13.7">“Open Notepad and type: send the invoice to Sam on Monday.”</button></li>
+      <li><button type="button" data-at="21.9">“Change Monday to Friday.”</button></li>
+      <li><button type="button" data-at="26.2">“Put Chrome on the left and Notepad on the right.”</button></li>
+    </ul>
+    <p class="small">Pick a sentence to see it happen. Filmed in one go on a normal Windows 11 PC, at real speed. The speaker is a computer voice.</p>
+  </div>
+</div>
+<div class="wrap article">
+  <nav class="toc" aria-label="On this page"><ul>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#say">What you can say</a></li>
+    <li><a href="#asks">It asks first</a></li>
+    <li><a href="#privacy">Privacy</a></li>
+    <li><a href="#speed">How well it works</a></li>
+    <li><a href="#limits">What it can’t do</a></li>
+    <li><a href="#get">Get Tasklark</a></li>
+    <li><a href="#signing">Code signing</a></li>
+    <li><a href="#maker">Who makes it</a></li>
+  </ul></nav>
+  <div>
+    <section id="how">
+      <p class="intro">You call it Taski. Say “Hey Taski, open Calculator” and the calculator opens. Go on with “twelve plus thirty”, and it works that out too. It uses the programs you already have, and you need no account.</p>
+      <figure><div class="player"><video controls muted playsinline preload="none" poster="media/calculator.jpg" width="1200" height="800" aria-label="Someone says: open Calculator, twelve plus thirty, times two, close it. The calculator shows 42, then 84, then closes."><source src="media/calculator.mp4" type="video/mp4"></video></div>
+      <figcaption>While it’s awake, you can leave out the name.</figcaption></figure>
+      <h2 style="margin-top:3.5rem">How it works</h2>
+      <p>Tasklark reads a window the way a screen reader does: it sees the names of the buttons, fields and links. It finds the one you mean, uses it, and looks at what changed before it goes on.</p>
+      <p>Your voice is turned into text on your PC, and a small language model on your PC helps with sentences that aren’t plain commands. You can also type: press <b>Ctrl + Alt + Space</b>, or click the bird.</p>
+      <p>Say “stop” and it stops.</p>
+    </section>
+    <section id="say">
+      <h2>What you can say</h2>
+      <p>Talk as you would to a person. Join steps with “and” or “then”.</p>
+      <dl class="say">
+        <div><dt>Open and search</dt><dd>“Search YouTube for lofi beats”</dd><dd>“Open Pinterest and search for wall art”</dd></div>
+        <div><dt>Write</dt><dd>“Open Notepad and type hello”</dd><dd>“Make the first line bold”</dd></div>
+        <div><dt>Mail and messages</dt><dd>“Reply saying I’ll be there at six”</dd><dd>“Tell Nadia that I am ten minutes late”</dd></div>
+        <div><dt>Files</dt><dd>“Open Documents and create a folder called Work”</dd><dd>“Sort the files by size and open the biggest one”</dd></div>
+        <div><dt>Your day</dt><dd>“Make a new event called dentist on 8 January at 3 pm and save it”</dd><dd>“Set a timer for 10 minutes”</dd></div>
+        <div><dt>Windows</dt><dd>“Turn on dark mode”</dd><dd>“Close all windows except Notepad”</dd></div>
+      </dl>
+      <p><a href="https://github.com/montbaga/tasklark#what-you-can-say">See all examples</a></p>
+      <p>English works best. German, Spanish, French, Italian, Dutch, Polish, Portuguese and Latvian work too. Hindi and 51 more languages are extra downloads, and <a href="https://github.com/montbaga/tasklark#languages">some of them are often misheard</a>.</p>
+    </section>
+    <section id="asks">
+      <h2>It asks before it matters</h2>
+      <p>Before Tasklark sends, deletes, buys or installs something, it asks. You answer “yes” or “no”. Passwords are always yours to fill in.</p>
+      <figure><img src="images/asks.png" width="1440" height="960" loading="lazy" alt="Someone says: Hey Taski, delete this email. The panel asks: Click Delete? This can lose something for good. Below are the buttons Yes and No."></figure>
+      <p>This catches a lot, but not everything. A button can do more than its label says, so stay near when the work matters.</p>
+    </section>
+    <section id="privacy">
+      <h2>What you say stays on your PC</h2>
+      <p>Tasklark sends no usage data, and nothing goes to its maker. There is no account. It goes online only for these:</p>
+      <div class="stack"><table>
+<thead><tr><th scope="col">When</th><th scope="col">Who gets what</th><th scope="col">How to prevent it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Once a day, and when you ask for an update</th><td data-label="Who gets what">GitHub is asked for the number of the newest version. Like any website, it sees your internet address. Nothing about you or your PC is added.</td><td data-label="How to prevent it">Turn off <b>Settings &gt; General &gt; Look for a new version once a day</b></td></tr>
+<tr><th scope="row">You press Download or Update</th><td data-label="Who gets what">GitHub or Hugging Face sends the file, and sees your internet address.</td><td data-label="How to prevent it">Don’t press it</td></tr>
+<tr><th scope="row">You ask for a website, a search, the weather or the news</th><td data-label="Who gets what">Your own browser opens the page. A search has your words in it.</td><td data-label="How to prevent it">Don’t ask for it</td></tr>
+<tr><th scope="row">You hand over a big job</th><td data-label="Who gets what">Anthropic gets your request and what the windows it works in show, through your own Claude account.</td><td data-label="How to prevent it">Choose <b>Settings &gt; Big jobs &gt; Never: all stays on this PC</b></td></tr>
+<tr><th scope="row">You connect a coding agent</th><td data-label="Who gets what">The company that runs the agent gets what the agent reads. You let it into each app.</td><td data-label="How to prevent it">Off unless you turn it on</td></tr>
+</tbody></table></div>
+      <p><a href="privacy.html">Read the full privacy policy</a></p>
+    </section>
+    <section id="speed">
+      <h2>How well it works</h2>
+      <p>Measured on a laptop with a Core i7-1355U, Iris Xe graphics and 16 GB of memory.</p>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">What was tried</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+        <tr><td>From the end of your sentence to the written words</td><td>About 0.3 seconds</td></tr>
+        <tr><td>55 everyday requests, first step right</td><td>50 at the first try, 54 after fixes</td></tr>
+        <tr><td>78 whole jobs, from the first word to the last</td><td>43 at the first try, 77 after fixes</td></tr>
+        </tbody></table></div>
+      <p>The requests and jobs were tried on made-up windows, with computer voices. Real rooms and real programs are harder. <a href="https://github.com/montbaga/tasklark#how-well-it-works">See all measurements and repeat them</a>.</p>
+    </section>
+    <section id="limits">
+      <h2>What it can’t do</h2>
+      <ul class="plain">
+        <li>It can mishear you, above all in a noisy room.</li>
+        <li>Programs that run as administrator are closed to it.</li>
+        <li>Some programs tell Windows little about their buttons. There it is less exact.</li>
+        <li>Long jobs are too much for the model on your PC. If you allow it, those go to Claude, through your own account. Say “big job” first.</li>
+      </ul>
+    </section>
+    <section id="get">
+      <h2>Get Tasklark</h2>
+      <div class="scroll"><table><tbody>
+        <tr><th scope="row">Windows</th><td>Windows 11, or 64-bit Windows 10 (version 2004 or later)</td></tr>
+        <tr><th scope="row">Memory</th><td>16 GB</td></tr>
+        <tr><th scope="row">Free disk space</th><td>4 GB</td></tr>
+        <tr><th scope="row">Downloads</th><td>0.1 GB for Tasklark, then 2.65 GB for the language model and 0.67 GB for speech</td></tr>
+      </tbody></table></div>
+      <ol>
+        <li>Download <a href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Tasklark-Setup.exe</a> and open it.</li>
+        <li>Windows may warn you, because the program <a href="#signing">isn’t signed yet</a>. Press <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>On the welcome page, press <b>Download</b> twice: for the model and for speech.</li>
+        <li>Tick <b>Listen for “Hey Taski”</b> and press <b>Start</b>.</li>
+        <li>Say “Hey Taski, open Calculator”.</li>
+      </ol>
+      <div class="actions" style="justify-content:flex-start"><a class="button" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a><a href="https://github.com/montbaga/tasklark/releases">See all versions</a></div>
+      <p>It installs for you only, without administrator rights, and starts with Windows. You can turn that off. To remove it, open <b>Settings &gt; Apps &gt; Installed apps</b> in Windows.</p>
+    </section>
+    <section id="signing">
+      <h2>Code signing</h2>
+      <p>Tasklark isn’t signed yet, which is why Windows warns you. I’m applying to <a href="https://signpath.org">SignPath Foundation</a>, which signs open source programs for free.</p>
+      <p>Until then you can check a download yourself: the <a href="https://github.com/montbaga/tasklark/releases/latest">releases page</a> shows the SHA-256 fingerprint of each file.</p>
+      <p><a href="code-signing.html">Read the code signing policy</a></p>
+    </section>
+    <section id="maker">
+      <h2>Who makes it</h2>
+      <p>Monty Bagati owns and makes Tasklark. Questions and ideas are welcome.</p>
+      <div class="actions" style="justify-content:flex-start"><a class="button" href="https://www.linkedin.com/in/monty-bagati-90454626/">Connect on LinkedIn</a><a href="mailto:bagati.monty@gmail.com?subject=Tasklark">Send an email</a><a href="https://github.com/montbaga">See my GitHub</a></div>
+      <p>If Tasklark is useful to you, you can <a href="https://github.com/sponsors/montbaga">sponsor it</a> or <a href="https://github.com/montbaga/tasklark">give it a star</a>.</p>
+    </section>
+  </div>
+</div>
+<div class="end">
+  <img src="logo.svg" width="88" height="88" alt="">
+  <h2>“Hey Taski, open Calculator.”</h2>
+  <div class="actions"><a class="button" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a></div>
+</div>
+</main>
+<footer><div class="wrap">
+  <p>© 2026 Monty Bagati. MIT license.</p>
+  <a href="privacy.html">Privacy policy</a>
+  <a href="code-signing.html">Code signing policy</a>
+  <a href="https://github.com/montbaga/tasklark">Source code</a>
+  <a href="https://github.com/montbaga/tasklark/issues">Report a problem</a>
+  <a href="mailto:bagati.monty@gmail.com?subject=Tasklark">Email</a>
+  <a href="https://www.linkedin.com/in/monty-bagati-90454626/">LinkedIn</a>
+</div></footer>
+<script>
+for (const box of document.querySelectorAll('.player')) {
+  const video = box.querySelector('video'), play = document.createElement('button');
+  play.type = 'button'; play.className = 'play'; play.textContent = 'Play';
+  play.setAttribute('aria-label', video.id ? 'Play the film' : 'Play the calculator film');
+  video.controls = false;
+  play.addEventListener('click', () => { video.play(); video.focus(); });
+  video.addEventListener('play', () => { video.controls = true; play.remove(); });
+  box.append(play);
+}
+const film = document.getElementById('film'), lines = [...document.querySelectorAll('.lines button')];
+for (const line of lines) line.addEventListener('click', () => {
+  film.currentTime = +line.dataset.at;
+  film.play().catch(() => {});
+  film.scrollIntoView({ block: 'nearest' });
+});
+film.addEventListener('timeupdate', () => {
+  const now = lines.findLast(l => film.currentTime >= +l.dataset.at - 0.1);
+  for (const line of lines) line.setAttribute('aria-current', line === now);
+});
+const links = new Map([...document.querySelectorAll('.toc a')].map(a => [a.hash.slice(1), a]));
+const watcher = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) {
+    for (const a of links.values()) a.removeAttribute('aria-current');
+    links.get(e.target.id)?.setAttribute('aria-current', 'location');
+  }
+}, { rootMargin: '-20% 0px -70% 0px' });
+for (const id of links.keys()) watcher.observe(document.getElementById(id));
+</script>
+</body>
+</html>

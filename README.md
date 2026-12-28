@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/montbaga/tasklark/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://montbaga.github.io/tasklark/">Website</a> &nbsp;·&nbsp;
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="#what-you-can-say">What you can say</a> &nbsp;·&nbsp;
   <a href="#settings">Settings</a> &nbsp;·&nbsp;
@@ -251,7 +252,7 @@ These rules catch a lot, but not everything. A button can do more than its label
 
 Your voice is turned into text on your PC and then forgotten. The history of what Tasklark did stays on the PC too. It notes that something was typed, but not what. Your own words are kept only if you turn on **Settings > History > Keep what I asked for too**.
 
-Tasklark sends no usage data, and nothing goes to its maker. It goes online only for these:
+Tasklark sends no usage data, and nothing goes to its maker. The full text is the [privacy policy](https://montbaga.github.io/tasklark/privacy.html). It goes online only for these:
 
 | When | Who gets what | How to avoid it |
 | --- | --- | --- |
@@ -558,7 +559,9 @@ Tasklark isn't signed yet. That's why Windows warns you when you install it. I'm
 - **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). Nothing is built on a private PC.
 - **What gets signed:** only Tasklark's own programs. Other people's parts stay as they are.
 - **Who does what:** [Monty Bagati](https://github.com/montbaga) writes the code, reviews what others send in, and approves each release by hand.
-- **Privacy:** see [what goes online, and when](#privacy).
+- **Privacy:** see the [privacy policy](https://montbaga.github.io/tasklark/privacy.html).
+
+The same policy, with what Tasklark changes on your PC, is [on the website](https://montbaga.github.io/tasklark/code-signing.html).
 
 ## Help
 
