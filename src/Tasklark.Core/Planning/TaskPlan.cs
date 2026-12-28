@@ -71,6 +71,8 @@ public sealed class Recall(Settings? settings = null)
     /// <summary>The names of the two pages that were opened last: "close both" is about them, for some minutes.</summary>
     public (string First, string Second)? Pair => _went.Where(w => DateTime.Now - w.At < TimeSpan.FromMinutes(5)).Select(w => Urls.NameFor(w.Url)).Distinct().Take(2).ToList() is [var last, var before] ? (before, last) : null;
     private readonly List<(string Url, DateTime At)> _went = [];
+    /// <summary>Whether a page of this site was opened in the last half hour.</summary>
+    public bool WasAt(string start) => _went.Any(w => w.Url.StartsWith(start, StringComparison.OrdinalIgnoreCase) && DateTime.Now - w.At < TimeSpan.FromMinutes(30));
     public void Went(string url)
     {
         _went.Insert(0, (url, DateTime.Now));
@@ -498,7 +500,7 @@ public sealed class TaskPlan
                 _jobs[n] = _now = job = Job.Read(priced.Clause);
                 _note = $"{(screen.Partial ? "Of those I can see" : "Of these")} it is {Text.OneLine(priced.Name, 60)}, {priced.Price}.";
             }
-            var move = IsCalculator(screen) && Arithmetic.Next(job.Clause) is { } more ? GoOn(job, more, screen) : OfField(job, screen) is { } own ? own : job.IsOver ? null : job.Kind switch
+            var move = IsCalculator(screen) && Arithmetic.Next(job.Clause) is { } more ? GoOn(job, more, screen) : NewMailIn(job, screen) is { } mail ? mail : OfField(job, screen) is { } own ? own : job.IsOver ? null : job.Kind switch
             {
                 JobKind.Command => await AtOnceAsync(job, screen, ct),
                 JobKind.Question => await AnswerAsync(job, screen, ct),
@@ -523,6 +525,40 @@ public sealed class TaskPlan
     }
 
     private static Move.Do Do(Step step) => new(step);
+
+    // A new mail --------------------------------------------------------------------------
+
+    private static readonly HashSet<string> Composes = ["compose", "new mail", "new email", "new e mail", "new message", "write", "write mail", "compose mail", "compose email"];
+
+    /// <summary>
+    /// "Compose a message": where the mail is in front, its button; else straight to an empty mail in Gmail for somebody who was there
+    /// lately or says so, and in the mail app of this PC for others. A chat app has messages too, but nobody composes one there.
+    /// </summary>
+    private Move? NewMailIn(Job job, ScreenState screen)
+    {
+        if (job.NewMail is not { } mail || job.Command is not null || job.Clicks > 0 || job.Steps.Any(s => s is Step.OpenUrl)) return null;
+        const string gmail = "https://mail.google.com";
+        var isAtGmail = _isBrowser && (AddressOf(screen) is { } at ? at.Host == "mail.google.com" : Text.HasPhrase(screen.Window.Title, "gmail"));
+        var isPlace = mail.Place switch { "gmail" => isAtGmail, "outlook" => Text.HasPhrase($"{screen.Window.AppName} {screen.Window.Title}", "outlook"), _ => isAtGmail || Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Name == "mail" && IsInFront(t, screen)) };
+        if (isPlace && mail.To is null)
+        {
+            if (screen.Controls.Where(c => c.Enabled && (c.InPage || !_isBrowser) && c.Role is "button" or "link" or "menu item" or "split button" && Composes.Contains(Text.Normalized(c.Label))).MinBy(c => (c.Bounds.Y, c.Bounds.X)) is { } button) return Last(Click(button, job));
+            // Gmail that is still loading: its page for a new mail comes sooner than the button.
+            if (isAtGmail) return Last(Page(mail.AtGmail, null, screen, _recall.Page is { } last && last.Url.StartsWith(gmail, StringComparison.OrdinalIgnoreCase)));
+            return null;
+        }
+        // With a mail in front, its own fields take the address.
+        if (isPlace || mail.Place is null && !mail.IsSure && IsChatApp(screen.Window)) return null;
+        var usesGmail = mail.Place == "gmail" || mail.Place is null && (_recall.WasAt(gmail) || _desktop.Windows().Any(w => _keymap.IsBrowser(w.Exe) && Text.HasPhrase(w.Title, "gmail")));
+        if (usesGmail) return Last(Page(mail.AtGmail, null, screen));
+        if (!mail.IsSure || mail.Place is null && IsChatApp(screen.Window)) return null;
+        var topic = Lexicon.All.SelectMany(l => l.Topics).First(t => t.Name == "mail");
+        if (mail.To is null && job.Steps.Count == 0 && topic.Apps.Where(a => a[0] != '*').Select(_apps.Named).FirstOrDefault(a => a is not null) is { } app) return Do(new Step.OpenApp(app));
+        return job.Steps.Count == 0 ? Last(Page(mail.AtGmail, null, screen)) : null;
+
+        // With the empty mail there, all is done that was asked for.
+        Move Last(Move move) { job.IsOver = true; return move; }
+    }
 
     // Commands ----------------------------------------------------------------------------
 

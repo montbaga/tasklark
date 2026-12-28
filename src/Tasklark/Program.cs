@@ -22,6 +22,11 @@ public static class Program
         if (args.Contains("--uninstall")) return Install.Remove();
         // Started from the folder of the zip or by the setup: it moves home, and that one runs.
         if (Install.FromElsewhere(args) is { } done) return done;
+#if DEBUG
+        // Said to a build that is being tried out, "open Tasklark" starts the installed one, and that one must not take this place for its own.
+        _ = (Install.Home, Install.Mark);
+        Environment.SetEnvironmentVariable("TASKLARK_INSTALL", null);
+#endif
 
         using var one = new Mutex(true, Running, out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, Show);

@@ -35,6 +35,8 @@ public sealed class Job
     public string? About { get; private init; }
     /// <summary>"Message Alex": whose chat to open.</summary>
     public string? Chat { get; private init; }
+    /// <summary>"Compose a message": an empty mail.</summary>
+    public NewMail? NewMail { get; private set; }
     /// <summary>"On read the docs": where on the web to search.</summary>
     public string? Site { get; private init; }
     /// <summary>It names words to type but not clearly which: the model is asked for them once.</summary>
@@ -87,6 +89,7 @@ public sealed class Job
         // "Send Anna an email about lunch" is an email to Anna.
         clause = MailsOne.Replace(clause, "${verb} ${what} to ${who}");
         var job = OfWords(clause);
+        job.NewMail = NewMail.In(clause);
         if (job.Kind is JobKind.Act or JobKind.Write) (job.Named, job.Clears) = (FieldWords.Named(clause), FieldWords.Clear(clause));
         return job;
     }
