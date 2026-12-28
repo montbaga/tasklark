@@ -1408,6 +1408,7 @@ public sealed class TaskPlan
         if (FileWords.Order(job.Clause) is not null && !HasOwnFolder.IsMatch(job.Clause) && !screen.Items.Any(i => OwnOrder.IsMatch(i.Label))) return ToFolder(job);
         if (OfASearch(job, screen) is { } found) return found;
         if (job.IsOver) return null;
+        if (job.Clicks == 0 && Lexicon.IsReaching(job.Verb) && InSight.ChannelIn(usable, job.Clause) is { } channel) return Click(channel, job);
         if (job.Chat is { } who && job.Clicks == 0 && matcher.Called(job.Clause).Count == 0) return await ChatAsync(job, who, usable, screen);
         if (BySaying(job, matcher, screen) is { } said) return said;
         if (job.IsOver) return null;
@@ -1457,7 +1458,7 @@ public sealed class TaskPlan
                 return Do(new Step.Click(one)) with { P = pick.P };
             }
             // "Make it louder" may well be Sound. But "click the rocket" gives a name, and a control without a word of it is a guess.
-            var isGuess = !isNear && (name is not null || JustClick.Contains(job.Verb));
+            var isGuess = !isNear && (name is not null || JustClick.Contains(job.Verb) || InSight.NamesAChannel(job.Clause));
             // "Cricket score" says of nothing in the window what to do with it.
             if (!isNear && !isOther && !Lexicon.IsVerb(job.Verb) && WebWords.Sought(job.Clause) is not null) isGuess = true;
             maybe = Click(one, job, isOther || isGuess ? Math.Min(pick.P, Sure - 0.01) : pick.P);

@@ -18,7 +18,7 @@ public sealed class InSightTests
 
     private static readonly TextLine[] Server =
     [
-        Line("Study Group", 90, 10), Line("# general", 100, 60), Line("# memes", 100, 90), Line("O news 3", 100, 120), Line("Lounge", 100, 150),
+        Line("#", 60, 60), Line("+", 60, 90), Line("Study Group", 90, 10), Line("# general", 100, 60), Line("# memes", 100, 90), Line("O news 3", 100, 120), Line("Lounge", 100, 150),
         Line("alexmatei MBE", 100, 200), Line("ALEX323jh RoE", 100, 230), Line("Maria", 100, 260),
         Line("memes", 400, 10), Line("Maria Today at 14:05", 400, 60), Line("did you see the memes from yesterday", 400, 80), Line("Maria", 400, 120),
     ];
@@ -57,6 +57,16 @@ public sealed class InSightTests
         rig.Model.IsMissing = true;
         Assert.Equal(OutcomeKind.Done, (await rig.Run("open memes")).Kind);
         Assert.True((await rig.Run("open the birthday channel")).CanPassOn);
+    }
+
+    [Fact]
+    public async Task AChannelThatIsNotThereIsNotGuessed()
+    {
+        var rig = new Rig(new SimWindow("Chatter", "chatter.exe", "Chatter").Add("button", "Threads", with: e => e with { InPage = true }).Add("link", "news", with: e => e with { InPage = true }));
+        rig.Session.HasHelp = () => true;
+        rig.Model.Picks["open the birthday channel"] = ("Threads", 0.97);
+        Assert.True((await rig.Run("open the birthday channel")).CanPassOn);
+        Assert.Empty(rig.Desktop.Steps);
     }
 
     [Fact]
@@ -105,6 +115,34 @@ public sealed class InSightTests
     [InlineData("look for the tracking number in my chats", "the tracking number")]
     [InlineData("search for rice in a pan", "rice in a pan")]
     public void WhereItIsLookedForIsNotTyped(string said, string words) => Assert.Equal(words, Job.Read(said).Words);
+
+    /// <summary>As Slack has it: a row with the bare name, and buttons about the channel that is open.</summary>
+    [Theory]
+    [InlineData("go to the project news channel")]
+    [InlineData("open the channel project news")]
+    [InlineData("open project news")]
+    public async Task TheRowGoesBeforeTheButtonsAboutIt(string request)
+    {
+        var rig = new Rig(new SimWindow("Slack", "slack.exe", "project-news (Channel) - Slack")
+            .Add("button", "Channel details for #project-news", with: e => e with { InPage = true }, x: 500).Add("button", "Star channel", with: e => e with { InPage = true }, x: 480)
+            .Add("link", "project-news", with: e => e with { InPage = true }).Add("tree item", "Channels", with: e => e with { InPage = true }).Add("edit", "Message to project-news", with: e => e with { InPage = true }, x: 500));
+        await rig.Run(request);
+        Assert.Equal("project-news", Assert.IsType<Step.Click>(Assert.Single(rig.Desktop.Steps)).Element.Label);
+    }
+
+    [Fact]
+    public void ARowWithoutANameIsCalledByTheTextInIt()
+    {
+        // As in Slack: a row, in it something to press of the same size, and in that the name.
+        Element Row(string role, int y, int height = 28) => new(role, "?") { Bounds = new Box(130, y, 220, height) };
+        Element Said(string text, int y) => new("text", text) { Bounds = new Box(160, y + 4, 60, 18) };
+        var rows = Rows.Named(
+            [(3, Row("tree item", 100), false), (3, Row("button", 100), true), (4, Row("list item", 140), false), (5, Row("button", 180), true), (6, Row("button", 220, 400), true), (7, Row("button", 260), true)],
+            [Said("news", 100), Said("Maria Lopez", 140), Said("big card", 300), Said("Threads", 260)],
+            [new("tree item", "Threads") { Bounds = new Box(125, 258, 240, 32) }]).ToList();
+        Assert.Equal([("link", "news"), ("list item", "Maria Lopez")], rows.Select(r => (r.Row.Role, r.Row.Label)));
+        Assert.Equal([3, 4], rows.Select(r => r.At));
+    }
 
     /// <summary>As the real Discord names its things.</summary>
     [Theory]

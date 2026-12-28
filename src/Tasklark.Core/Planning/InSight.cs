@@ -40,6 +40,8 @@ public static class InSight
         if (name.Length >= 6 && Text.Distance(seen, name) == 1 && Text.SameDigits(seen, name)) return 4;
         if (!freely) return 0;
         var words = Text.Words(line);
+        // Only signs, such as a "#" by itself.
+        if (words.Count == 0) return 0;
         var bare = words.ToList();
         // What a sign or a small picture was taken for, and the number of new messages.
         while (bare.Count > 1 && bare[0].Length == 1 && !name.StartsWith(bare[0] + " ", StringComparison.Ordinal)) bare.RemoveAt(0);
@@ -75,6 +77,19 @@ public static class InSight
         var wanted = Text.Normalized(name);
         return elements.Where(e => e is { Enabled: true, InPage: true } && e.Role is "link" or "tree item" or "list item" && OfKind.Match(Ahead.Replace(e.Label, "")) is { Success: true } is_
             && Text.Normalized(is_.Groups["name"].Value) == wanted && !is_.Groups["kind"].Value.Contains("voice", StringComparison.OrdinalIgnoreCase)).MinBy(e => e.Bounds.X);
+    }
+
+    private static readonly Regex Channel = new(@"^(?:(?:text )?channel (?:called |named )?(?<name>.+)|(?<name>.+?)(?: text)? channel)$", RegexOptions.CultureInvariant);
+
+    /// <summary>"The birthday channel" has a name, and what has none of it is another one.</summary>
+    public static bool NamesAChannel(string clause) => Channel.IsMatch(Wanted.Of(clause).Name);
+
+    /// <summary>"Go to the project news channel": the entry of that name, and not the buttons for "channel details" beside it.</summary>
+    public static Element? ChannelIn(IEnumerable<Element> elements, string clause)
+    {
+        if (Channel.Match(Wanted.Of(clause).Name) is not { Success: true } said || said.Groups["name"].Value is var name && name.EndsWith(" voice", StringComparison.Ordinal)) return null;
+        var all = elements.ToList();
+        return Room(all, name) ?? all.Where(e => e is { Enabled: true, InPage: true } && e.Role is "link" or "tree item" or "list item" && Text.Normalized(Ahead.Replace(e.Label, "")) == name).MinBy(e => e.Bounds.X);
     }
 
     // People ------------------------------------------------------------------------------------

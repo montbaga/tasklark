@@ -29,8 +29,8 @@ public sealed class ScreenReader
     };
 
     private readonly CUIAutomation8 _automation = new();
-    private readonly IUIAutomationCacheRequest _cache, _kinds;
-    private readonly IUIAutomationCondition _shown, _any;
+    private readonly IUIAutomationCacheRequest _cache, _kinds, _raw;
+    private readonly IUIAutomationCondition _shown, _any, _aside;
 
     public ScreenReader()
     {
@@ -54,6 +54,12 @@ public sealed class ScreenReader
         _shown = _automation.CreateAndCondition(
             _automation.CreatePropertyCondition(Prop.IsControlElement, true),
             _automation.CreatePropertyCondition(Prop.IsOffscreen, false));
+        _raw = _cache.Clone();
+        _raw.TreeFilter = _automation.RawViewCondition;
+        // Texts that an app calls a mere part of something else.
+        _aside = _automation.CreateAndCondition(
+            _automation.CreateAndCondition(_automation.CreatePropertyCondition(Prop.IsControlElement, false), _automation.CreatePropertyCondition(Prop.IsOffscreen, false)),
+            _automation.CreatePropertyCondition(Prop.ControlType, 50020));
     }
 
     public ScreenState Read(WindowInfo window)
@@ -155,6 +161,9 @@ public sealed class ScreenReader
         var bounds = Native.BoundsOf(handle);
         var page = default(Box);
         var partial = false;
+        var isBrowser = Urls.BrowserOf(window.Exe) is not null;
+        List<(int At, Element Row, bool IsPressed)> nameless = [];
+        List<Element> texts = [];
         foreach (var (part, i) in found.SelectMany(f => Enumerable.Range(0, f.Length).Select(i => (f, i))))
         {
             if (items.Count >= MaxItems) return true;
@@ -170,8 +179,25 @@ public sealed class ScreenReader
                 above |= at > 0.5;
             }
             if (box.Intersect(bounds).IsEmpty) continue;
-            if (ToElement(element, type, box, page) is { } item) items.Add(item);
+            if (ToElement(element, type, box, page) is { } item)
+            {
+                items.Add(item);
+                if (type == 50020) texts.Add(item);
+            }
+            else if (!isBrowser && (type is 50007 or 50024 or 50029 || Is(element, Prop.IsInvokeAvailable)) && ToElement(element, type, box, page, "?") is { } row)
+                nameless.Add((items.Count, row, Is(element, Prop.IsInvokeAvailable)));
         }
+        if (Rows.LackText(nameless, texts))
+        {
+            try
+            {
+                foreach (var part in Under(_automation.ElementFromHandle(handle), handle, _aside, _raw))
+                    for (var i = 0; i < Math.Min(part.Length, MaxItems); i++)
+                        if (part.GetElement(i) is var text && ToElement(text, 50020, ToBox(text.CachedBoundingRectangle), page) is { } said) texts.Add(said);
+            }
+            catch (COMException) { }
+        }
+        foreach (var (at, row) in Rows.Named(nameless, texts, items).ToList().AsEnumerable().Reverse()) items.Insert(at, row);
         return partial;
     }
 
@@ -179,15 +205,16 @@ public sealed class ScreenReader
     /// All that is in a window. A browser that was covered by another window tells of the pages of its hidden tabs too,
     /// all of them over its tab bar. Those hang at the window itself, and the page that shows is within the browser's own frame.
     /// </summary>
-    private List<IUIAutomationElementArray> Under(IUIAutomationElement root, nint handle, IUIAutomationCondition which)
+    private List<IUIAutomationElementArray> Under(IUIAutomationElement root, nint handle, IUIAutomationCondition which, IUIAutomationCacheRequest? cache = null)
     {
+        cache ??= _cache;
         if (Native.ClassOf(handle) == "Chrome_WidgetWin_1" && root.FindAllBuildCache(TreeScope.TreeScope_Children, _any, _kinds) is { } parts)
         {
             var all = Enumerable.Range(0, parts.Length).Select(parts.GetElement).ToList();
             if (all.Any(IsPage) && all.Any(p => p.CachedClassName == "BrowserRootView"))
-                return [.. all.Where(p => !IsPage(p)).Select(p => p.FindAllBuildCache(TreeScope.TreeScope_Subtree, which, _cache)).Where(f => f is not null)];
+                return [.. all.Where(p => !IsPage(p)).Select(p => p.FindAllBuildCache(TreeScope.TreeScope_Subtree, which, cache)).Where(f => f is not null)];
         }
-        return root.FindAllBuildCache(TreeScope.TreeScope_Descendants, which, _cache) is { } found ? [found] : [];
+        return root.FindAllBuildCache(TreeScope.TreeScope_Descendants, which, cache) is { } found ? [found] : [];
 
         static bool IsPage(IUIAutomationElement part) => part.CachedControlType == 50030;
     }
@@ -200,7 +227,7 @@ public sealed class ScreenReader
     private static bool Is(IUIAutomationElement e, int property) => e.GetCachedPropertyValue(property) is true;
     private static double Number(IUIAutomationElement e, int property) => e.GetCachedPropertyValue(property) is double d ? d : -1;
 
-    private static Element? ToElement(IUIAutomationElement e, int type, Box box, Box page)
+    private static Element? ToElement(IUIAutomationElement e, int type, Box box, Box page, string? called = null)
     {
         var invokes = Is(e, Prop.IsInvokeAvailable);
         if (!Roles.TryGetValue(type, out var role))
@@ -209,7 +236,7 @@ public sealed class ScreenReader
             if (!invokes && !Is(e, Prop.IsToggleAvailable) && !Is(e, Prop.IsSelectionItemAvailable)) return null;
             role = Is(e, Prop.IsSelectionItemAvailable) ? "list item" : "button";
         }
-        var name = (e.CachedName ?? "").Trim();
+        var name = called ?? (e.CachedName ?? "").Trim();
         var password = Is(e, Prop.IsPassword);
         var readOnly = !Is(e, Prop.IsValueAvailable) || Is(e, Prop.ValueIsReadOnly);
         // Rich editors have no Value pattern but take the keyboard.
