@@ -8,6 +8,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
+    <Compile Include="..\..\src\Tasklark.Setup\Payload.cs" Link="Payload.cs" />
     <ProjectReference Include="..\..\src\Tasklark.Core\Tasklark.Core.csproj" />
     <ProjectReference Include="..\Tasklark.Fixture\Tasklark.Fixture.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

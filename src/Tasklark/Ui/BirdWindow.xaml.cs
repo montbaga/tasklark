@@ -68,6 +68,9 @@ public partial class BirdWindow : Window
 
     public void Flutter() => Lark.Flutter();
 
+    /// <summary>There is a new version.</summary>
+    public bool HasNews { set => News.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+
     private void Grow(double to)
     {
         var how = new DoubleAnimation(to, TimeSpan.FromMilliseconds(Growing.Moves ? 160 : 0)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };

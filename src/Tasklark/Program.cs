@@ -7,7 +7,7 @@ namespace Tasklark.App;
 
 public static class Program
 {
-    private const string Running = @"Local\Tasklark.Running", Show = @"Local\Tasklark.Show";
+    private static readonly string Running = @"Local\Tasklark.Running" + Install.Mark, Show = @"Local\Tasklark.Show" + Install.Mark;
 
     [STAThread]
     public static int Main(string[] args)
@@ -45,7 +45,7 @@ public static class Program
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Install.Quit);
         quit.Reset();
         var quitting = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke(() => app.Shutdown()), null, Timeout.Infinite, true);
-        app.Startup += (_, _) => host.Start(quiet: args.Contains("--quiet"));
+        app.Startup += (_, _) => host.Start(quiet: args.Contains("--quiet"), isNew: args.Contains(Install.Updated) ? true : args.Contains(Install.NotUpdated) ? false : null);
         var code = app.Run();
         waiting.Unregister(null);
         quitting.Unregister(null);

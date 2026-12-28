@@ -325,7 +325,9 @@ public sealed class VoiceControl(Host host) : IDisposable
         _byVoice = true;
         if (rest is { Length: 0 }) { _calledAt = DateTime.Now; host.Warm(); host.Bar.Say("Yes?"); return; }
         var request = rest ?? text;
-        if (SpeechGate.IsFiller(request) || SpeechGate.IsStop(request)) return;
+        // Only a new version that is on its way could be meant.
+        if (SpeechGate.IsStop(request)) { host.Stop(); return; }
+        if (SpeechGate.IsFiller(request)) return;
         _calledAt = default;
         request = request.TrimEnd('.');
         if (Text.Normalized(request) is "what did you hear" or "what have you heard" or "what did i say") { host.Bar.Tell(Lately); return; }

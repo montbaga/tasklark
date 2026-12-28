@@ -82,6 +82,13 @@ public sealed class Settings
     public int HistoryDays { get; set; } = 30;
     public bool SetupDone { get; set; }
 
+    /// <summary>Asks GitHub once a day whether there is a new version. It is put in place only when the person says so.</summary>
+    public bool LookForUpdates { get; set; } = true;
+    /// <summary>When the answer was last that there is none.</summary>
+    public DateTime? LookedForUpdates { get; set; }
+    /// <summary>The new version that the person was told of.</summary>
+    public string ToldUpdate { get; set; } = "";
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     private static string DefaultPath => Path.Combine(Log.Folder, "settings.json");
     private string? _path;

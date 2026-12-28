@@ -50,6 +50,8 @@ public partial class BarWindow : Window
 
     public bool IsTyping { get; private set; }
     public bool IsAsking => _answer is not null;
+    /// <summary>Nobody types, and it says nothing that somebody may still be reading.</summary>
+    public bool IsQuiet => !IsTyping && !IsAsking && _word.Length == 0 && Card.Visibility != Visibility.Visible;
 
     public BarWindow(Host host)
     {
@@ -108,10 +110,19 @@ public partial class BarWindow : Window
     {
         _bird.Settle();
         Settle();
-        System.Windows.Automation.AutomationProperties.SetName(_bird.Button, "Tasklark");
-        ((FrameworkElement)_bird.Button).ToolTip = _host.Voice.IsListening ? $"Say \u201CHey {_host.Voice.Name.Name}\u201D, or click me." : $"Click me, or press {KeyCombo.Parse(_host.Settings.AskHotKey)?.Display}.";
+        ShowUpdate();
         Refresh();
         ShowModel();
+    }
+
+    /// <summary>A dot on the bird, and words for it, when there is a new version.</summary>
+    public void ShowUpdate()
+    {
+        var news = _host.Updater.Updates.New?.Name;
+        _bird.HasNews = news is not null;
+        System.Windows.Automation.AutomationProperties.SetName(_bird.Button, news is null ? "Tasklark" : $"Tasklark, version {news} is here");
+        ((FrameworkElement)_bird.Button).ToolTip = (_host.Voice.IsListening ? $"Say \u201CHey {_host.Voice.Name.Name}\u201D, or click me." : $"Click me, or press {KeyCombo.Parse(_host.Settings.AskHotKey)?.Display}.")
+            + (news is null ? "" : $"\nVersion {news} is here: right-click me to get it.");
     }
 
     /// <summary>The bird shows from now on.</summary>
@@ -555,6 +566,11 @@ public partial class BarWindow : Window
             var item = new MenuItem { Header = label, IsChecked = on == true };
             item.Click += (_, _) => act();
             menu.Items.Add(item);
+        }
+        if (_host.Updater.Updates.New is { } news)
+        {
+            Add($"Update to {news.Name}", () => _ = _host.Updater.UpdateAsync());
+            menu.Items.Add(new Separator());
         }
         Add("Type a request", _host.Ask);
         if (_host.Settings.VoiceOn) Add("Speak", _host.Voice.Toggle);
