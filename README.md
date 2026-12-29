@@ -109,6 +109,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six"<br>"find the mail about the invoice and flag it" |
 | Write to somebody | "tell Nadia that I am ten minutes late"<br>"send Stefan a message saying the numbers are ready" |
+| Find a chat | "message Alex"<br>"switch to the memes channel"<br>"type hello in the memes channel"<br>"search for Maria in the direct messages" |
 | Plan your day | "make a new event called dentist on 8 January at 3 pm and save it"<br>"add milk, bread and coffee to my list" |
 | Tidy up | "close all other tabs"<br>"close all windows except Notepad"<br>"open Chrome on the left and Notepad on the right" |
 | Change Windows | "turn on dark mode"<br>"it's too bright"<br>"Bluetooth off"<br>"empty the recycle bin" |
@@ -131,20 +132,21 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Rename, move and delete | "rename the folder Work to Office"<br>"move the garden plan and the old letter to the insurance folder"<br>"delete the folder Office" |
 | Work something out | "open calculator and work out 15 percent of 240" |
 | Shop | "put the most expensive kettle in my bag and show me the bag" |
-| Look through a folder | "sort by size"<br>"show the newest files first"<br>"large icons"<br>"go back" |
+| Look through a folder | "sort by size"<br>"show the newest files first"<br>"open Pictures in a new tab"<br>"go back" |
+| Read something long | "next page"<br>"go to page 5"<br>"go to line 10"<br>"scroll up a little" |
 | Save and note down | "save it as holiday plan in Documents"<br>"make a note: buy milk" |
 | Fill in a form | "set name to Ann and city to Riga"<br>"my email is ann at example dot com"<br>"that email is wrong, delete it" |
 | Change a text | "add a line that says dinner is included"<br>"delete the last sentence"<br>"delete what I typed" |
 | Read a page in your language | "translate this page to Hindi" |
-| Handle a video | "jump to 15 minutes and 15 seconds"<br>"full screen"<br>"turn the sound off" |
-| Move windows | "make the window bigger"<br>"maximize Chrome"<br>"show the desktop"<br>"undo that" |
+| Handle a video | "jump to 15 minutes and 15 seconds"<br>"play it at double speed"<br>"full screen"<br>"turn the sound off" |
+| Move windows | "make the window bigger"<br>"put them side by side"<br>"show the desktop"<br>"undo that" |
 | Press keys | "press tab five times"<br>"take a screenshot" |
 | See where to click | "show me seven, eight and equals" |
 | Ask in two steps | "show me the way from Paris to Lyon on Google Maps and tell me how long it takes"<br>"and by train?" |
 
 Tasklark knows [268 websites](src/Tasklark.Core/sites.json) by name. For any other name it opens a web search. A page opens in the browser you have open, or else in the one you used last, unless you name one. If you have an app of the same name, such as Spotify, that starts instead.
 
-Messages, mail, events and tasks go into the app or website that is open in front of you. Before anything is sent, Tasklark asks.
+Messages, mail, events and tasks go into the app or website that is open in front of you. Before anything is sent, Tasklark asks. "Message Alex" only opens the chat. If there are several people called Alex, it shows them to you: say the whole name.
 
 Deleted files go to the recycle bin.
 
@@ -268,7 +270,7 @@ If something you ask for looks too big, Tasklark offers to hand it over. **Yes**
 <summary><b>What the AI sees and what it may do</b></summary>
 <br>
 
-- It gets your request, the names of the open programs, and what the windows it works in show, as text or as a picture.
+- It gets your request, the names of the open programs, and what the windows it works in show, as text or as a picture. If the job is about the window in front ("sum up this page"), the text of that window goes along with your request, so that the AI can start at once.
 - All of that goes to the company that makes the AI, unless the AI runs on your PC.
 - It can use Tasklark's own steps, and some have a web search of their own. It has no command line and no direct way to your files. Password programs and terminals are closed to it.
 - You're asked before it works in a program, and before each step that sends, deletes, buys, starts a program or changes a Windows setting. Your voice or a real click counts as a yes. A click that another program sent doesn't.
@@ -302,7 +304,7 @@ Tasklark sends no usage data, and nothing goes to its maker. The full text is th
 | Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day** |
 | You press **Download** or update | GitHub or Hugging Face sends the file | Don't press it |
 | You ask for a website, a search, the weather or the news | Your browser opens the page. A search has your words in it | Don't ask for it |
-| You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request and what the windows it works in show. An AI on your PC sends nothing | **Settings > Big jobs > Never use it**, or an AI on your PC |
+| You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request, the text of the window in front if the job is about it, and what the windows it works in show. An AI on your PC sends nothing | **Settings > Big jobs > Never use it**, or an AI on your PC |
 | You connect an AI, or open its page in the settings | Its company gets your key and a short test, and is asked for the names of its models | Don't connect one |
 | [Another AI app](#let-other-ai-apps-use-tasklark-mcp) uses Tasklark | The company that runs it gets what it reads | Off unless you turn it on |
 
@@ -496,7 +498,7 @@ Tasklark has to be running. You let each agent into each app, and every risky st
 - Timers and reminders ring while Tasklark runs. One that came due while it was closed rings when it starts.
 - It can change the brightness of a laptop's own screen, but not of most screens with a cable.
 - Programs that run as administrator are closed to it. Windows lets it neither click nor type there.
-- Some programs tell Windows little about their buttons. There Tasklark reads the picture of the window and is less exact.
+- Some programs tell Windows little about their buttons. There Tasklark reads the words on the picture of the window, on your PC. It is less exact, and it can't find a button that has only a symbol.
 
 ## How well it works
 

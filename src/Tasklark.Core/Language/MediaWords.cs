@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Tasklark;
 
-public enum MediaAct { Play, Pause, Next, Previous, To, By, Mute, Unmute, Volume, Louder, FullScreen, LeaveFullScreen }
+public enum MediaAct { Play, Pause, Next, Previous, To, By, Mute, Unmute, Volume, Louder, Faster, Speed, FullScreen, LeaveFullScreen }
 
 /// <summary>What people say to a player: "pause", "jump to one minute thirty", "a bit louder".</summary>
 public static class MediaWords
@@ -24,7 +24,7 @@ public static class MediaWords
         ($"(?:play |skip to |go to |change to |switch to |put on )?(?:the |a )?(?:next|another|different|other|new) {Kind}|(?:skip|change) {Kind}|(?:skip|change)(?: this| the| that| my) {Kind}|play (?:the )?next(?: one)?|play (?:another|a different) one|play something else", MediaAct.Next, 0),
         ($"(?:play |go (?:back )?to |back to )?(?:the )?(?:previous|last) {Kind}|play the (?:previous one|one before)", MediaAct.Previous, 0),
         ($"(?:(?:jump|go|skip|seek|start|play)(?: back)? (?:to|from) the (?:start|beginning) of {Thing}|(?:restart|rewind) {Thing}|(?:start|play) {It} (?:from the (?:start|beginning)|over))", MediaAct.To, 0),
-        ("rewind(?: a (?:bit|little))?", MediaAct.By, -10), ("fast forward(?: a (?:bit|little))?", MediaAct.By, 10),
+        ("(?:rewind|(?:skip|jump) back(?:wards?)?)(?: a (?:bit|little))?", MediaAct.By, -10), ("(?:fast forward|(?:skip|jump) (?:ahead|forwards?))(?: a (?:bit|little))?", MediaAct.By, 10),
         ($"(?:mute|silence)(?: (?:{It}|(?:the )?(?:sound|volume|audio|tab|computer|pc|speakers?)|everything))?|(?:turn|switch) (?:the )?(?:sound|audio) off|(?:turn|switch) off the (?:sound|audio)", MediaAct.Mute, 0),
         ($"unmute(?: (?:{It}|(?:the )?(?:sound|volume|audio|tab|computer|pc|speakers?)|everything))?|(?:turn|switch) (?:the )?(?:sound|audio) (?:back )?on|(?:turn|switch) (?:back )?on the (?:sound|audio)", MediaAct.Unmute, 0),
         ($"(?:(?:go|enter|make|put|show|watch|switch|open)(?: {It})?(?: in| to| into| on)?(?: the)? )?full ?screen(?: mode)?", MediaAct.FullScreen, 0),

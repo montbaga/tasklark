@@ -21,17 +21,25 @@
       "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0", "new_line": "shift+enter"
     },
     "chats": { "new_line": "shift+enter" },
+    "discord": { "next_channel": "alt+down", "prev_channel": "alt+up", "next_unread": "alt+shift+down", "next_server": "ctrl+alt+down", "prev_server": "ctrl+alt+up", "new_message": "ctrl+k", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" },
+    "teams": { "new_message": "ctrl+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" },
+    "ms-teams": { "new_message": "ctrl+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" },
+    "whatsapp": { "new_message": "ctrl+n" },
+    "whatsapp.root": { "new_message": "ctrl+n" },
+    "outlook": { "new_message": "ctrl+n" },
+    "olk": { "new_message": "ctrl+n" },
     "mails": { "bold": "ctrl+b", "italic": "ctrl+i", "underline": "ctrl+u" },
     "office": {
       "new_window": "ctrl+n", "new_file": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "f12",
       "bold": "ctrl+b", "italic": "ctrl+i", "underline": "ctrl+u"
     },
-    "documents": { "new_page": "ctrl+enter" },
+    "documents": { "new_page": "ctrl+enter", "go_to_page": "ctrl+g" },
     "sheets": { "new_sheet": "shift+f11" },
     "slides": { "new_slide": "ctrl+m", "slideshow": "f5" },
     "editors": {
       "next_tab": "ctrl+pagedown", "prev_tab": "ctrl+pageup", "new_file": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "ctrl+shift+s", "close_tab": "ctrl+w",
-      "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
+      "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0",
+      "go_to_line": "ctrl+g", "comment": "ctrl+/", "terminal": "ctrl+`"
     },
     "explorer": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+t", "close_tab": "ctrl+w",
@@ -42,7 +50,8 @@
     "notepad": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+n", "close_tab": "ctrl+w",
       "new_file": "ctrl+n", "new_note": "ctrl+n", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "ctrl+shift+s",
-      "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
+      "new_window": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0",
+      "go_to_line": "ctrl+g"
     },
     "windowsterminal": {
       "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "new_tab": "ctrl+shift+t", "close_tab": "ctrl+shift+w",
@@ -52,7 +61,7 @@
     "firefox": { "private_window": "ctrl+shift+p" },
     "wps": { "next_tab": "ctrl+tab", "prev_tab": "ctrl+shift+tab", "close_tab": "ctrl+w" },
     "mspaint": { "new_file": "ctrl+n", "open_file": "ctrl+o", "save_as": "f12", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus" },
-    "acrobat": { "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+1" },
-    "slack": { "back": "alt+left", "forward": "alt+right", "reload": "ctrl+r", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" }
+    "acrobat": { "go_to_page": "ctrl+shift+n", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+1" },
+    "slack": { "next_channel": "alt+down", "prev_channel": "alt+up", "next_unread": "alt+shift+down", "new_message": "ctrl+n", "back": "alt+left", "forward": "alt+right", "reload": "ctrl+r", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0" }
   }
 }

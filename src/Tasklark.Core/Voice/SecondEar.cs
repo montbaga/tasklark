@@ -28,6 +28,8 @@ public sealed class SecondEar(SecondEar.Hear hear, IModel model, string language
         if (rest.Length == 0 || IsKnown(rest, apps)) return false;
         // "Delete email": every word is one, and it says what to do.
         if (Grammar.Parse(rest) is null && SpeechGate.IsCommand(rest) && Share(rest) == 1) return false;
+        // Names are in no list of words.
+        if (Job.IsChat(rest)) return false;
         if (!IsEnglish(rest)) return true;
         // "Me to CH", "It took best in sakmach": another language can sound like English that nobody says.
         return language != HindiCode && !SpeechGate.IsCommand(rest) && !Job.IsQuestion(rest) && Share(rest) < 1;

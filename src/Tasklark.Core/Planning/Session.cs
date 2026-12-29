@@ -56,7 +56,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     /// <summary>What Ctrl+Z would take back, or the window going back to its place. It outlasts a question or some scrolling.</summary>
     private (Step Step, nint Window, long Run)? _left;
     private readonly HashSet<string> _onceAllowed = [];
-    private readonly Recall _recall = new();
+    private readonly Recall _recall = new(settings);
     private string? _request;
     private int _questions;
 
@@ -227,6 +227,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         var window = desktop.FrontWindow();
         Happened?.Invoke(new SessionEvent.Started(request, window));
         window ??= new WindowInfo(0, 0, "Desktop", "explorer.exe", "Desktop");
+        // One of them done and "Done" said would be a lie.
+        if (BigWork.Sweeps(request)) return new(OutcomeKind.Failed, "I do one thing at a time, and that takes choosing among many. An AI for big jobs can do it: say \u201Cbig job\u201D first, or connect one in Settings, Big jobs.") { CanPassOn = true };
         ScreenState? read = null;
         // A Hindi name for a thing on the screen: how it is written there, nobody knows before it is read.
         if (Hindi.NamesAThing(request) && window.Handle != 0) request = Hindi.OnScreen(request, (read = await FirstLookAsync(window)).Items.Select(i => i.Label));
@@ -308,9 +310,22 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                     return new(OutcomeKind.Failed, $"\u201C{target.Label}\u201D is no longer there, so I did not click.");
                 step = Retarget(step, still);
             }
-            var (ok, problem, after, note) = await DoAsync(step, now, null, ct);
+            // What a key, a word or the wheel did shows at once, and is not looked at when nothing comes after it.
+            var (isTold, isOver) = (false, false);
+            var (ok, problem, after, note) = await DoAsync(step, now, null, ct, step is Step.Press or Step.Type or Step.Place or Step.Scroll { Seeks: false } or Step.OpenFile { InTab: true } ? Ends : null);
+            bool Ends()
+            {
+                isTold = true;
+                return isOver = plan.EndsWith(step);
+            }
+
             noted = note;
             did++;
+            if (isOver)
+            {
+                (last, lastChanged, read) = (step, true, now);
+                continue;
+            }
             if (!ok && step is Step.Scroll { Seeks: true })
             {
                 // The list ends here: the plan looks the other way, or says what it doesn't see.
@@ -322,7 +337,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             window = after ?? window;
             var seen = read = Look(window);
             lastChanged = seen.Signature != now.Signature;
-            plan.Took(step, lastChanged);
+            if (!isTold) plan.Took(step, lastChanged);
             last = step;
         }
         return new(OutcomeKind.Failed, $"I stopped after {MaxSteps} steps.");
@@ -385,7 +400,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         return null;
     }
 
-    private async Task<(bool Ok, string? Problem, WindowInfo? After, string? Note)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct)
+    private async Task<(bool Ok, string? Problem, WindowInfo? After, string? Note)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct, Func<bool>? isLast = null)
     {
         // Stop may have been said while the question was open.
         ct.ThrowIfCancellationRequested();
@@ -399,7 +414,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             if (!result.Ok) return (false, result.Problem, null, null);
             _undoable = step is Step.Type or Step.Edit or Step.Click { Element.IsSwitch: true } or Step.Place ? (step, screen.Window, run) : null;
             Leave(step, screen.Window.Handle, run);
-            return (true, null, await desktop.SettleAsync(screen.Window, step, ct), result.Note);
+            return (true, null, isLast?.Invoke() == true ? screen.Window : await desktop.SettleAsync(screen.Window, step, ct), result.Note);
         }
         finally { IsActing = false; }
     }
@@ -593,6 +608,9 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     /// <summary>Whether nobody has to be asked before an agent works in this app.</summary>
     private bool IsOpenTo(WindowInfo window, bool own) =>
         own ? settings.Policy is ActingPolicy.AllApps or ActingPolicy.NeverAsk || settings.IsAllowed(window) : settings.AgentsUseMyApps && settings.IsAllowed(window);
+
+    /// <summary>Whether the person's own job may read this window without a question to them.</summary>
+    public bool IsOpenToJob(string agent, WindowInfo window) => IsOpenTo(window, true) && AgentRefusal(agent, new Step.Look(), window, true) is null;
 
     /// <summary>What the person ruled out for this agent, before anybody is asked anything.</summary>
     private string? AgentRefusal(string agent, Step step, WindowInfo window, bool own)

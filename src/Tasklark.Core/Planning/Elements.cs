@@ -104,6 +104,8 @@ public abstract record Step
         public bool Opens { get; init; }
         /// <summary>With the mouse itself, for a control that says it was pressed and does nothing.</summary>
         public bool ByMouse { get; init; }
+        /// <summary>The next step is known already, so nobody waits for more than the tick to show.</summary>
+        public bool Flows { get; init; }
         public override string Title => $"Click \u201C{Element.ShownName}\u201D";
         public override string Done => "click " + Element.ShownName + (Element is { IsSwitch: true, On: { } on } ? on ? " (was on)" : " (was off)" : "");
         public override Element? Target => Element;
@@ -120,6 +122,8 @@ public abstract record Step
     {
         /// <summary>What was in the field goes.</summary>
         public bool Replaces { get; init; }
+        /// <summary>The next step is known already, so nobody waits for more than the text to show.</summary>
+        public bool Flows { get; init; }
         /// <summary>Nothing new comes in.</summary>
         public bool Empties => Replaces && Text.Length == 0;
         public override string Title => Empties ? $"Clear \u201C{Into?.Label ?? "the field"}\u201D" : Into is null ? $"Type \u201C{Shown}\u201D" : $"Type \u201C{Shown}\u201D in {Into.Label}";
@@ -197,8 +201,11 @@ public abstract record Step
 
     public sealed record OpenFile(string At) : Step
     {
-        public override string Title => $"Open \u201C{Path.GetFileName(At)}\u201D";
-        public override string Done => $"open {Path.GetFileName(At)}";
+        /// <summary>A folder, in a new tab of the window in front.</summary>
+        public bool InTab { get; init; }
+        private string Where => InTab ? " in a new tab" : "";
+        public override string Title => $"Open \u201C{Path.GetFileName(At)}\u201D{Where}";
+        public override string Done => $"open {Path.GetFileName(At)}{Where}";
         public override bool ActsInApp => false;
     }
 
@@ -296,7 +303,8 @@ public abstract record Step
         {
             MediaAct.Pause => "Pause", MediaAct.Play => "Play", MediaAct.Next => "Play the next one", MediaAct.Previous => "Play the one before", MediaAct.To => $"Go to {MediaWords.Clock(Amount)}",
             MediaAct.By => $"Go {(Amount < 0 ? "back" : "on")} {MediaWords.Clock(Math.Abs(Amount))}", MediaAct.Mute => "Turn the sound off", MediaAct.Unmute => "Turn the sound on",
-            MediaAct.Volume => $"Set the volume to {Amount:0} %", MediaAct.Louder => Amount < 0 ? "Turn it down" : "Turn it up", _ => "Full screen",
+            MediaAct.Volume => $"Set the volume to {Amount:0} %", MediaAct.Louder => Amount < 0 ? "Turn it down" : "Turn it up",
+            MediaAct.Faster => Amount < 0 ? "Play it slower" : "Play it faster", MediaAct.Speed => $"Play it at {Amount:0.##} times the speed", _ => "Full screen",
         };
         public override string Done => Title.ToLowerInvariant();
         public override bool ActsInApp => false;

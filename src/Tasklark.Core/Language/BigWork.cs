@@ -58,7 +58,7 @@ public static class BigWork
 
     /// <summary>One or two words that ask for nothing are a scrap of talk, and no job for anybody. Nor is "open" without a word of what.</summary>
     public static bool IsScrap(string request) =>
-        Text.Words(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is { Count: <= 2 } words && (words.Count == 0 || words.Count == 1 && !Phrase.IsWide(words[0][0]) || !Lexicon.IsVerb(words[0]) && !Job.IsQuestion(request));
+        Text.Words(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is { Count: <= 2 } words && (words.Count == 0 || words.Count == 1 && !Phrase.IsWide(words[0][0]) || !Lexicon.IsVerb(words[0]) && !Job.IsQuestion(request) && Job.Read(request).Chat is null);
 
     /// <summary>What is left of "big job: find me a flight"; null when it isn't called one. Empty for "big job" alone.</summary>
     public static string? Named(string request)
@@ -79,12 +79,38 @@ public static class BigWork
     /// <summary>"Let Claude do it" is about the request before.</summary>
     public static bool MeansTheLast(string rest) => rest.Length == 0 || Again.IsMatch(rest);
 
+    private static readonly Regex Points = new(@"\b(?:this|these|here|on\s+(?:the|my)\s+screen|in\s+front|(?:open|current|selected|marked)\s+(?:page|window|tab|mail|e-?mail|message|document|file|video|note|chat|text))\b", Plain);
+    /// <summary>What is done to a thing that shows.</summary>
+    private static readonly HashSet<string> Touches = ["type", "select", "choose", "pick", "copy", "paste", "cut", "read", "save", "delete", "remove", "bookmark", "download", "upload", "reply", "answer", "forward", "send", "write", "enter", "fill", "tick", "untick", "check", "uncheck", "mark", "unmark", "star", "archive", "move", "rename", "add", "set", "change", "put", "sort", "filter", "like", "subscribe", "follow", "expand", "collapse", "drag", "show", "hide", "next", "previous", "back", "accept", "reject", "dismiss", "submit", "insert", "replace", "format", "highlight", "attach", "print", "share", "log", "sign", "join", "leave", "draw"];
+
+    /// <summary>
+    /// Whether it is about the window in front, so that the AI is told at once what that shows. "Find me a flight to Rome" is
+    /// not, and then nothing of the window goes out unless the AI has a use for it.
+    /// </summary>
+    public static bool IsHere(string request)
+    {
+        var said = Phrasing.WithoutOpening(request);
+        if (Points.IsMatch(said)) return true;
+        return !Job.IsQuestion(said) && Text.Words(said) is [var first, ..] && (OwnVerbs.Contains(first) || Touches.Contains(first));
+    }
+
+    // "Tick everything that goes in the fridge": each thing has to be judged, and the small planner would do one and call it done.
+    private static readonly Regex Sweep = new(@"^(?:tick|untick|check(?:\s+off)?|uncheck|cross\s+(?:off|out)|mark|unmark|select|unselect|deselect|choose|pick(?:\s+out)?|click|highlight|star|unstar|flag|like|remove|delete|archive|add|clear)\s+(?:(?:off|out|only|just)\s+)?(?:everything|anything|every|each|all)\b.{0,40}?\b(?:that(?!\s+text)|which|who|whose|where|with|without|except|but\s+not|older\s+than|newer\s+than|under|over|below|above|cheaper\s+than|(?:more|less)\s+than)\s+\S+", Plain);
+
+    /// <summary>One wish for many things, of which only some are meant.</summary>
+    public static bool Sweeps(string request)
+    {
+        var said = Phrasing.WithoutEnding(Phrasing.WithoutOpening(request));
+        return Text.Words(said).Count >= 5 && Sweep.IsMatch(said) && Grammar.Parse(request) is null;
+    }
+
     /// <summary>In doubt no: a small job that goes to the internet is the worse mistake.</summary>
     public static bool Looks(string request)
     {
         var words = Text.Words(request).Count;
         if (words >= 4 && Hands.IsMatch(request) && Grammar.Parse(request) is null) return true;
         if (words >= 3 && Rewrites.IsMatch(request) && Grammar.Parse(request) is null) return true;
+        if (Sweeps(request)) return true;
         if (words < 7) return false;
         // "Open two tabs. YouTube in the first and …" is one plain thing in two sentences.
         if (PageWords.Parse(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is not null) return false;

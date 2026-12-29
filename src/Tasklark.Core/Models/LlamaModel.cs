@@ -31,6 +31,9 @@ public sealed class LlamaModel(ModelStore store, Func<Settings> settings) : IMod
     /// <summary>Loads the model so that the first request need not wait for it.</summary>
     public async Task WarmAsync(CancellationToken ct) => await ClientAsync(ct);
 
+    /// <summary>It is asked something: what a request means was not plain from its words.</summary>
+    public event Action? Asked;
+
     private async Task<HttpClient> ClientAsync(CancellationToken ct)
     {
         if (IsLoaded) return _http!;
@@ -168,6 +171,7 @@ public sealed class LlamaModel(ModelStore store, Func<Settings> settings) : IMod
 
     public async Task<Pick> DecideAsync(IReadOnlyList<Element> elements, string task, CancellationToken ct)
     {
+        Asked?.Invoke();
         var names = elements.Select(Prompts.NameOf).ToList();
         // The grammar leaves the model only these names to say.
         var grammar = "root ::= " + string.Join(" | ", names.Append(Prompts.None).Distinct().Select(Literal));
@@ -185,6 +189,7 @@ public sealed class LlamaModel(ModelStore store, Func<Settings> settings) : IMod
 
     public async Task<double[]> ScoreAsync(string instructions, string question, string[] answers, CancellationToken ct)
     {
+        Asked?.Invoke();
         var reply = await CompleteAsync(new JsonObject
         {
             ["prompt"] = Prompt(instructions, question), ["n_predict"] = 1, ["temperature"] = 0, ["n_probs"] = 60, ["cache_prompt"] = true,

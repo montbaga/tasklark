@@ -33,9 +33,20 @@ public abstract record Move
 }
 
 /// <summary>What the requests of one sitting pass on to the next: "more", "give it a star".</summary>
-public sealed class Recall
+public sealed class Recall(Settings? settings = null)
 {
     public Command.Scroll? Scroll { get; set; }
+    /// <summary>The app in which the last chat was opened. The next one is likely there too.</summary>
+    public string? ChatApp
+    {
+        get => settings?.ChatApp;
+        set
+        {
+            if (settings is null || settings.ChatApp == value) return;
+            settings.ChatApp = value;
+            settings.Save();
+        }
+    }
     /// <summary>The row, file or mail that was opened last.</summary>
     public string? Thing { get; set; }
     /// <summary>What was typed last, and into which field of which app, as long as nothing else was done since.</summary>
@@ -60,6 +71,8 @@ public sealed class Recall
     /// <summary>The names of the two pages that were opened last: "close both" is about them, for some minutes.</summary>
     public (string First, string Second)? Pair => _went.Where(w => DateTime.Now - w.At < TimeSpan.FromMinutes(5)).Select(w => Urls.NameFor(w.Url)).Distinct().Take(2).ToList() is [var last, var before] ? (before, last) : null;
     private readonly List<(string Url, DateTime At)> _went = [];
+    /// <summary>Whether a page of this site was opened in the last half hour.</summary>
+    public bool WasAt(string start) => _went.Any(w => w.Url.StartsWith(start, StringComparison.OrdinalIgnoreCase) && DateTime.Now - w.At < TimeSpan.FromMinutes(30));
     public void Went(string url)
     {
         _went.Insert(0, (url, DateTime.Now));
@@ -80,7 +93,7 @@ public sealed class Recall
 /// A request on its way, clause by clause. What the words settle is done without the model; for the rest it
 /// picks one control of the present window. After each step the window is read again.
 /// </summary>
-public sealed class TaskPlan
+public sealed partial class TaskPlan
 {
     /// <summary>From here on a pick is acted on; from `Likely` on the person is asked "Did you mean ...?".</summary>
     public const double Sure = 0.6, Likely = 0.3;
@@ -117,7 +130,7 @@ public sealed class TaskPlan
     {
         (_hasHelp, _neverAsks, _looksUp) = (hasHelp, neverAsks, looksUp);
         (_apps, _keymap, _model, _desktop, _recall) = (apps.WithBrowser(() => BrowserInUse(desktop, desktop.FrontWindow())), keymap, model, desktop, recall);
-        _goal = FileWords.PlaceFirst(Sayings.AsMeant(Corrections.Apply(Phrasing.WithoutOpening(request)).Trim()));
+        _goal = FileWords.PlaceFirst(Everyday.InShort(Sayings.AsMeant(Corrections.Apply(Phrasing.WithoutOpening(request)).Trim())));
         _jobs = Read();
     }
 
@@ -183,6 +196,7 @@ public sealed class TaskPlan
         if (command is Command.OpenUrl { Site: { } site } && IsHere(site)) return [new Command.Open([site])];
         // "New file" in an editor is one of its own. A page has none, and an unseen one on the desktop is of no use to anybody.
         if (command is Command.MakeFile { In: null, IsFolder: false, IsUnnamed: true } && _desktop.FrontWindow() is { } editor && !IsApp(editor, "explorer")) return [new Command.Shortcut("new_file")];
+        if (command is Command.FolderTabs folders) return InTabs(folders);
         if (command is Command.Note note)
         {
             Command[] written = [new Command.Shortcut("new_file"), new Command.Type(note.Text)];
@@ -250,6 +264,9 @@ public sealed class TaskPlan
         for (var i = 0; i + 1 < jobs.Count; i++)
         {
             var (first, next) = (jobs[i], jobs[i + 1]);
+            // An app that starts with it has no sheets yet that one more could join.
+            if (first.Command is Command.Open { Names: [var starts] } && next.Command is Command.Shortcut { Name: "new_sheet" or "new_slide" or "new_page", Times: 1 } && _desktop.WindowOf(starts) is null && _apps.Named(starts) is { } office && _desktop.WindowOf(office.Name) is null)
+                jobs[i + 1] = next = Job.Of(new Command.Shortcut("new_file"), next.Clause);
             // "Open Documents and create a folder": there, however long its window takes.
             if (first.Command is Command.Open { Names: [var opened] } && next.Command is Command.MakeFile { In: null } make && Regex.Replace(opened, "^(?:the|my) | folder$", "") is var place && _desktop.FolderOf(place, null) is not null)
                 jobs[i + 1] = next = Job.Of(make with { In = place }, next.Clause);
@@ -405,7 +422,7 @@ public sealed class TaskPlan
         ?? new[] { "Google Chrome", "Microsoft Edge", "Firefox", "Brave", "Opera", "Vivaldi" }.Where(b => desktop.WindowOf(b) is not null).Select(Urls.BrowserNamed).FirstOrDefault()
         ?? desktop.LastBrowser();
 
-    private static readonly Regex PartOfWindow = new(@"\b(?:menu|dialog|pop-?up|banner|ad|ads|advert\w*|panel|pane|chat|side ?bar|keyboard|message|mail|email|notification|box|file(?! explorer)|document|it|this|that)\b", RegexOptions.IgnoreCase);
+    private static readonly Regex PartOfWindow = new(@"\b(?:menu|dialog|pop-?up|banner|ad|ads|advert\w*|panel|pane|chat|side ?bar|keyboard|message|mail|email|draft|notification|box|file(?! explorer)|document|it|this|that)\b", RegexOptions.IgnoreCase);
 
     /// <summary>"Open calculator" is clear; "open the budget" has to be looked for in the window.</summary>
     private bool IsClear(Command command) => command switch
@@ -416,6 +433,7 @@ public sealed class TaskPlan
         Command.Quit { Name.Length: > 0 } quit => !PartOfWindow.IsMatch(quit.Name),
         // An app for notes has its own way.
         Command.Note => _desktop.FrontWindow() is not { } notes || !Regex.IsMatch(notes.AppName + " " + notes.Title, @"\b(?:sticky notes|onenote|keep|evernote|notion|obsidian|simplenote)\b", RegexOptions.IgnoreCase),
+        Command.FolderTabs folders => folders.Folders.All(f => _desktop.FolderOf(f, null) is not null),
         Command.OwnPage { Browser: null } => _desktop.FrontWindow() is { } window && _keymap.IsBrowser(window.Exe),
         Command.MakeFile { In: null, IsFolder: true } or Command.MakeFile { In: null, IsUnnamed: true } => _desktop.FrontWindow() is not { } front || !HasFolders.IsMatch(front.AppName + " " + front.Title),
         Command.OpenFile { Name.Length: > 0 } file => Found(file) is not null,
@@ -425,6 +443,13 @@ public sealed class TaskPlan
         Command.MoveFile file => Exactly(file.Name, file.IsFolder, file.In) is not null && (file.Renames || Folder(file.To) is not null || IsToCome(file.To)),
         _ => true,
     };
+
+    /// <summary>True when nothing comes after this step: then nobody has to wait until the window has come to rest. False leaves all as it is, but for `Took`, which is done.</summary>
+    public bool EndsWith(Step step)
+    {
+        Took(step, true);
+        return _jobs.All(j => j.IsOver);
+    }
 
     /// <summary>What became of the last step.</summary>
     public void Took(Step step, bool changed)
@@ -450,7 +475,7 @@ public sealed class TaskPlan
         _recall.Typed = step is Step.Type { Empties: false } typed ? (typed.Text, typed.Into?.Label, _window) : step is Step.Place or Step.Scroll ? _recall.Typed : null;
         if (_now is not { } job) return;
         job.Steps.Add(step);
-        if (step is Step.Scroll scroll && job.Command is Command.Scroll or Command.Repeat) _recall.Scroll = new(scroll.Direction, scroll.Amount);
+        if (step is Step.Scroll scroll && job.Command is Command.Scroll or Command.Repeat) _recall.Scroll = new(scroll.Direction, scroll.Amount) { At = (job.Command as Command.Scroll)?.At };
         job.IsOver = job.Command switch
         {
             null => job.IsOver,
@@ -460,6 +485,10 @@ public sealed class TaskPlan
             Command.ToTabCalled or Command.OpenUrl { Name: not null } or Command.ClosePage when step is Step.OpenApp => false,
             Command.Play when step is Step.Media or Step.Type or Step.Click { Opens: true } => false,
             Command.SaveAs => false,
+            // The keys, the number, Enter and, for a page, Escape.
+            Command.ToPage { Number: > 1 } => step is Step.Click || job.Steps.Count == 4,
+            Command.ToLine => job.Steps.Count == 3,
+            Command.Media { Act: MediaAct.Speed } speed => speed.Amount <= 0.25 || job.Steps.Count == 2,
             _ => true,
         };
     }
@@ -470,6 +499,7 @@ public sealed class TaskPlan
     public async Task<Move> NextAsync(ScreenState screen, CancellationToken ct)
     {
         (_window, _isBrowser) = (screen.Window.AppName, _keymap.IsBrowser(screen.Window.Exe));
+        if (AsOne(screen) is { } whole) return whole;
         // A job may add others after itself, or make way for one.
         for (var n = 0; n < _jobs.Count; n++)
         {
@@ -487,7 +517,7 @@ public sealed class TaskPlan
                 _jobs[n] = _now = job = Job.Read(priced.Clause);
                 _note = $"{(screen.Partial ? "Of those I can see" : "Of these")} it is {Text.OneLine(priced.Name, 60)}, {priced.Price}.";
             }
-            var move = IsCalculator(screen) && Arithmetic.Next(job.Clause) is { } more ? GoOn(job, more, screen) : OfField(job, screen) is { } own ? own : job.IsOver ? null : job.Kind switch
+            var move = IsCalculator(screen) && Arithmetic.Next(job.Clause) is { } more ? GoOn(job, more, screen) : (PastesInto(job, screen) ?? InChat(job, screen) ?? InMail(job, screen) ?? await NewMailAsync(job, screen, ct)) is { } mail ? mail : OfField(job, screen) is { } own ? own : job.IsOver ? null : job.Kind switch
             {
                 JobKind.Command => await AtOnceAsync(job, screen, ct),
                 JobKind.Question => await AnswerAsync(job, screen, ct),
@@ -495,6 +525,7 @@ public sealed class TaskPlan
                 JobKind.Switch => await SwitchAsync(job, screen, ct),
                 JobKind.Fill => Fill(job, screen),
                 JobKind.Edit => await EditAsync(job, screen, ct),
+                JobKind.Search when job.Steps.LastOrDefault() is Step.Press && await IsStillInChatAsync(screen, ct) => new Move.Stuck("The search did not come up."),
                 JobKind.Search => Search(job, screen),
                 JobKind.Write => await WriteAsync(job, screen, ct),
                 _ => await ActAsync(job, screen, ct),
@@ -513,6 +544,44 @@ public sealed class TaskPlan
 
     private static Move.Do Do(Step step) => new(step);
 
+    // A new mail --------------------------------------------------------------------------
+
+    private static readonly HashSet<string> Composes = ["compose", "new mail", "new email", "new e mail", "new message", "write", "write mail", "compose mail", "compose email"];
+
+    /// <summary>
+    /// "Compose a message": where the mail is in front, its button; else straight to an empty mail in Gmail for somebody who was there
+    /// lately or says so, and in the mail app of this PC for others. A chat app has messages too, but nobody composes one there.
+    /// </summary>
+    private async Task<Move?> NewMailAsync(Job job, ScreenState screen, CancellationToken ct)
+    {
+        if (job.NewMail is not { } mail || job.Command is not null || job.Clicks > 0 || job.Steps.Any(s => s is Step.OpenUrl)) return null;
+        var isAtGmail = IsAtGmail(screen);
+        var isPlace = mail.Place switch { "gmail" => isAtGmail, "outlook" => Text.HasPhrase($"{screen.Window.AppName} {screen.Window.Title}", "outlook"), _ => isAtGmail || Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Name == "mail" && IsInFront(t, screen)) };
+        if (isPlace && mail.To is null)
+        {
+            // An app that was just started shows its window before its buttons.
+            if (!_isBrowser && _startsApp && job.Steps.Count > 0) screen = await LoadedAsync(screen, m => m.Count > 12, ct, 12, 250);
+            if (screen.Controls.Where(c => c.Enabled && (c.InPage || !_isBrowser) && c.Role is "button" or "link" or "menu item" or "split button" && Composes.Contains(Text.Normalized(c.Label))).MinBy(c => (c.Bounds.Y, c.Bounds.X)) is { } button) return Last(Click(button, job));
+            // Gmail that is still loading: its page for a new mail comes sooner than the button.
+            if (isAtGmail) return Last(Page(mail.AtGmail, null, screen, _recall.Page is { } last && last.Url.StartsWith(GmailHome, StringComparison.OrdinalIgnoreCase)));
+            return _keymap.Find(screen.Window.Exe, "new_message") is { } keys ? Last(Do(new Step.Press(keys))) : null;
+        }
+        // With a mail in front, its own fields take the address.
+        if (isPlace || mail.Place is null && !mail.IsSure && IsChatApp(screen.Window)) return null;
+        if (mail.Place == "gmail" || mail.Place is null && UsesGmail) return Last(Page(mail.AtGmail, null, screen));
+        if (!mail.IsSure || mail.Place is null && IsChatApp(screen.Window)) return null;
+        var topic = Lexicon.All.SelectMany(l => l.Topics).First(t => t.Name == "mail");
+        if (mail.To is null && job.Steps.Count == 0 && topic.Apps.Where(a => a[0] != '*').Select(_apps.Named).FirstOrDefault(a => a is not null) is { } app)
+        {
+            _startsApp = _desktop.WindowOf(app.Name) is null;
+            return Do(new Step.OpenApp(app));
+        }
+        return job.Steps.Count == 0 ? Last(Page(mail.AtGmail, null, screen)) : null;
+
+        // With the empty mail there, all is done that was asked for.
+        Move Last(Move move) { job.IsOver = true; return move; }
+    }
+
     // Commands ----------------------------------------------------------------------------
 
     private async Task<Move?> AtOnceAsync(Job job, ScreenState screen, CancellationToken ct)
@@ -523,8 +592,11 @@ public sealed class TaskPlan
             or Command.SaveAs or Command.Shortcut { Name: not ("lock" or "new_file" or "new_note" or "new_sheet" or "new_slide") } or Command.Media { Act: MediaAct.FullScreen or MediaAct.LeaveFullScreen }) return Plainly("Nothing is open.");
         switch (job.Command)
         {
-            case Command.Scroll scroll: return Do(new Step.Scroll(scroll.Direction, scroll.Amount));
-            case Command.Repeat: return _recall.Scroll is { } last ? Do(new Step.Scroll(last.Direction, last.Amount)) : new Move.Ask("More of what?");
+            case Command.Scroll scroll: return Do(new Step.Scroll(scroll.Direction, scroll.Amount, scroll.At is { } side ? AtSide(side, screen) : null));
+            case Command.ToPage page: return ToPage(job, page, screen);
+            case Command.ToLine line: return ToLine(job, line.Number, screen);
+            case Command.Media { Act: MediaAct.Faster or MediaAct.Speed } speed: return AtSpeed(job, speed, screen);
+            case Command.Repeat: return _recall.Scroll is { } last ? Do(new Step.Scroll(last.Direction, last.Amount, last.At is { } where ? AtSide(where, screen) : null)) : new Move.Ask("More of what?");
             case Command.Press press: return Do(new Step.Press(press.Keys) { Times = press.Times });
             case Command.Place place: return Do(new Step.Place(place.Where));
             case Command.Media { Act: MediaAct.FullScreen or MediaAct.LeaveFullScreen } full: return FullScreen(full.Act == MediaAct.FullScreen, screen);
@@ -624,6 +696,7 @@ public sealed class TaskPlan
                 }
                 return Do(new Step.Press(new KeyCombo(true, false, false, false, $"{tab.Number}")));
             case Command.Search: return SearchField(screen) is { } empty ? Do(new Step.Click(empty)) : Plainly("I see no search field here. Say \u201Csearch for\u201D and what you want.");
+            case Command.Open { Names.Count: 1 } room when job.Steps.Count == 0 && InSight.Room(screen.Controls, room.Names[0]) is { } entry: return Click(entry, job);
             case Command.Open open:
                 _startsApp = _apps.Resolve(open.Names[job.Steps.Count]) is AppMatch.Found { App: var started } && _desktop.WindowOf(started.Name) is null;
                 return Open(open.Names[job.Steps.Count]);
@@ -642,6 +715,8 @@ public sealed class TaskPlan
                 if (close.AppName is not { } named || IsAbout(window, named)) return Do(new Step.CloseWindow(window.AppName));
                 return _desktop.Windows().FirstOrDefault(w => IsAbout(w, named)) is { } another ? Do(new Step.CloseWindow(another.AppName)) : Plainly($"I see no {named} window.");
             case Command.CloseAll { IsThem: true } when _recall.Tabs > 0 && _keymap.Find(window.Exe, "close_tab") is { } closes: return Do(new Step.Press(closes) { Times = _recall.Tabs });
+            case Command.CloseAll { AreTwo: true, Tabs: false }:
+                return _desktop.Windows() is { Count: 2 } both ? Do(new Step.CloseWindows(both)) : Plainly("I don't know which two you mean. Say their names.");
             case Command.CloseAll { AreTwo: true }:
                 if (TabsOf(screen).Count == 2) return Do(new Step.CloseTabs(window));
                 if (_recall.Tabs == 2 && _keymap.Find(window.Exe, "close_tab") is { } twice) return Do(new Step.Press(twice) { Times = 2 });
@@ -662,6 +737,7 @@ public sealed class TaskPlan
                 if ((move.Name.Length == 0 ? _recall.Made : Exactly(move.Name, move.IsFolder, move.In) ?? (move.IsLoose ? Exactly(move.Name, true, null) : null)) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
                 if (move.Renames) return Do(new Step.MoveFile(from, Path.Combine(Path.GetDirectoryName(from)!, move.IsFolder || Path.HasExtension(move.To) ? move.To : move.To + Path.GetExtension(from)), false));
                 return Folder(move.To) is { } aim ? Do(new Step.MoveFile(from, Path.Combine(aim, Path.GetFileName(from)), move.Copies)) : new Move.Stuck($"I found no folder called \u201C{move.To}\u201D.");
+            case Command.FolderTabs { Folders: [var listed, ..] }: return Do(new Step.OpenFile(_desktop.FolderOf(listed, null)!) { InTab = true });
             case Command.OpenFile open: return (open.Name.Length == 0 ? _recall.Made : Found(open)) is { } there ? Do(new Step.OpenFile(there)) : new Move.Stuck("I don't see what to open.");
             case Command.WriteFile write: return _recall.Made is { } target ? Do(new Step.WriteFile(target, write.Text)) : new Move.Stuck("I don't know which file you mean.");
             case Command.Shortcut { Name: "undo" } when _recall.HasPlaced: return Do(new Step.Place(WindowPlace.Restore));
@@ -676,11 +752,14 @@ public sealed class TaskPlan
                 && DocumentApp(job.Clause) is { } writer && !MakesOne(job.Clause, screen):
                 _jobs.Insert(_jobs.IndexOf(job) + 1, Job.Of(new Command.Shortcut("new_file"), job.Clause));
                 return Do(new Step.OpenApp(writer));
+            // An app without a terminal of its own: the one of Windows.
+            case Command.Shortcut { Name: "terminal" } when _keymap.Find(window.Exe, "terminal") is null && Open("terminal") is { } terminal: return terminal;
             // Without keys for it the window may have a button. But nobody who closes a tab wants a button called "Close".
             case Command.Shortcut { Name: not ("close_tab" or "next_tab" or "prev_tab" or "new_tab" or "reopen_tab" or "private_window") } act when _keymap.Find(window.Exe, act.Name) is null:
                 if (act.Name.StartsWith("view_", StringComparison.Ordinal)) return ToFolder(job);
                 // Where there is neither a key nor a button for it, nobody else could do more.
                 var found = await ActAsync(job, screen, ct);
+                if (act.Name.StartsWith("next_", StringComparison.Ordinal) || act.Name.StartsWith("prev_", StringComparison.Ordinal)) return found;
                 return found is Move.Stuck || (_hasHelp && found is Move.Do { Question: not null, P: < Sure }) ? Plainly($"There is no \u201C{Text.OneLine(job.Clause, 40)}\u201D in {window.AppName}.") : found;
             case Command.SaveAs save: return await SaveAsync(job, save, screen, ct);
             case Command.Shortcut { Name: "copy" or "cut" or "delete" } when IsApp(window, "explorer") && OfAFile.IsMatch(job.Clause) && !screen.Items.Any(i => i is { Selected: true, Role: "list item" }):
@@ -691,6 +770,7 @@ public sealed class TaskPlan
                 if (times == 0) return null;
                 return _keymap.Find(window.Exe, shortcut.Name) is { } keys ? Do(new Step.Press(keys) { Times = times }) : new Move.Stuck($"{window.AppName} has no \u201C{shortcut.Verb}\u201D that I know of.");
             case Command.Find find:
+                if (job.Steps.Count > 0 && find.Text.Length > 0 && await IsStillInChatAsync(screen, ct)) return new Move.Stuck("The search did not come up.");
                 if (job.Steps.Count > 0) return find.Text.Length > 0 ? Do(new Step.Type(find.Text)) : null;
                 return _keymap.Find(window.Exe, "find") is { } bar ? Do(new Step.Press(bar)) : new Move.Stuck($"{window.AppName} has no search that I know of.");
             case Command.Point point when WindowsPlaces.PageWithSwitch(point.Target) is { } page && new Matcher(screen.Items, screen.Items).Called(point.Target).Count == 0:
@@ -756,6 +836,8 @@ public sealed class TaskPlan
     private Move? Turn(bool next, Job job, ScreenState screen)
     {
         var matcher = new Matcher(screen.Controls.Where(c => c.InPage || !_isBrowser), screen.Items);
+        // Where videos are listed, "the last video" is the one at their end.
+        if (!next && !IsVideoPage(screen) && Regex.IsMatch(job.Clause, @"\blast\b", RegexOptions.IgnoreCase) && matcher.Videos() is { Count: > 1 } listed) return Click(listed.OrderBy(v => v.Bounds.Y).ThenBy(v => v.Bounds.X).Last(), job);
         if (matcher.Called(next ? "next" : "previous") is [var button, ..]) return Click(button, job);
         if (IsVideoPage(screen) && screen.Focused is not { IsField: true }) return Do(new Step.Press(new KeyCombo(false, false, true, false, next ? "n" : "p")));
         if (_desktop.HasPlayer) return null;
@@ -924,17 +1006,68 @@ public sealed class TaskPlan
             if (called.Count > 0) found.AddRange(called.Take(4));
             else if ((matcher.Nth(name) ?? matcher.OnlyOne(name)) is { } one) found.Add(one);
             else if (await PickAsync(new Matcher(screen.Controls, screen.Items), name, _ => true, ct) is { P: >= Likely } pick) found.Add(pick.Element);
-            else if ((await _desktop.ReadPictureAsync(screen.Window)).FirstOrDefault(l => IsWritten(l.Text, name)) is { } line) found.Add(new Element("text", line.Text) { Bounds = line.Bounds });
+            else if (InSight.Find(await _desktop.ReadPictureAsync(screen.Window), name, !_isBrowser) is { Count: > 0 } lines) found.AddRange(lines.Take(4).Select(Written));
         }
         return found.Count == 0 ? new Move.Stuck($"I don't see \u201C{target}\u201D in {screen.Window.AppName}.") : Do(new Step.Point(found[0]) { Others = [.. found.Skip(1)] });
     }
 
     private static string[] Listed(string names) => Regex.Split(names, @"\s*,\s*(?:and )?|\s+and\s+", RegexOptions.IgnoreCase);
 
-    private static bool IsWritten(string line, string name)
+    private static Element Written(TextLine line) => new("text", line.Text) { Bounds = line.Bounds };
+
+    private static Move ClickOn(Box place, string name) => Do(new Step.ClickPoint(place.CenterX, place.CenterY, name));
+
+    private static readonly HashSet<string> ChatApps = ["discord", "slack", "ms-teams", "teams", "whatsapp", "whatsapp.root", "telegram", "signal"];
+    private static bool IsChatApp(WindowInfo window) => ChatApps.Contains(Path.GetFileNameWithoutExtension(window.Exe).ToLowerInvariant());
+    private readonly HashSet<nint> _chats = [];
+
+    /// <summary>To where the people are: the direct messages of this app, or a chat app that is open behind the one in front.</summary>
+    private Move? ToChats(Job job, string who, List<Element> usable, ScreenState screen)
     {
-        var (seen, wanted) = (Text.Normalized(line), Wanted.Of(name).Name);
-        return wanted.Length > 0 && (seen == wanted || (wanted.Length >= 6 && Text.Distance(seen, wanted) == 1 && Text.SameDigits(seen, wanted)));
+        if (IsChatApp(screen.Window) && !job.HasOpenedAbout && ChatsEntry(usable) is { } entry)
+        {
+            job.HasOpenedAbout = true;
+            job.Aside++;
+            return Do(new Step.Click(entry));
+        }
+        // From one chat app to the next only when the first was not the one in front to begin with.
+        if (IsChatApp(screen.Window) && !_chats.Contains(screen.Window.Handle)) return null;
+        // The one that shows them already, then the one of the last chat, then what is open, then what is minimised.
+        var open = _desktop.Windows().Concat(new[] { "Discord", "Slack", "WhatsApp", "Microsoft Teams", "Telegram", "Signal" }.Select(_desktop.WindowOf).OfType<WindowInfo>())
+            .Where(w => IsChatApp(w) && w.Handle != screen.Window.Handle && !_chats.Contains(w.Handle)).ToList();
+        var name = Text.Words(who);
+        var next = open.FirstOrDefault(w => name.Count > 0 && Text.Words(w.Title) is var title && name.All(title.Contains))
+            ?? open.FirstOrDefault(w => w.AppName == _recall.ChatApp) ?? open.FirstOrDefault();
+        if (next is null) return null;
+        _chats.Add(next.Handle);
+        job.HasOpenedAbout = false;
+        return ToWindow(next);
+    }
+
+    /// <summary>The icon that leads to the direct messages. A wide one of that name is the heading over them, which folds them away.</summary>
+    private static Element? ChatsEntry(List<Element> usable) => usable.Where(e => e is { Enabled: true, InPage: true, Selected: false }
+        && e.Bounds.Width <= e.Bounds.Height * 1.6 && Text.Normalized(e.Label) is "direct messages" or "dms").MinBy(e => e.Bounds.X);
+
+    /// <summary>"Message Alex": opens the chat and writes nothing. When several people may be meant, they are shown.</summary>
+    private async Task<Move> ChatAsync(Job job, string who, List<Element> usable, ScreenState screen)
+    {
+        // Somebody's name in an editor is no chat, when there is an app for those.
+        if (!IsChatApp(screen.Window) && !_isBrowser && ToChats(job, who, usable, screen) is { } there) return there;
+        var people = InSight.People(usable.Where(e => e.Enabled && (e.InPage || !_isBrowser) && e.Role is not ("edit" or "document" or "text" or "menu item")), who);
+        // On a server the names are those of its members, one's own too. The chats are a click away.
+        if (!people.Any(InSight.IsChat) && usable.Any(e => e.InPage && InSight.IsChannel(e)) && ToChats(job, who, usable, screen) is { } back) return back;
+        var isRead = people.Count > 0;
+        // In an app that was only looked into on the way, a name in the picture is as likely the writer of some message.
+        if (!isRead && !_chats.Contains(screen.Window.Handle)) people = InSight.People(InSight.Names(await _desktop.ReadPictureAsync(screen.Window)).Select(Written), who);
+        if (people.Count == 0 && ToChats(job, who, usable, screen) is { } way) return way;
+        job.IsOver = true;
+        if (people.Count == 1 && IsChatApp(screen.Window)) _recall.ChatApp = screen.Window.AppName;
+        return people switch
+        {
+            [] => new Move.Stuck($"I don't see a chat with \u201C{Text.OneLine(who, 60)}\u201D in {screen.Window.AppName}."),
+            [var one] => isRead ? Click(one, job) : ClickOn(one.Bounds, one.Label),
+            _ => Do(new Step.Point(people[0]) { Others = [.. people.Skip(1).Take(5)] }),
+        };
     }
 
     // Questions and sums ------------------------------------------------------------------
@@ -986,6 +1119,7 @@ public sealed class TaskPlan
         if (wanted.Name is "it" or "that" or "this" && (job.Steps.OfType<Step.Click>().LastOrDefault()?.Element.Label ?? (screen.Controls.Where(c => c is { IsSwitch: true, Enabled: true }).Take(2).ToList() is [var single] ? single.Label : null)) is { } itsName) wanted = wanted with { Name = itsName };
         if ((wanted.Find(screen.Controls) ?? OnThisPage(job, wanted, screen)) is { } found)
         {
+            if (Text.Words(found.Label).Contains("unavailable")) return Plainly($"\u201C{wanted.Name}\u201D is not available here.");
             var on = wanted.Means(found);
             if (found.On == on)
             {
@@ -1169,9 +1303,9 @@ public sealed class TaskPlan
             return Page(Urls.WebSearch(job.Words!), null, screen);
         }
         // "Search Spotify for jazz"
-        if (job.Steps.Count == 0 && (job.About ?? job.Site) is { } place && _apps.Named(place) is { } own && !IsAbout(screen.Window, own.Name)) return Do(new Step.OpenApp(own));
+        if (job.Steps.Count == 0 && (job.About ?? job.Site) is { } place && !Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Words.Matches(place) && (IsHere(t, screen) || t.Name == "mail" && UsesGmail)) && _apps.Named(place) is { } own && !IsAbout(screen.Window, own.Name)) return Do(new Step.OpenApp(own));
         // "Look up the flight confirmation email" means a mail there is; "search for email tips" does not.
-        if ((job.About is not null || Text.Words(job.Words!) is ["the" or "my" or "our", ..]) && Implied(job, screen) is { } app) return Do(new Step.OpenApp(app));
+        if ((job.About is not null || Text.Words(job.Words!) is ["the" or "my" or "our", ..]) && ToItsPlace(job, screen) is { } its) return its;
         if (job.Site is { } site && _apps.Named(site) is null && job.Steps.Count == 0 && !Text.HasPhrase(screen.Window.AppName, site))
         {
             job.HasWritten = job.IsOver = true;
@@ -1209,7 +1343,19 @@ public sealed class TaskPlan
     private async Task<Move?> WriteAsync(Job job, ScreenState screen, CancellationToken ct)
     {
         if (SiteOf(job, screen) is { } site) return Page(site, null, screen);
-        if (job.Steps.Count == 0 && Implied(job, screen) is { } app) return Do(new Step.OpenApp(app));
+        if (job.Steps.Count == 0 && ToItsPlace(job, screen) is { } its) return its;
+        // The page for a new mail that was just opened.
+        if (job.Steps is [Step.OpenUrl] && job.HasMade)
+        {
+            bool HasCome(ScreenState now) => _keymap.IsBrowser(now.Window.Exe) && FieldEntry.FieldCalled("subject", now.Controls) is not null;
+            for (var i = 0; i < 50 && !HasCome(screen); i++)
+            {
+                await Task.Delay(200, ct);
+                if (_desktop.FrontWindow() is { } window) screen = _desktop.Read(window);
+            }
+            // Whatever is in front instead gets none of its words.
+            if (!HasCome(screen)) return new Move.Stuck("The page for a new mail has not come up, so I wrote nothing.");
+        }
         // "Put the glass kettle in my bag" is a button in a shop and nothing to type.
         if (job.WordsUnclear && job.Steps.Count == 0 && new Matcher(screen.Controls, screen.Items).Inside(job.Clause) is { } inside) { job.IsOver = true; return Click(inside, job); }
         if (job.WordsUnclear) job.Say(await WordsOfAsync(job.Clause, ct));
@@ -1222,6 +1368,7 @@ public sealed class TaskPlan
             job.HasOpenedAbout = true;
             var rows = controls.Where(c => c.Role is "list item" or "data item" or "tree item" or "tab");
             if (new Matcher(rows, screen.Items).OnlyOne(about) is { Selected: false } row) return Click(row, job, opens: job.Verb != "rename");
+            if (job.IsForOne && HasChat(screen) && InSight.People(controls.Where(c => (c.InPage || !_isBrowser) && c.Role is "link" or "list item" or "tree item"), about) is [{ Selected: false } them] && InSight.IsChat(them)) return Click(them, job);
         }
         // What is meant for Nadia goes to nobody else.
         if (job.IsForOne && !job.HasWritten && Text.Words(job.About).Where(w => !Lexicon.IsSmall(w)).ToList() is { Count: > 0 } person
@@ -1233,6 +1380,9 @@ public sealed class TaskPlan
             if (MakerIn(controls, job, maker) is { } button) return Click(button, job);
             if (job.NewThing is { } thing && ByMenuOrKeys($"new {thing}", screen.Window) is { } made) return Do(made);
             if (maker == "rename" && ByMenuOrKeys("rename", screen.Window) is { } renaming) return Do(renaming);
+            // Without a new mail its words would go into whatever has the keyboard.
+            if (maker == "new" && FieldEntry.FieldCalled("subject", controls) is null && FieldEntry.FieldCalled("to", controls) is null && Lexicon.All.SelectMany(l => l.Topics).Any(t => t.Name == "mail" && t.Words.Matches(job.Clause)))
+                return _keymap.Find(screen.Window.Exe, "new_message") is { } keys ? Do(new Step.Press(keys)) : new Move.Stuck($"I see no way to begin a mail in {screen.Window.AppName}.");
             if (maker == "forward") return new Move.Stuck($"I see no \u201CForward\u201D in {screen.Window.AppName}.");
             if (maker == "rename") return Do(new Step.Press(new KeyCombo(false, false, false, false, "f2")));
         }
@@ -1270,6 +1420,7 @@ public sealed class TaskPlan
         var target = ForAddress(words, screen) ?? controls.FirstOrDefault(c => c is { Focused: true, IsField: true } && !used.Any(t => t.Into?.Label == c.Label)) ?? MainField(screen, job);
         if (target is null && controls.Where(c => c is { IsField: true, IsPassword: false }).ToList() is { Count: > 0 } fields
             && await PickAsync(new Matcher(fields, screen.Items), job.Clause, _ => true, ct) is { P: >= Sure } pick) target = pick.Element;
+        if (target is null && job.Verb is "reply" or "answer" or "respond") return new Move.Stuck("I see nothing here to reply to.");
         return target is null && job.Steps.Count == 0 ? new Move.Ask($"Where should I type \u201C{Text.OneLine(words, 60)}\u201D?") : Write(job, words, target);
     }
 
@@ -1279,6 +1430,8 @@ public sealed class TaskPlan
         var reply = await _model.GenerateAsync(Prompts.WordsToType, $"Request: {Text.OneLine(clause, 300)}\nTyped:", 40, null, ct);
         var said = Text.Unquoted(reply.Split('\n')[0]).TrimEnd('.');
         // It may only point: words that the person did not say are never typed.
+        // "Write a mail" has none.
+        if (Text.Normalized(said) == Text.Normalized(clause)) return null;
         var at = said.Length == 0 ? -1 : clause.IndexOf(said, StringComparison.OrdinalIgnoreCase);
         return at < 0 ? null : clause.Substring(at, said.Length);
     }
@@ -1324,12 +1477,14 @@ public sealed class TaskPlan
     private async Task<Move?> ActAsync(Job job, ScreenState screen, CancellationToken ct)
     {
         if (job.Clicks > 0) return await FollowAsync(job, screen, ct);
-        if (job.Steps.LastOrDefault() is Step.OpenApp && LeftOver(job, screen).Count == 0) return null;
+        if (job.Steps.LastOrDefault() is Step.OpenApp && LeftOver(job, screen).All(w => w == "inbox")) return null;
         if (Matcher.IsAboutVideos(job.Clause) && (HasOpenedPage || IsVideoSite(screen)))
         {
             // There already, or the page is and has none in view.
             var (isFull, least) = (Grown(), Math.Max(1, Wanted.Of(job.Clause).Nth ?? 1));
             screen = await LoadedAsync(screen, m => m.Videos().Count >= least || isFull(m), ct, job.Looks > 0 ? 4 : HasOpenedPage ? 40 : 8, 200);
+            // What lies on the desktop is no video, however late the browser is.
+            if (HasOpenedPage && !_keymap.IsBrowser(screen.Window.Exe)) return new Move.Stuck("The page has not come up.");
             // An advertisement can fill the first screen.
             if (job.Looks < Scrolls && _keymap.IsBrowser(screen.Window.Exe) && new Matcher(screen.Controls, screen.Items).Videos().Count < least)
             {
@@ -1367,7 +1522,7 @@ public sealed class TaskPlan
         {
             if (Named(job.Clause, screen) is { } itsApp) return Do(new Step.OpenApp(itsApp));
             if (SiteOf(job, screen) is { } itsSite) return Page(itsSite, null, screen);
-            if (Implied(job, screen) is { } implied) return Do(new Step.OpenApp(implied));
+            if (ToItsPlace(job, screen) is { } implied) return implied;
         }
         // "Pause Spotify", now that Spotify is in front.
         if (job.Steps is [Step.OpenApp went] && _apps.Named(string.Join(' ', Text.Words(job.Clause).Skip(1))) == went.App && matcher.Called(job.Verb) is [var own, ..]) return Click(own, job);
@@ -1394,14 +1549,17 @@ public sealed class TaskPlan
         if (FileWords.Order(job.Clause) is not null && !HasOwnFolder.IsMatch(job.Clause) && !screen.Items.Any(i => OwnOrder.IsMatch(i.Label))) return ToFolder(job);
         if (OfASearch(job, screen) is { } found) return found;
         if (job.IsOver) return null;
+        if (job.Clicks == 0 && Lexicon.IsReaching(job.Verb) && InSight.ChannelIn(usable, job.Clause) is { } channel) return Click(channel, job);
+        if (job.Chat is { } who && job.Clicks == 0 && matcher.Called(job.Clause).Count == 0) return await ChatAsync(job, who, usable, screen);
         if (BySaying(job, matcher, screen) is { } said) return said;
         if (job.IsOver) return null;
         if (HomeOfSite(job, screen) is { } start) return start;
         if (job.Steps.Count == 0 && IsVideoPage(screen) && Comments.IsMatch(job.Clause)) { job.IsOver = true; return Do(new Step.Scroll(Direction.Down, 1)); }
         if (ThatOne(job, matcher) is { } first) return first;
         // "Taski, Pinterest": the name and no more.
-        if (job.Steps.Count == 0 && _apps.Named(job.Clause) is { } called) return Do(new Step.OpenApp(called));
-        if (job.Steps.Count == 0 && (Urls.HomeOf(job.Clause) ?? (Text.Normalized(job.Clause) == "google" ? Google : null)) is { } home) { job.IsOver = true; return Page(home, null, screen); }
+        var alone = Phrasing.WithoutEnding(job.Clause);
+        if (job.Steps.Count == 0 && _apps.Named(alone) is { } called) return Do(new Step.OpenApp(called));
+        if (job.Steps.Count == 0 && (Urls.HomeOf(alone) ?? (Text.Normalized(alone) == "google" ? Google : null)) is { } home) { job.IsOver = true; return Page(home, null, screen); }
         // "Open Khan Academy" in a browser, and nothing on the page is called that: the web knows it.
         var name = Urls.NameIn(job.Clause);
         if (name is not null && Text.Words(name).Where(w => !Lexicon.IsSmall(w)).ToList() is var parts && !screen.Items.Any(i => i.InPage && Text.Words(i.Label).Any(parts.Contains)) && _keymap.IsBrowser(screen.Window.Exe) && !job.Steps.Any(s => s is Step.OpenUrl) && _keymap.Find(screen.Window.Exe, Text.Normalized(name).Replace(' ', '_')) is null)
@@ -1417,7 +1575,17 @@ public sealed class TaskPlan
 
         Move? maybe = null;
         var isNear = false;
-        if (await PickAsync(matcher, job.Clause, e => Fits(e, job), ct) is { P: >= Likely } pick)
+        // Some apps leave out buttons in what they tell Windows, but the words are in plain sight.
+        var isFree = !_isBrowser && Lexicon.IsReaching(job.Verb);
+        IReadOnlyList<TextLine>? picture = null;
+        async Task<TextLine?> SeenAsync(bool freely) => InSight.OneOf(InSight.Find(picture ??= await _desktop.ReadPictureAsync(screen.Window), job.Clause, freely) is var seen && seen.Select(l => Text.Normalized(l.Text)).Distinct().Count() == 1 ? seen : [], l => l.Bounds);
+        ModelUnavailableException? noModel = null;
+        async Task<(Element Element, double P)?> PickedAsync()
+        {
+            try { return await PickAsync(matcher, job.Clause, e => Fits(e, job), ct); }
+            catch (ModelUnavailableException e) when (isFree) { noModel = e; return null; }
+        }
+        if (await PickedAsync() is { P: >= Likely } pick)
         {
             var twins = usable.Where(u => u.Enabled && u.Role == pick.Element.Role && u.Label == pick.Element.Label).ToList();
             if (Which(twins, matcher, job.Clause, screen) is not { } one) return OneOf(twins, job, screen);
@@ -1432,19 +1600,20 @@ public sealed class TaskPlan
                 return Do(new Step.Click(one)) with { P = pick.P };
             }
             // "Make it louder" may well be Sound. But "click the rocket" gives a name, and a control without a word of it is a guess.
-            var isGuess = !isNear && (name is not null || JustClick.Contains(job.Verb));
+            var isGuess = !isNear && (name is not null || JustClick.Contains(job.Verb) || InSight.NamesAChannel(job.Clause));
             // "Cricket score" says of nothing in the window what to do with it.
             if (!isNear && !isOther && !Lexicon.IsVerb(job.Verb) && WebWords.Sought(job.Clause) is not null) isGuess = true;
             maybe = Click(one, job, isOther || isGuess ? Math.Min(pick.P, Sure - 0.01) : pick.P);
+            // The words themselves in plain sight are worth more than a guess without one of them.
+            if (!isNear && isFree && await SeenAsync(false) is { } plain) return ClickOn(plain.Bounds, plain.Text);
             // A pick that has nothing in common with the words waits until the rest of the list was seen.
             if (pick.P >= Sure && !isOther && !isGuess && (isNear || pick.P >= 0.9 || !(screen.Partial || screen.HasAbove) || job.Looks >= Scrolls)) return maybe;
         }
 
         if (maybe is null && matcher.Heard(job.Clause) is { } heard) maybe = Click(heard, job, Likely);
 
-        // Some apps leave out buttons in what they tell Windows, but the words are in plain sight.
-        var lines = (await _desktop.ReadPictureAsync(screen.Window)).Where(l => IsWritten(l.Text, job.Clause)).ToList();
-        if (lines.Count == 1) return Do(new Step.ClickPoint(lines[0].Bounds.CenterX, lines[0].Bounds.CenterY, lines[0].Text));
+        if (await SeenAsync(isFree && !(maybe is not null && isNear)) is { } inSight) return ClickOn(inSight.Bounds, inSight.Text);
+        if (noModel is not null) throw noModel;
         if (maybe is not null && isNear) return maybe;
         if (LookOn(job, screen) is { } way) return Do(new Step.Scroll(way, 2) { Seeks = true });
         if (_looksUp && job.Clicks == 0 && WebWords.Sought(job.Clause) is { } sought)
@@ -1730,6 +1899,9 @@ public sealed class TaskPlan
         var label = Text.Words(element.Label);
         // Nor is "Search tabs" what somebody wants who says "scroll more", or the tab of the page "the first video".
         if (!element.InPage && _isBrowser && !label.Any(l => !Lexicon.IsSmall(l) && Wanted.Of(job.Clause).Words.Any(w => Matcher.Closeness(w, l) >= 0.6))) return false;
+        // "Scroll a bit" and "paste it" say what to do and to nothing in the window: whatever has no word of it is none of theirs.
+        if (Literal.Contains(job.Verb) && !label.Any(l => !Lexicon.IsSmall(l) && Wanted.Of(job.Clause).Words.Any(w => Matcher.Closeness(w, l) >= 0.6))) return false;
+        if (job.Verb is "close" or "move" && label.Count > 0 && Lexicon.IsMaker(label[0])) return false;
         if (element.Role is not ("button" or "menu item" or "split button" or "link")) return true;
         // A menu with the name of the app is on every page of it.
         if (label.Count == 0 || Text.Normalized(element.Label) == Text.Normalized(_window)) return false;
@@ -1740,6 +1912,8 @@ public sealed class TaskPlan
         if (Lexicon.IsSaidOnly(label[0]) && !said.Any(w => Matcher.Closeness(w, label[0]) >= 0.6)) return false;
         return label.Count == 1 || !Lexicon.IsMaker(label[0]) || said.Any(Lexicon.IsMaker) || job.Kind == JobKind.Write;
     }
+
+    private static readonly HashSet<string> Literal = ["scroll", "zoom", "paste", "page", "type", "dictate", "write", "reply", "archive", "compose", "comment"];
 
     private Step.Menu? Menu(Job job, WindowInfo window)
     {
@@ -1769,11 +1943,15 @@ public sealed class TaskPlan
     {
         var window = screen.Window;
         var words = Text.Words(clause);
+        if (Lexicon.IsReaching(words.FirstOrDefault() ?? "") && InSight.Room(screen.Controls, string.Join(' ', Wanted.Of(clause).Words.Where(w => w != "channel"))) is not null) return null;
         for (var i = 1; i < words.Count; i++)
         {
             // "Pause Spotify" names the app right after the verb, and nothing else.
             if (i == 1 && _apps.Named(string.Join(' ', words.Skip(1))) is { } whole && !IsAbout(window, whole.Name) && !IsThing(string.Join(' ', words.Skip(1)), words[0], screen)) return whole;
             if (words[i - 1] is not ("open" or "launch" or "start" or "in" or "to" or "on" or "from")) continue;
+            // "Click on Teams" is a thing here, and "Tasklark Test" is no Tasklark: as a name it goes on.
+            if (i == 2 && words[1] == "on" && JustClick.Contains(words[0])) continue;
+            if (Capitals.Match(clause) is { Success: true } titled && _apps.Named(titled.Value) is null && Text.Words(titled.Value) is { Count: > 1 } entire && entire.SequenceEqual(words.Skip(i))) continue;
             for (var length = Math.Min(4, words.Count - i); length > 0; length--)
             {
                 // "The YouTube Music tab" is a part of a window, whatever apps there are.
@@ -1784,6 +1962,9 @@ public sealed class TaskPlan
         }
         return null;
     }
+
+    /// <summary>"Tasklark Test" at the end of "go to Tasklark Test".</summary>
+    private static readonly Regex Capitals = new(@"(?<=\s)\p{Lu}[\w'-]*(?:\s+\p{Lu}[\w'-]*)+(?=[.!]?$)", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// "Email", "notes" and "code" are names for an app only for somebody who wants to get there. "Delete email"
@@ -1807,6 +1988,8 @@ public sealed class TaskPlan
         // "The notes folder" is a folder, and "the music tab" a tab.
         if (job.Steps.Count > 0 || IsPointing(job.Clause) || Text.Words(job.Clause).Any(w => (w != "page" && IsPartOfWindow(w)) || w is "file" or "files" or "folder" or "folders" or "document" or "documents")) return null;
         var topics = Lexicon.All.SelectMany(l => l.Topics).Where(t => t.Words.Matches(job.Clause)).ToList();
+        // "Show online friends" is about them, and not about the web.
+        if (topics is [{ Name: "web" }] && Regex.IsMatch(job.Clause, @"\bonline (?!(?:please|now|today)\b)\w", RegexOptions.IgnoreCase)) return null;
         if (topics.Count == 0 || topics.Any(t => IsHere(t, screen))) return null;
         // "The email address", "the email field": what a form asks for, and no mail.
         if (topics.Any(t => t.Name == "mail") && AboutAnAddress.IsMatch(job.Clause)) return null;

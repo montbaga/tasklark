@@ -10,6 +10,8 @@ namespace Tasklark.Win;
 public sealed class ScreenReader
 {
     private const int MaxItems = 1500;
+    // Each is a trip of its own to the other process.
+    private const int MaxAsked = 40;
 
     private static class Prop
     {
@@ -29,8 +31,8 @@ public sealed class ScreenReader
     };
 
     private readonly CUIAutomation8 _automation = new();
-    private readonly IUIAutomationCacheRequest _cache, _kinds;
-    private readonly IUIAutomationCondition _shown, _any;
+    private readonly IUIAutomationCacheRequest _cache, _kinds, _raw;
+    private readonly IUIAutomationCondition _shown, _any, _aside, _text;
 
     public ScreenReader()
     {
@@ -51,9 +53,16 @@ public sealed class ScreenReader
         _kinds.AddProperty(Prop.ControlType);
         _kinds.AddProperty(Prop.ClassName);
         _any = _automation.CreateTrueCondition();
+        _text = _automation.CreatePropertyCondition(Prop.ControlType, 50020);
         _shown = _automation.CreateAndCondition(
             _automation.CreatePropertyCondition(Prop.IsControlElement, true),
             _automation.CreatePropertyCondition(Prop.IsOffscreen, false));
+        _raw = _cache.Clone();
+        _raw.TreeFilter = _automation.RawViewCondition;
+        // Texts that an app calls a mere part of something else.
+        _aside = _automation.CreateAndCondition(
+            _automation.CreateAndCondition(_automation.CreatePropertyCondition(Prop.IsControlElement, false), _automation.CreatePropertyCondition(Prop.IsOffscreen, false)),
+            _automation.CreatePropertyCondition(Prop.ControlType, 50020));
     }
 
     public ScreenState Read(WindowInfo window)
@@ -65,13 +74,54 @@ public sealed class ScreenReader
         foreach (var popup in PopupsOf(window))
         {
             var before = items.Count;
-            partial |= ReadInto(items, popup, window, isPopup: true, ref above);
+            partial |= ReadInto(items, popup, window, ref above);
             if (Native.ClassOf(popup) == "#32770" || IsModal(popup)) MarkDialog(items, before, Native.TitleOf(popup), dialogs);
         }
         var start = items.Count;
-        partial |= ReadInto(items, window.Handle, window, isPopup: false, ref above);
+        partial |= ReadAwake(items, window, ref above);
         if (Native.ClassOf(window.Handle) == "#32770") MarkDialog(items, start, window.Title, dialogs);
         return new ScreenState(window, items) { Partial = partial, HasAbove = above, Dialog = dialogs.Count > 0 ? string.Join(' ', dialogs) : null };
+    }
+
+    // When each window with a page in it was last asked.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, long> _asked = new();
+
+    /// <summary>
+    /// Browsers and apps built on one describe their pages only once somebody has asked, and the first answer has only a part of it.
+    /// So a window that wasn't asked for a while is read until it says the same twice, and not at once.
+    /// </summary>
+    private bool ReadAwake(List<Element> items, WindowInfo window, ref bool above)
+    {
+        var start = items.Count;
+        var before = above;
+        var partial = ReadInto(items, window.Handle, window, ref above);
+        if (!HasWebContent(window)) return partial;
+        var since = Environment.TickCount64;
+        var isNew = !_asked.TryGetValue(window.Handle, out var last) || since - last > 60_000;
+        _asked[window.Handle] = since;
+        // One that is covered by another says nothing of its page, however long one waits.
+        if (!isNew || !IsInFront(window)) return partial;
+        for (var had = items.Count - start; Environment.TickCount64 - since < 1500;)
+        {
+            Thread.Sleep(100);
+            items.RemoveRange(start, items.Count - start);
+            above = before;
+            partial = ReadInto(items, window.Handle, window, ref above);
+            var has = items.Count - start;
+            if (has == had && Environment.TickCount64 - since >= 350 && items.Skip(start).Count(i => i.InPage) > 3) break;
+            had = has;
+        }
+        _asked[window.Handle] = Environment.TickCount64;
+        return partial;
+    }
+
+    private static bool IsInFront(WindowInfo window)
+    {
+        var front = Native.GetForegroundWindow();
+        if (front == window.Handle || front == 0 || !Native.IsAppWindow(front)) return true;
+        // Tasklark's own panel lies over it and covers next to nothing, as does a menu or a hint.
+        Native.GetWindowThreadProcessId(front, out var process);
+        return process == Environment.ProcessId;
     }
 
     private static bool IsModal(nint popup)
@@ -101,25 +151,22 @@ public sealed class ScreenReader
     }
 
     /// <summary>True when something was left out.</summary>
-    private bool ReadInto(List<Element> items, nint handle, WindowInfo window, bool isPopup, ref bool above)
+    private bool ReadInto(List<Element> items, nint handle, WindowInfo window, ref bool above)
     {
         List<IUIAutomationElementArray> found = [];
-        for (var attempt = 0; attempt < 4; attempt++)
+        try
         {
-            try
-            {
-                var root = _automation.ElementFromHandle(handle);
-                if (root is null) return false;
-                found = Under(root, handle, _shown);
-            }
-            catch (COMException) { return true; }
-            // Browsers and apps built on one describe their pages only once somebody has asked.
-            if (isPopup || found.Sum(f => f.Length) > 12 || !HasWebContent(window)) break;
-            Thread.Sleep(250);
+            var root = _automation.ElementFromHandle(handle);
+            if (root is null) return false;
+            found = Under(root, handle, _shown);
         }
+        catch (COMException) { return true; }
         var bounds = Native.BoundsOf(handle);
         var page = default(Box);
         var partial = false;
+        var isBrowser = Urls.BrowserOf(window.Exe) is not null;
+        List<(int At, Element Row, bool IsPressed)> nameless = [];
+        List<Element> texts = [];
         foreach (var (part, i) in found.SelectMany(f => Enumerable.Range(0, f.Length).Select(i => (f, i))))
         {
             if (items.Count >= MaxItems) return true;
@@ -135,24 +182,54 @@ public sealed class ScreenReader
                 above |= at > 0.5;
             }
             if (box.Intersect(bounds).IsEmpty) continue;
-            if (ToElement(element, type, box, page) is { } item) items.Add(item);
+            if (ToElement(element, type, box, page) is { } item)
+            {
+                items.Add(item);
+                if (type == 50020) texts.Add(item);
+            }
+            else if (!isBrowser && (type is 50007 or 50024 or 50029 || Is(element, Prop.IsInvokeAvailable)) && ToElement(element, type, box, page, "?") is { } row)
+                nameless.Add((items.Count, row, Is(element, Prop.IsInvokeAvailable)));
         }
+        if (Rows.LackText(nameless, texts))
+        {
+            try
+            {
+                foreach (var part in Under(_automation.ElementFromHandle(handle), handle, _aside, _raw))
+                    for (var i = 0; i < Math.Min(part.Length, MaxItems); i++)
+                        if (part.GetElement(i) is var text && ToElement(text, 50020, ToBox(text.CachedBoundingRectangle), page) is { } said) texts.Add(said);
+            }
+            catch (COMException) { }
+        }
+        var asked = 0;
+        foreach (var (at, row) in Rows.Named(nameless, texts, items, r => asked++ < MaxAsked ? TextsIn(r) : []).ToList().AsEnumerable().Reverse()) items.Insert(at, row);
         return partial;
+    }
+
+    /// <summary>The texts that belong to a control, wherever they are: Discord keeps the names of its servers in texts without a place.</summary>
+    private IReadOnlyList<string> TextsIn(Element row)
+    {
+        try
+        {
+            return row.Handle is IUIAutomationElement e && e.FindAllBuildCache(TreeScope.TreeScope_Descendants, _text, _cache) is { } found
+                ? [.. Enumerable.Range(0, Math.Min(found.Length, 4)).Select(i => Text.OneLine((found.GetElement(i).CachedName ?? "").Trim(), 100))] : [];
+        }
+        catch (COMException) { return []; }
     }
 
     /// <summary>
     /// All that is in a window. A browser that was covered by another window tells of the pages of its hidden tabs too,
     /// all of them over its tab bar. Those hang at the window itself, and the page that shows is within the browser's own frame.
     /// </summary>
-    private List<IUIAutomationElementArray> Under(IUIAutomationElement root, nint handle, IUIAutomationCondition which)
+    private List<IUIAutomationElementArray> Under(IUIAutomationElement root, nint handle, IUIAutomationCondition which, IUIAutomationCacheRequest? cache = null)
     {
+        cache ??= _cache;
         if (Native.ClassOf(handle) == "Chrome_WidgetWin_1" && root.FindAllBuildCache(TreeScope.TreeScope_Children, _any, _kinds) is { } parts)
         {
             var all = Enumerable.Range(0, parts.Length).Select(parts.GetElement).ToList();
             if (all.Any(IsPage) && all.Any(p => p.CachedClassName == "BrowserRootView"))
-                return [.. all.Where(p => !IsPage(p)).Select(p => p.FindAllBuildCache(TreeScope.TreeScope_Subtree, which, _cache)).Where(f => f is not null)];
+                return [.. all.Where(p => !IsPage(p)).Select(p => p.FindAllBuildCache(TreeScope.TreeScope_Subtree, which, cache)).Where(f => f is not null)];
         }
-        return root.FindAllBuildCache(TreeScope.TreeScope_Descendants, which, _cache) is { } found ? [found] : [];
+        return root.FindAllBuildCache(TreeScope.TreeScope_Descendants, which, cache) is { } found ? [found] : [];
 
         static bool IsPage(IUIAutomationElement part) => part.CachedControlType == 50030;
     }
@@ -165,7 +242,7 @@ public sealed class ScreenReader
     private static bool Is(IUIAutomationElement e, int property) => e.GetCachedPropertyValue(property) is true;
     private static double Number(IUIAutomationElement e, int property) => e.GetCachedPropertyValue(property) is double d ? d : -1;
 
-    private static Element? ToElement(IUIAutomationElement e, int type, Box box, Box page)
+    private static Element? ToElement(IUIAutomationElement e, int type, Box box, Box page, string? called = null)
     {
         var invokes = Is(e, Prop.IsInvokeAvailable);
         if (!Roles.TryGetValue(type, out var role))
@@ -174,7 +251,7 @@ public sealed class ScreenReader
             if (!invokes && !Is(e, Prop.IsToggleAvailable) && !Is(e, Prop.IsSelectionItemAvailable)) return null;
             role = Is(e, Prop.IsSelectionItemAvailable) ? "list item" : "button";
         }
-        var name = (e.CachedName ?? "").Trim();
+        var name = called ?? (e.CachedName ?? "").Trim();
         var password = Is(e, Prop.IsPassword);
         var readOnly = !Is(e, Prop.IsValueAvailable) || Is(e, Prop.ValueIsReadOnly);
         // Rich editors have no Value pattern but take the keyboard.

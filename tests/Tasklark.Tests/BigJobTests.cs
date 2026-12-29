@@ -93,6 +93,39 @@ public class BigWorkTests
     public void AllElseStaysOnThisPc(string request) => Assert.False(BigWork.Looks(request));
 
     [Theory]
+    [InlineData("tick everything on this list that has to go in the fridge")]
+    [InlineData("please select all the mails that are older than a month")]
+    [InlineData("uncheck every box with a price over 20 euro")]
+    [InlineData("mark all the messages from people who asked something")]
+    [InlineData("can you check off everything that is done")]
+    [InlineData("star each song without words")]
+    public void SomeOfManyTakesChoosing(string request) => Assert.True(BigWork.Sweeps(request) && BigWork.Looks(request));
+
+    [Theory]
+    [InlineData("select everything")]
+    [InlineData("select all the text")]
+    [InlineData("delete everything in this field")]
+    [InlineData("tick the box that says I agree")]
+    [InlineData("tick all the boxes")]
+    [InlineData("click the button that says every day")]
+    [InlineData("check my mail")]
+    [InlineData("add everything to the cart")]
+    [InlineData("close all tabs with videos")]
+    public void OneThingOrAllOfThemDoesNot(string request) => Assert.False(BigWork.Sweeps(request));
+
+    /// <summary>With no AI at hand it says so. To do one of them and call it done would be worse.</summary>
+    [Fact]
+    public async Task NothingIsDoneByHalves()
+    {
+        var rig = new Rig(new SimWindow("Google Chrome", "chrome.exe", "List").Add("check box", "Milk", with: e => e with { On = false }).Add("check box", "Salt", with: e => e with { On = false }));
+        var outcome = await rig.Run("tick everything on this list that has to go in the fridge");
+        Assert.Equal(OutcomeKind.Failed, outcome.Kind);
+        Assert.True(outcome.CanPassOn);
+        Assert.Empty(rig.Did);
+        Assert.Empty(rig.Model.Asked);
+    }
+
+    [Theory]
     [InlineData("now draw the hands again in red and make them thicker")]
     [InlineData("make it a bit bigger please")]
     [InlineData("change the number of guests to four and write in the message that we bring a cake")]
@@ -228,4 +261,96 @@ public sealed class BigJobTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task AnEndWithoutAWordIsAFailure() =>
         Assert.Equal(OutcomeKind.Failed, (await StandIn("exit 3").RunAsync("x", "m", "low", 1, _ => { }, default)).Kind);
+
+    private const string TellsWho = """
+        $id = $PID
+        '' | Out-File (Join-Path (Split-Path $PSCommandPath) "$id.pid")
+        $job = [Console]::In.ReadToEnd()
+        '{"type":"assistant","message":{"content":[{"type":"text","text":"at work"}]}}'
+        '{"type":"result","subtype":"success","is_error":false,"result":"' + $id + '"}'
+        """;
+
+    private static bool Lives(string id) => Process.GetProcesses().Any(p => p.Id == int.Parse(id));
+
+    /// <summary>The one that was started ahead gets the job, and before that it is nobody's hand.</summary>
+    [Fact(Timeout = 60000)]
+    public async Task TheOneThatIsReadyDoesTheJob()
+    {
+        using var job = StandIn(TellsWho);
+        job.Prepare("m", "low", 1);
+        var ready = await Child();
+        Assert.False(job.Owns(uint.Parse(ready)));
+        // Asked for again, it is still the same one.
+        job.Prepare("m", "low", 1);
+        Assert.Equal(new Outcome(OutcomeKind.Answered, ready), await job.RunAsync("x", "m", "low", 1, _ => Assert.True(job.Owns(uint.Parse(ready))), default));
+        // Another model, or none ready: a new one.
+        job.Prepare("m", "low", 1);
+        ready = await Child(ready);
+        var other = await job.RunAsync("x", "another", "low", 1, _ => { }, default);
+        Assert.Equal(OutcomeKind.Answered, other.Kind);
+        Assert.NotEqual(ready, other.Message);
+        for (var i = 0; i < 50 && Lives(ready); i++) await Task.Delay(100);
+        Assert.False(Lives(ready));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task WhoeverWaitsInVainIsLetGo()
+    {
+        var job = StandIn(TellsWho);
+        job.Prepare("m", "low", 1);
+        var ready = await Child();
+        job.Dispose();
+        for (var i = 0; i < 50 && Lives(ready); i++) await Task.Delay(100);
+        Assert.False(Lives(ready));
+    }
+
+    /// <summary>It gave up waiting without a word: a new one does the job, and only then.</summary>
+    [Theory(Timeout = 60000)]
+    [InlineData(false, OutcomeKind.Answered)]
+    [InlineData(true, OutcomeKind.Failed)]
+    public async Task OneThatFailsWithoutAWordIsReplaced(bool speaks, OutcomeKind kind)
+    {
+        var mark = Path.Combine(_folder, "first");
+        using var job = StandIn($$"""
+            if (-not (Test-Path '{{mark}}')) {
+              '' | Out-File '{{mark}}'
+              $job = [Console]::In.ReadToEnd()
+              if ('{{speaks}}' -eq 'True') { '{"type":"assistant","message":{"content":[{"type":"text","text":"at work"}] } }' }
+              exit 3
+            }
+            """ + "\n" + TellsWho);
+        job.Prepare("m", "low", 1);
+        for (var i = 0; i < 100 && !File.Exists(mark); i++) await Task.Delay(100);
+        Assert.Equal(kind, (await job.RunAsync("x", "m", "low", 1, _ => { }, default)).Kind);
+    }
+
+    /// <summary>The stand-in that waits now.</summary>
+    private async Task<string> Child(string? not = null)
+    {
+        for (var i = 0; ; i++)
+        {
+            Assert.True(i < 100);
+            if (Directory.GetFiles(_folder, "*.pid").Select(f => Path.GetFileNameWithoutExtension(f)).FirstOrDefault(p => p != not && Lives(p)) is { } id) return id;
+            await Task.Delay(50);
+        }
+    }
+
+    [Theory]
+    [InlineData("click the blue button", true)]
+    [InlineData("reply to Tom that I agree", true)]
+    [InlineData("please scroll to the comments", true)]
+    [InlineData("shorten this text", true)]
+    [InlineData("find me a flight to Rome", false)]
+    [InlineData("who won the match yesterday", false)]
+    [InlineData("compare three laptops and make a table in Excel", false)]
+    [InlineData("what does this page say about prices?", true)]
+    public void TheWindowGoesAlongOnlyWhenTheJobIsAboutIt(string request, bool isHere) => Assert.Equal(isHere, BigWork.IsHere(request));
+
+    [Fact]
+    public void WhatTheWindowShowsStandsBelowTheJob()
+    {
+        var text = BigJob.Message("press save", null, "Shop", ["Shop"], [], new DateTime(2026, 3, 2, 9, 5, 0), "App: Shop\n- [e1] button \u201CSave\u201D");
+        Assert.True(text.IndexOf("The job: press save", StringComparison.Ordinal) < text.IndexOf("[e1] button", StringComparison.Ordinal));
+        Assert.DoesNotContain("What `look` tells", BigJob.Message("press save", null, "Shop", ["Shop"], [], DateTime.Now));
+    }
 }

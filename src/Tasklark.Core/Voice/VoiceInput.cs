@@ -376,6 +376,8 @@ public static class SpeechGate
         var request = name.After(text) is { Length: > 0 } rest ? rest : text;
         // A big job is told in more than one breath.
         if (BigWork.Named(request) is not null || BigWork.Looks(request)) return ForABigJob;
+        // "Message Monty": a name may have a second word, but nothing else is missing.
+        if (Job.IsChat(request)) return 0.45f;
         var words = Text.Words(request);
         var goesOn = words.Count < 2 || words.Any(w => Lexicon.All.Any(l => l.TypingWords.Contains(w))) || Lexicon.IsSmall(words[^1]) || Lexicon.IsVerb(words[^1]);
         return goesOn ? 1 : Lexicon.IsVerb(words[0]) ? 0.6f : 0.7f;
@@ -394,7 +396,7 @@ public static class SpeechGate
         if (SwitchTo.In(text) is { } wanted && (WindowsPlaces.RadioOf(wanted.Name) is not null || WindowsPlaces.PageWithSwitch(wanted.Name) is not null)) return true;
         return Grammar.Parse(text) is { Count: > 0 } all && all.All(c => c switch
         {
-            Command.Scroll or Command.Press or Command.Place or Command.Repeat or Command.Shortcut or Command.UnderMouse or Command.CloseWindow { AppName: null } => true,
+            Command.Scroll or Command.ToPage or Command.ToLine or Command.Press or Command.Place or Command.Repeat or Command.Shortcut or Command.UnderMouse or Command.CloseWindow { AppName: null } => true,
             // "Turn it up", "pause", "mute": nobody goes on after them. A lone "play" may still get its song.
             Command.Media media => media.Act != MediaAct.Play || Text.Words(text).Count > 1,
             Command.Pc or Command.Power or Command.CancelAlarms or Command.EmptyBin or Command.SettingsPage => true,
@@ -433,7 +435,7 @@ public static class SpeechGate
     /// </summary>
     public static bool IsCommand(string text)
     {
-        if (BigWork.Named(text) is not null || Grammar.Parse(text) is { Count: > 0 } || Arithmetic.Keys(text) is not null || Arithmetic.Next(text) is not null || Hindi.IsRequest(text)) return true;
+        if (BigWork.Named(text) is not null || Grammar.Parse(text) is { Count: > 0 } || Arithmetic.Keys(text) is not null || Arithmetic.Next(text) is not null || Hindi.IsRequest(text) || Job.IsChat(text)) return true;
         // "Can you turn it on?" asks for the same as "turn it on".
         var isAsked = Regex.IsMatch(text, @"^\W*(?:(?:and|now|so|then|okay|ok)\W+)*(?:can|could|would|will) you\b", RegexOptions.IgnoreCase);
         return (isAsked || !text.TrimEnd().EndsWith('?')) && Text.Words(Phrasing.WithoutOpening(text)) is [var first, _, ..] && Lexicon.IsVerb(first);

@@ -12,11 +12,13 @@ namespace Tasklark.Agents;
 /// It gets the tools of Tasklark and a web search, and neither files nor a command line, so every step it
 /// wants on this PC comes through the same door as that of any agent, and waits at the same questions.
 /// </summary>
-public sealed class BigJob(string exe, string folder, Func<(string Program, string[] First)?>? find = null, string id = AiCatalog.Claude)
+public sealed class BigJob(string exe, string folder, Func<(string Program, string[] First)?>? find = null, string id = AiCatalog.Claude) : IDisposable
 {
     private readonly AiMaker _maker = AiCatalog.Of(id)!;
     public const string Name = "Claude";
     private Native.ProcessGroup? _group;
+    private readonly Lock _gate = new();
+    private Running? _ahead;
 
     /// <summary>What the person asked before, and what came of it: "now put that in an email" is about it.</summary>
     public sealed record Before(string Request, string Answer);
@@ -69,7 +71,8 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
         You do the big jobs in Tasklark, an app on this person's Windows PC. Its tools are your eyes and hands: you see the windows and work them as a person would. The person gave you one job and waits for it to be finished. Do it; never explain how they could do it themselves.
 
         How to work
-        - `open` an app or page, `look`, act on an id, look again. `then: "look"` saves a call, and `steps` does a run of simple steps in one.
+        - `open` an app or page and you see it at once; `look`, act on an id, look again. `then: "look"` saves a call, and `steps` does a run of simple steps in one.
+        - What the window in front shows may come with the job. Then begin with the action itself: a small job is one call and a few words.
         - {{search}} Open a page in the browser when the job needs the page itself: a price of today, a form, something of the person's own.
         - A window that tells `look` little is seen with `screenshot`; then `click` takes x and y in that picture, and `drag` an `area` of it.
         - The person waits, so be quick: as few calls as you can. Fill in a form with one `steps`. Draw freehand with the pen or brush that is chosen: one `drag` with all circles and lines. In a game send ten keys or more with one `steps`, and look only when it matters.
@@ -97,8 +100,8 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
     /// <summary>The apps for documents among all that are installed.</summary>
     public static IEnumerable<string> ForDocuments(IEnumerable<string> apps) => apps.Where(a => a.Length < 30 && Writes.IsMatch(a)).Take(12);
 
-    /// <summary>Names of apps only: a title can hold the subject of a mail.</summary>
-    public static string Message(string request, Before? before, string? inFront, IEnumerable<string> open, IEnumerable<string> documents, DateTime now)
+    /// <summary>Names of apps only: a title can hold the subject of a mail. `shows`: what the window in front shows, for a job that is about it.</summary>
+    public static string Message(string request, Before? before, string? inFront, IEnumerable<string> open, IEnumerable<string> documents, DateTime now, string? shows = null)
     {
         var text = new StringBuilder();
         if (before is not null) text.Append($"Just before, the person asked: {Text.OneLine(before.Request, 600)}\nWhat came of it: {Text.OneLine(before.Answer, 2000)}\n\n");
@@ -106,6 +109,7 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
         if (inFront is not null) text.Append($" In front: {inFront}.");
         if (open.Distinct().ToList() is { Count: > 0 } names) text.Append($" Open: {string.Join(", ", names)}.");
         if (documents.Distinct().ToList() is { Count: > 0 } apps) text.Append($" For documents this PC has: {string.Join(", ", apps)}.");
+        if (shows is not null) text.Append($"\n\nWhat `look` tells about the window in front right now. The ids are good, so there is no need to look first:\n{shows}");
         return text.ToString();
     }
 
@@ -124,7 +128,7 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
         };
         string[] arguments =
         [
-            .. claude.First, "--print", "--output-format", "stream-json", "--verbose", "--model", model, "--effort", effort,
+            .. claude.First, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model, "--effort", effort,
             // Its own tools go, all but the search; whatever else it might ask for is refused without a question.
             "--tools", "WebSearch", "--strict-mcp-config", "--mcp-config", servers, "--allowedTools", "WebSearch", "mcp__tasklark", "--permission-mode", "dontAsk",
             // The person's hooks, plug-ins and notes are for their coding.
@@ -142,36 +146,120 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
 
     // Doing it ------------------------------------------------------------------------------
 
+    /// <summary>The app as it runs, before or while it has a job. Its group ends with it, and so does everything in it.</summary>
+    private sealed class Running(Process process, Native.ProcessGroup group, string kind, Task<string> errors) : IDisposable
+    {
+        public Process Process => process;
+        public Native.ProcessGroup Group => group;
+        /// <summary>All that it was started with: with another model or other words it is another one.</summary>
+        public string Kind => kind;
+        public Task<string> Errors => errors;
+        public DateTime Since { get; } = DateTime.Now;
+        public void Dispose() { group.Dispose(); process.Dispose(); }
+    }
+
+    private Running Begin(ProcessStartInfo start)
+    {
+        var group = new Native.ProcessGroup();
+        try
+        {
+            var process = Process.Start(start) ?? throw new IOException("Windows did not start it.");
+            group.Add(process);
+            return new Running(process, group, KindOf(start), process.StandardError.ReadToEndAsync());
+        }
+        catch { group.Dispose(); throw; }
+    }
+
+    private static string KindOf(ProcessStartInfo start) => string.Join('\0', start.ArgumentList.Prepend(start.FileName));
+
+    /// <summary>How long one that has no job yet is kept.</summary>
+    public static readonly TimeSpan Keeps = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// Starts the app before there is a job, so that the job need not wait for that. It says nothing to anybody until it
+    /// gets one, and has no hands either: only what the running job started comes in at Tasklark's door.
+    /// </summary>
+    public void Prepare(string model, string effort, double budget)
+    {
+        // One that reads its job from a file has to have it first.
+        if (HelperApps.TakesFile(_maker.Id) || _group is not null || (find ?? Look)() is not { } program) return;
+        try
+        {
+            var start = Start(program, "", model, effort, budget);
+            Running ahead;
+            lock (_gate)
+            {
+                if (_ahead is { Process.HasExited: false } there && there.Kind == KindOf(start) && DateTime.Now - there.Since < Keeps / 2) return;
+                _ahead?.Dispose();
+                ahead = _ahead = Begin(start);
+            }
+            _ = Task.Delay(Keeps).ContinueWith(_ => { lock (_gate) if (ReferenceEquals(_ahead, ahead)) { ahead.Dispose(); _ahead = null; } }, TaskScheduler.Default);
+        }
+        // The job will tell what is wrong.
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException) { }
+    }
+
+    /// <summary>Lets go of the one that waits for a job.</summary>
+    public void Dispose() { lock (_gate) { _ahead?.Dispose(); _ahead = null; } }
+
+    private Running? Taken(string kind)
+    {
+        lock (_gate)
+        {
+            var ahead = _ahead;
+            _ahead = null;
+            if (ahead is null || !ahead.Process.HasExited && ahead.Kind == kind) return ahead;
+            ahead.Dispose();
+            return null;
+        }
+    }
+
     /// <summary>`says` gets the short words on what is done now.</summary>
     public async Task<Outcome> RunAsync(string message, string model, string effort, double budget, Action<string> says, CancellationToken ct)
     {
-        var app = _maker.AppName;
         if ((find ?? Look)() is not { } program) return new(OutcomeKind.Failed, NotThereFor(_maker));
-        using var group = new Native.ProcessGroup();
-        Process? process;
-        try { process = Process.Start(Start(program, message, model, effort, budget)); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { return new(OutcomeKind.Failed, $"{app} did not start: {e.Message}"); }
-        if (process is null) return new(OutcomeKind.Failed, $"{app} did not start.");
-        using var _ = process;
-        group.Add(process);
-        _group = group;
-        var report = new HelperApps.Report(_maker);
         try
         {
-            var errors = process.StandardError.ReadToEndAsync(ct);
-            await process.StandardInput.WriteAsync((HelperApps.TakesFile(_maker.Id) ? "" : message).AsMemory(), ct);
+            var start = Start(program, message, model, effort, budget);
+            if (Taken(KindOf(start)) is { } ahead)
+            {
+                var (outcome, heard) = await WorkAsync(ahead, message, says, ct);
+                // It had waited, and something about that did not suit it. Nothing was done yet, so a new one may try.
+                if (heard || outcome.Kind != OutcomeKind.Failed) return outcome;
+                Log.Write("big job", "the one that was ready did not answer, so a new one starts");
+            }
+            return (await WorkAsync(Begin(start), message, says, ct)).Outcome;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { return new(OutcomeKind.Failed, $"{_maker.AppName} did not start: {e.Message}"); }
+    }
+
+    /// <summary>`Heard`: the AI said or did something.</summary>
+    private async Task<(Outcome Outcome, bool Heard)> WorkAsync(Running running, string message, Action<string> says, CancellationToken ct)
+    {
+        using var _ = running;
+        var (app, process, heard) = (_maker.AppName, running.Process, false);
+        _group = running.Group;
+        var report = new HelperApps.Report(_maker);
+        var reports = _maker.Id is AiCatalog.Claude or "grok";
+        try
+        {
+            var words = _maker.Id == AiCatalog.Claude ? new JsonObject { ["type"] = "user", ["message"] = new JsonObject { ["role"] = "user", ["content"] = message } }.ToJsonString() + "\n" : HelperApps.TakesFile(_maker.Id) ? "" : message;
+            await process.StandardInput.WriteAsync(words.AsMemory(), ct);
             process.StandardInput.Close();
             Outcome? outcome = null;
-            while (outcome is null && await process.StandardOutput.ReadLineAsync(ct) is { } line) outcome = _maker.Id is AiCatalog.Claude or "grok" ? Read(line, says, _maker) : report.Read(line, says);
-            if (outcome is not null) return outcome;
-            var why = Text.OneLine(HelperApps.Bare(await errors), 300);
+            while (outcome is null && await process.StandardOutput.ReadLineAsync(ct) is { } line)
+            {
+                heard |= !reports || line.Contains("\"assistant\"", StringComparison.Ordinal);
+                outcome = reports ? Read(line, says, _maker) : report.Read(line, says);
+            }
+            if (outcome is not null) return (outcome, heard);
+            var why = Text.OneLine(HelperApps.Bare(await running.Errors.WaitAsync(ct)), 300);
             await process.WaitForExitAsync(ct);
-            if (process.ExitCode == 0 && report.Said is { Length: > 0 } said) return new(OutcomeKind.Answered, said);
+            if (process.ExitCode == 0 && report.Said is { Length: > 0 } said) return (new(OutcomeKind.Answered, said), true);
             Log.Write("big job", "no result: " + why);
-            return new(OutcomeKind.Failed, Explain(why, _maker) ?? $"{app} ended without an answer. tasklark.log says more.");
+            return (new(OutcomeKind.Failed, Explain(why, _maker) ?? $"{app} ended without an answer. tasklark.log says more."), heard);
         }
-        catch (IOException) when (!ct.IsCancellationRequested) { return new(OutcomeKind.Failed, $"{app} ended without an answer."); }
-        // The group ends with it, and so does everything in it.
+        catch (IOException) when (!ct.IsCancellationRequested) { return (new(OutcomeKind.Failed, $"{app} ended without an answer."), heard); }
         finally { _group = null; }
     }
 

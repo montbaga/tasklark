@@ -211,7 +211,7 @@ public sealed class Matcher
         // What a search on a site with videos found.
         else if (IsAboutResults(clause) && Text.Words(clause).Any(w => w is "result" or "hit") && Videos() is { Count: > 0 } found) line = found;
         // On a page without any, the first entry of the menu beside it is not meant.
-        else if (IsAboutVideos(clause) && Videos() is var videos && (videos.Count > 0 || _entries.Any(e => e.Element.InPage))) line = videos;
+        else if ((IsAboutVideos(clause) || IsAboutAny(clause) && Videos().Count > 2) && Videos() is var videos && (videos.Count > 0 || _entries.Any(e => e.Element.InPage))) line = videos;
         else if (wanted.Words.Count > 0) line = OneEach(_entries.Where(e => wanted.Words.All(w => e.Words.Any(x => Closeness(w, x) >= 0.95))).Select(e => e.Element));
         else
         {
@@ -230,6 +230,9 @@ public sealed class Matcher
 
     /// <summary>"The first result", with no other word that says which.</summary>
     public static bool IsAboutResults(string clause) => Wanted.Of(clause) is { Nth: not null, Words.Count: 0 } && Text.Words(clause).Any(w => w is "result" or "results" or "hit" or "website" or "site" or "link");
+
+    /// <summary>"Click the first one": on a page full of videos it is one of those.</summary>
+    private static bool IsAboutAny(string clause) => Text.Words(clause) is ["click" or "tap" or "open" or "press" or "select" or "choose" or "show" or "start", .., "one"];
 
     public static bool IsAboutVideos(string clause) => Wanted.Of(clause) is { Nth: not null, Words.Count: 0 } && Text.Words(clause) is var words && (words.Any(w => w is "video" or "videos" or "clip" or "song") || (words[0] is "play" or "watch" && !words.Any(Lexicon.IsKind)) || (words[0] is "play" or "watch" && words.Contains("one")));
 

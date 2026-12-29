@@ -41,6 +41,15 @@ public sealed partial class SettingsWindow : Window
         both.Children.Add(_pages);
         both.Children.Add(_view);
         Content = both;
+        // Whoever scrolls the page with the mouse over a closed list wants to scroll, and not another language.
+        PreviewMouseWheel += (_, e) =>
+        {
+            var at = e.OriginalSource as DependencyObject;
+            while (at is not null and not ComboBox) at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+            if (at is not ComboBox { IsDropDownOpen: false }) return;
+            e.Handled = true;
+            _view.ScrollToVerticalOffset(_view.VerticalOffset - e.Delta);
+        };
         _host.Updater.Updates.Moved += OnArriving;
         Closed += (_, _) => { _host.Updater.Updates.Moved -= OnArriving; foreach (var d in _downloads.Values) d.Stop.Cancel(); _trying?.Stop.Cancel(); };
     }

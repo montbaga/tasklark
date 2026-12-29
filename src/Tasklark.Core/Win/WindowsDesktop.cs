@@ -176,6 +176,35 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return null; }
     }
 
+    /// <summary>A new tab beside the others, and the folder in it. Without typing its name into the address, which takes four steps.</summary>
+    private static bool OpenTab(WindowInfo window, string at)
+    {
+        if (!Path.GetFileNameWithoutExtension(window.Exe).Equals("explorer", StringComparison.OrdinalIgnoreCase) || window.AppName == "Desktop") return false;
+        try
+        {
+            dynamic shell = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")!)!;
+            List<object> Tabs()
+            {
+                var all = new List<object>();
+                foreach (var tab in shell.Windows())
+                    if ((nint)(long)tab.HWND == window.Handle) all.Add(tab);
+                return all;
+            }
+            var before = Tabs();
+            if (before.Count == 0 || !Native.SendKeys(new KeyCombo(true, false, false, false, "t"))) return false;
+            for (var i = 0; i < 50; i++)
+            {
+                Thread.Sleep(40);
+                if (Tabs() is not { } now || now.Count <= before.Count) continue;
+                dynamic made = now.FirstOrDefault(t => !before.Any(b => ReferenceEquals(b, t))) ?? now[^1];
+                made.Navigate2(at);
+                return true;
+            }
+        }
+        catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        return false;
+    }
+
     private static StepResult Arrange(Step.Arrange arrange, WindowInfo window)
     {
         var column = arrange.By switch { "size" => "System.Size", "type" => "System.ItemTypeText", "date" => "System.DateModified", "date created" => "System.DateCreated", _ => "System.ItemNameDisplay" };
@@ -327,6 +356,7 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
                     else if (move.Copies) File.Copy(move.At, move.To);
                     else File.Move(move.At, move.To);
                     return Show(move.To);
+                case Step.OpenFile { InTab: true } tab when Directory.Exists(tab.At): return front is not null && OpenTab(front, tab.At) ? StepResult.Done : Open(tab.At);
                 case Step.OpenFile open when Directory.Exists(open.At) || File.Exists(open.At) && !Safety.IsProgram(open.At): return Open(open.At);
                 default: return StepResult.Failed("It is not there any more.");
             }
@@ -1024,6 +1054,13 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step is Step.Media or Step.Pc) return FrontWindow();
         // Time for the app to take the key, and for a game to move its pieces.
         if (step is Step.Press { Flows: true }) { await Task.Delay(140, ct); return FrontWindow(); }
+        if (step is Step.Type { Empties: false } or Step.Click { Flows: true })
+        {
+            var shows = await ShowsAsync(step, ct);
+            if (shows && step is Step.Type { Flows: true } or Step.Click && FrontWindow() is { } there && there.Handle == before.Handle) return there;
+        }
+        // The tab is there when that step ends, and its files can come while the next one opens.
+        if (step is Step.OpenFile { InTab: true }) { await Task.Delay(140, ct); return FrontWindow(); }
         var opens = step is Step.OpenApp or Step.OpenUrl or Step.OpenFile or Step.MakeFile or Step.MoveFile;
         var clock = Stopwatch.StartNew();
         await Task.Delay(step is Step.Scroll or Step.Press ? 90 : 160, ct);
@@ -1049,14 +1086,17 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step is Step.OpenUrl { IsAwaited: true }) return FrontWindow();
         // Two pictures alike in a row: nothing moves any more.
         var limit = opens ? 6000 : 2200;
-        ulong last = 0;
-        var (same, size, still) = (0, -1, 0);
+        (nint Window, int[] Cells) last = default;
+        var (same, size, still, hasStood) = (0, -1, 0, false);
         var start = clock.ElapsedMilliseconds;
         while (clock.ElapsedMilliseconds - start < limit && same < 2)
         {
             var front = FrontWindow();
-            var now = front is null ? 0 : (Fingerprint(front.Handle) ^ (ulong)front.Handle);
-            same = now == last && now != 0 ? same + 1 : 0;
+            (nint Window, int[] Cells) now = front is null ? default : (front.Handle, Looks(front.Handle));
+            same = front is not null && now.Window == last.Window && IsAlike(now.Cells, last.Cells) ? same + 1 : 0;
+            hasStood |= same > 0;
+            // A video never stands still, and nobody waits for that.
+            if (!opens && !hasStood && clock.ElapsedMilliseconds - start > 500 && front?.Handle == before.Handle && front.Title == before.Title && IsPlaying) break;
             last = now;
             if (step is Step.OpenUrl && front is not null)
             {
@@ -1072,25 +1112,64 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         return FrontWindow();
     }
 
-    /// <summary>A window's looks in a number. A blinking cursor is too small to count.</summary>
-    private static ulong Fingerprint(nint window)
+    /// <summary>
+    /// Whether what a step did can be read in its field or box by now. Before that the next step must not begin: letters
+    /// still on their way would land in the next field. False for one that shows something else, such as a number it writes in its own way.
+    /// </summary>
+    private async Task<bool> ShowsAsync(Step step, CancellationToken ct)
+    {
+        // Nobody can tell whether it is the old text or the new one.
+        if (step is Step.Type { Into: var into } same && Has(into?.Value, same.Text)) return false;
+        string? last = null;
+        // A slow page takes its letters one by one: as long as more come in, they are waited for.
+        for (var (i, still) = (0, 0); i < 150 && still < 10; i++)
+        {
+            await Task.Delay(30, ct);
+            if (step is Step.Type type)
+            {
+                if (_reader.FocusedText() is not { } now) return false;
+                if (Has(now, type.Text)) return true;
+                still = now == last ? still + 1 : 0;
+                last = now;
+            }
+            else
+            {
+                if (step is Step.Click { Element: { On: { } on, Handle: IUIAutomationElement box } } && Pattern<IUIAutomationTogglePattern>(box, 10015) is { } toggle && IsOn(toggle) == !on) return true;
+                still++;
+            }
+        }
+        return false;
+
+        static bool Has(string? text, string typed) => Text.OneLine(text, 20_000).Contains(Text.OneLine(typed, 20_000), StringComparison.Ordinal);
+        static bool? IsOn(IUIAutomationTogglePattern toggle)
+        {
+            try { return toggle.CurrentToggleState == ToggleState.ToggleState_On; }
+            catch (COMException) { return null; }
+        }
+    }
+
+    /// <summary>Some apps never stand quite still: a small picture that moves is no reason to wait.</summary>
+    private static bool IsAlike(int[] now, int[] before) => now.Length == before.Length && now.Zip(before).Count(p => p.First != p.Second) <= now.Length / 100;
+
+    /// <summary>A window's looks in a few colours. A blinking cursor is too small to count.</summary>
+    private static int[] Looks(nint window)
     {
         using var picture = Capture(window);
-        if (picture is null) return 1;
+        if (picture is null) return [];
         using var small = new Bitmap(48, 32, PixelFormat.Format32bppRgb);
         using (var g = Graphics.FromImage(small))
         {
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
             g.DrawImage(picture, 0, 0, 48, 32);
         }
-        ulong hash = 14695981039346656037;
+        var cells = new int[48 * 32];
         for (var y = 0; y < 32; y++)
             for (var x = 0; x < 48; x++)
             {
                 var c = small.GetPixel(x, y);
-                hash = (hash ^ (ulong)((c.R >> 4) << 8 | (c.G >> 4) << 4 | c.B >> 4)) * 1099511628211;
+                cells[y * 48 + x] = (c.R >> 4) << 8 | (c.G >> 4) << 4 | c.B >> 4;
             }
-        return hash;
+        return cells;
     }
 
     private static Bitmap? Capture(nint window)

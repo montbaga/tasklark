@@ -30,6 +30,9 @@ public sealed record AgentCall(string Tool, string Client, string Session)
     public bool Replace { get; init; }
     /// <summary>Read the window again after the step, to save a call.</summary>
     public bool Then { get; init; }
+    /// <summary>That reading was not asked for, so it is kept short.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsShort { get; init; }
     /// <summary>For `click`: a place on the last picture, and what is there.</summary>
     public double? X { get; init; }
     public double? Y { get; init; }
@@ -38,7 +41,7 @@ public sealed record AgentCall(string Tool, string Client, string Session)
     public bool Mouse { get; init; }
     /// <summary>For `window`: where it goes.</summary>
     public string? Where { get; init; }
-    /// <summary>For `press` within `steps`: another key comes next.</summary>
+    /// <summary>For a step within `steps`: the next one goes on in the same window, so this one need not wait for the window to come to rest.</summary>
     public bool Flows { get; init; }
     /// <summary>For `steps`: each one a call of its own.</summary>
     public AgentCall[]? Steps { get; init; }
@@ -71,12 +74,33 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
     private readonly Dictionary<string, string> _connected = [];
     private readonly Dictionary<string, Memory> _memories = [];
     private CancellationTokenSource? _running;
-    private const int PictureWidth = 1400;
+    private const int PictureWidth = 1400, Much = 40_000, Enough = 14_000;
 
     /// <summary>Tells the helper of the person's own big job by its process. It needs no switch in Settings: the person just asked for it.</summary>
     public Func<uint, bool>? IsOwn { get; set; }
     /// <summary>What the person calls whoever does their big job.</summary>
     public Func<string> OwnName { get; set; } = () => BigJob.Name;
+
+    /// <summary>What the next job of the person was told before it began: it knows those ids from its first step on.</summary>
+    private Memory? _ahead;
+
+    /// <summary>
+    /// A job of the person begins. With `sees` it gets what the window in front shows along with its words, which saves
+    /// the AI a turn, whichever it is. Null when there is nothing to tell, or not without asking the person.
+    /// </summary>
+    public string? Begin(bool sees)
+    {
+        _ahead = null;
+        if (!sees || desktop.IsSystemPromptShowing() || desktop.FrontWindow() is not { } window || Safety.IsPasswordApp(window) || !session.IsOpenToJob(OwnName(), window)) return null;
+        var memory = new Memory { IsOwn = true };
+        var screen = desktop.Read(window);
+        memory.Window = screen.Window;
+        var text = Describe(screen, null, memory, Enough);
+        _ahead = memory;
+        return text;
+    }
+
+    private Memory OwnMemory() => Interlocked.Exchange(ref _ahead, null) ?? new Memory { IsOwn = true };
 
     /// <summary>What `look` told one agent: the ids it knows, and the window it works in.</summary>
     private sealed class Memory
@@ -151,7 +175,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
                     if (key is null)
                     {
                         key = Guid.NewGuid().ToString("n");
-                        lock (_gate) { if (!own) _connected[key] = Shown(call.Client, program); _memories[key] = new Memory { IsOwn = own }; }
+                        lock (_gate) { if (!own) _connected[key] = Shown(call.Client, program); _memories[key] = own ? OwnMemory() : new Memory(); }
                         AgentsChanged?.Invoke();
                     }
                     next = reader.ReadLineAsync(gone.Token).AsTask();
@@ -188,7 +212,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         internal Hands(AgentServer server)
         {
             _server = server;
-            lock (server._gate) server._memories[_key] = new Memory { IsOwn = true };
+            lock (server._gate) server._memories[_key] = server.OwnMemory();
         }
         public Task<AgentReply> DoAsync(AgentCall call, CancellationToken ct) => _server.AnswerAsync(call with { Client = _server.OwnName(), Session = _key }, ct);
         public void Dispose()
@@ -237,6 +261,8 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
             _running = running;
             try
             {
+                // Whoever opens something wants to see it next. For the person's own job that is one turn less to wait for.
+                if (memory.IsOwn && !call.Then && (call.Tool == "open" || call is { Tool: "steps", Steps: [.., { Tool: "open" }] })) call = call with { Then = true, IsShort = true };
                 if (call.Tool != "steps") return await WithLookAsync(await StepAsync(call, memory, running.Token), call, memory, running.Token);
                 return await SeveralAsync(call, memory, running.Token);
             }
@@ -269,7 +295,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         if (window is null) return new(problem!, true);
         var screen = desktop.Read(window);
         memory.Window = screen.Window;
-        var text = Describe(screen, call.Find, memory);
+        var text = Describe(screen, call.Find, memory, call.IsShort ? Enough : Much);
         // A game, a remote desktop, an app that draws itself: there the picture says more.
         if (memory.IsOwn && string.IsNullOrWhiteSpace(call.Find) && screen.Controls.Count(c => c.Label.Length > 0) < 6 && screen.Items.Sum(i => i.Label.Length) < 200)
             text += "\n\nThis window tells little about itself. `screenshot` shows it, and `click` takes a place on that picture.";
@@ -292,7 +318,8 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         for (var i = 0; i < steps.Length; i++)
         {
             if (steps[i].Tool is not ("click" or "type" or "press" or "scroll" or "drag" or "open" or "window")) return new($"{said}{i + 1}. There is no step \u201C{Tasklark.Text.OneLine(steps[i].Tool, 20)}\u201D.", true);
-            var flows = steps[i].Tool == "press" && i + 1 < steps.Length && steps[i + 1].Tool == "press" && Moves.Contains(steps[i].Keys ?? "");
+            var next = i + 1 < steps.Length ? steps[i + 1] : null;
+            var flows = steps[i].Tool == "press" ? next?.Tool == "press" && Moves.Contains(steps[i].Keys ?? "") : steps[i] is { Tool: "type" or "click", Submit: false } && next is { Tool: "type" or "click", Id: not null };
             var reply = await StepAsync(steps[i] with { Client = call.Client, Session = call.Session, Flows = flows }, memory, ct);
             said.Append(i + 1).Append(". ").Append(reply.Text).Append('\n');
             if (reply.IsError) return new(said + (i + 1 < steps.Length ? $"Steps {i + 2} to {steps.Length} were not done." : ""), true);
@@ -319,7 +346,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         return id;
     }
 
-    private static string Describe(ScreenState screen, string? find, Memory memory)
+    private static string Describe(ScreenState screen, string? find, Memory memory, int most)
     {
         var lines = new List<string>();
         var last = "";
@@ -360,7 +387,7 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         var text = new StringBuilder(string.Join('\n', head)).Append('\n');
         foreach (var line in lines)
         {
-            if (text.Length > 40_000) { text.Append("\nThere is more. Give `find` to see a part of it."); break; }
+            if (text.Length > most) { text.Append(most == Much ? "\nThere is more. Give `find` to see a part of it." : "\nThere is more. `look` shows it all, and with `find` a part of it."); break; }
             text.Append('\n').Append(line);
         }
         if (screen.Partial) text.Append("\n\nMore is below what shows. Scroll to see it.");
@@ -440,12 +467,12 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
                 }
                 step = new Step.Choose(rows);
                 break;
-            case "click" when element is not null: step = new Step.Click(element) { Opens = element.Role is "list item" or "data item", ByMouse = call.Mouse }; break;
+            case "click" when element is not null: step = new Step.Click(element) { Opens = element.Role is "list item" or "data item", ByMouse = call.Mouse, Flows = call.Flows && !call.Mouse && element.IsSwitch }; break;
             case "type" when call.Text is { Length: > 0 } text:
                 // With no id it goes where the keyboard is; a field there is judged like one that was named.
                 if (element is null && window is not null && desktop.Read(window).Focused is { IsField: true } here) element = here;
                 if (text.Length > 20_000 || text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'))) return new("That text has keys in it, or is too long.", true);
-                step = new Step.Type(text.Replace("\r\n", "\n"), element) { Replaces = call.Replace };
+                step = new Step.Type(text.Replace("\r\n", "\n"), element) { Replaces = call.Replace, Flows = call.Flows && element is not null };
                 break;
             case "press":
                 if (KeyCombo.Parse(call.Keys) is not { } keys) return new("There is no such key. Give one such as enter, escape, down, ctrl+t or ctrl+shift+z.", true);

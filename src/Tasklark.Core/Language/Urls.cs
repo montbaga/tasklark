@@ -9,6 +9,8 @@ public static class Urls
     /// <summary>`IsWord`: its name is an everyday word too, such as "Target", and only a browser or "website" beside it makes it a site.</summary>
     private sealed record Site(string[] Names, string Home, string? Search, bool IsWord)
     {
+        /// <summary>What it has a page of its own for: "messages", "my profile".</summary>
+        public IReadOnlyDictionary<string, string> Pages { get; init; } = new Dictionary<string, string>();
         public string[] Sounds { get; } = [.. Names.Select(Voice.WakeName.Sound)];
     }
 
@@ -23,7 +25,11 @@ public static class Urls
         using var json = JsonDocument.Parse(stream);
         return [.. json.RootElement.EnumerateObject().Select(s => new Site(
             s.Value.TryGetProperty("names", out var names) ? [.. names.EnumerateArray().Select(n => n.GetString()!)] : [s.Name],
-            s.Value.GetProperty("home").GetString()!, s.Value.TryGetProperty("search", out var search) ? search.GetString() : null, s.Value.TryGetProperty("word", out _)))];
+            s.Value.GetProperty("home").GetString()!, s.Value.TryGetProperty("search", out var search) ? search.GetString() : null, s.Value.TryGetProperty("word", out _))
+        {
+            // "messages|inbox": several names for one page
+            Pages = s.Value.TryGetProperty("pages", out var pages) ? pages.EnumerateObject().SelectMany(p => p.Name.Split('|').Select(n => (n, p.Value.GetString()!))).ToDictionary(p => p.n, p => p.Item2) : new Dictionary<string, string>(),
+        })];
     }
 
     /// <summary>What people call the browsers, and the name Tasklark goes by.</summary>
@@ -111,6 +117,7 @@ public static class Urls
         var verb = match.Groups["verb"].Success;
         var isPage = match.Groups["page"].Success || isForBrowser;
         if (verb && (Named(what) ?? Named(what.Replace(".com", "").Replace(" dot com", "")) ?? Sounding(what, isPage)) is { } site && (isPage || !(site.IsWord || what is "maps" or "web" or "internet" or "the internet" or "online"))) return (site.Home, match.Groups["page"].Success ? null : what, what);
+        if (verb && PartOf(what + match.Groups["page"].Value.ToLowerInvariant()) is { } part) return (part, null, what);
         what = match.Groups["what"].Value.Replace(" dot ", ".").Replace(" slash ", "/");
         if (what.Contains(' ') || !what.Contains('.')) return null;
         var isSpelledOut = Regex.IsMatch(what, @"^(?:https?://|www\.)", RegexOptions.IgnoreCase);
@@ -121,6 +128,18 @@ public static class Urls
     }
 
     private static bool IsFileEnding(string ending) => Regex.IsMatch(ending, "^(?:txt|md|pdf|docx?|xlsx?|pptx?|csv|rtf|zip|7z|rar|png|jpe?g|gif|webp|svg|mp[34]|wav|mov|exe|msi|dll|bat|cmd|ps1|lnk|ini|log|json|xml|html?|css|js|ts|tsx|cs|csproj|sln|py|java|cpp|sql)$", RegexOptions.IgnoreCase);
+
+    private static readonly Regex OfSite = new("^(?<page>.+?) (?:on|in|at|of|from) (?:my |the )?(?<site>.+)$", RegexOptions.IgnoreCase);
+
+    /// <summary>"LinkedIn messages", "my profile on LinkedIn": the address of that page. Null when the site has none that is known.</summary>
+    private static string? PartOf(string what)
+    {
+        var said = Regex.Replace(what, "(?<=\\w)'s\\b", "").Replace(" page", "");
+        if (OfSite.Match(said) is { Success: true } of && Named(of.Groups["site"].Value) is { } there && Page(there, of.Groups["page"].Value) is { } found) return found;
+        return Sites.Where(s => s.Pages.Count > 0).SelectMany(s => s.Names.Where(n => said.StartsWith(n + " ", StringComparison.Ordinal)).Select(n => Page(s, said[(n.Length + 1)..]))).FirstOrDefault(p => p is not null);
+
+        static string? Page(Site site, string name) => site.Pages.GetValueOrDefault(Regex.Replace(name, "^(?:the|my|all|all my) ", ""));
+    }
 
     private static Site? Named(string name) => Sites.FirstOrDefault(s => s.Names.Contains(name));
 

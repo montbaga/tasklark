@@ -69,6 +69,8 @@ public sealed class Host : IPerson, IDisposable
         Desktop.StepAside = () => _app.Dispatcher.Invoke(Bar.StepAside);
         Session.HasHelp = () => _isSure && CanDoBig;
         Session.MayLookUp = () => _isSure;
+        // Where the words alone did not settle it, the AI for big jobs may well be next.
+        Model.Asked += () => { if (_stop is not null) _ = Task.Run(Ready); };
         Session.Happened += e => _app.Dispatcher.BeginInvoke(() => OnSession(e));
         Model.StateChanged += () => _app.Dispatcher.BeginInvoke(() => { Bar.ShowModel(); _settingsWindow?.Refresh(); });
         Agents.AgentsChanged += () => _app.Dispatcher.BeginInvoke(() => _settingsWindow?.Refresh());
@@ -295,6 +297,12 @@ public sealed class Host : IPerson, IDisposable
         return _isSure && BigWork.Looks(request) ? (request, Sure.Looks, Settings.Ai) : null;
     }
 
+    /// <summary>The AI for big jobs gets ready, so that a job that comes to it need not wait for that.</summary>
+    private void Ready()
+    {
+        if (_isSure && CanDoBig && !Ai.IsHere(Settings.Ai)) Ai.Prepare(Settings.Ai, Settings.Policy != ActingPolicy.NeverAsk);
+    }
+
     /// <summary>False when the person would rather have it tried on this PC.</summary>
     private async Task<bool> BigAsync(string job, Sure sure, string who, CancellationToken ct)
     {
@@ -326,13 +334,16 @@ public sealed class Host : IPerson, IDisposable
             var before = _before is { } b && DateTime.Now - b.At < TimeSpan.FromMinutes(15) ? b.What : sure == Sure.Answers ? _made?.What : null;
             var open = Desktop.Windows().Where(w => !Safety.IsPasswordApp(w)).Select(w => w.AppName).ToList();
             var front = Desktop.FrontWindow() is { } window && !Safety.IsPasswordApp(window) ? window.AppName : null;
-            return await Ai.RunAsync(who, BigJob.Message(Hindi.Original(job) is { } said && said != job ? $"{said}\n(In English, put roughly: {job})" : job, before, front, open, BigJob.ForDocuments(Apps.Names), DateTime.Now), Settings.Policy != ActingPolicy.NeverAsk, Session.Tell, stop);
+            var shows = Agents.Begin(sure == Sure.Answers || BigWork.IsHere(job));
+            return await Ai.RunAsync(who, BigJob.Message(Hindi.Original(job) is { } said && said != job ? $"{said}\n(In English, put roughly: {job})" : job, before, front, open, BigJob.ForDocuments(Apps.Names), DateTime.Now, shows), Settings.Policy != ActingPolicy.NeverAsk, Session.Tell, stop);
         }, ct, name);
         if (here) return false;
         (_last, _by, _failed) = (job, who, null);
         _made = outcome.Kind == OutcomeKind.Answered && Desktop.FrontWindow() is { } last ? (new BigJob.Before(job, outcome.Message), last.Handle, DateTime.Now) : null;
         _before = outcome.Kind == OutcomeKind.Answered ? (new BigJob.Before(job, outcome.Message), DateTime.Now)
             : outcome.Kind == OutcomeKind.Stopped && _next is not null ? (new BigJob.Before(job, BrokenOff), DateTime.Now) : null;
+        // One big job is often followed by the next.
+        if (outcome.Kind != OutcomeKind.Failed) Ready();
         return true;
     }
 
@@ -492,6 +503,7 @@ public sealed class Host : IPerson, IDisposable
         _tray.Dispose();
         Voice.Dispose();
         Agents.Dispose();
+        Ai.Dispose();
         Desktop.Dispose();
         Model.Dispose();
     }

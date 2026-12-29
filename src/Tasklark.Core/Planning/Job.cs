@@ -33,6 +33,10 @@ public sealed class Job
     public string? Maker { get; private init; }
     /// <summary>What has to be open first: the mail that is replied to.</summary>
     public string? About { get; private init; }
+    /// <summary>"Message Alex": whose chat to open.</summary>
+    public string? Chat { get; private init; }
+    /// <summary>"Compose a message": an empty mail.</summary>
+    public NewMail? NewMail { get; private set; }
     /// <summary>"On read the docs": where on the web to search.</summary>
     public string? Site { get; private init; }
     /// <summary>It names words to type but not clearly which: the model is asked for them once.</summary>
@@ -76,12 +80,16 @@ public sealed class Job
     private const string Says = "(?:saying|that says|which says|says|that reads|with the text|with the message|telling (?:him|her|them)(?: that)?|and say)";
     private const string Names = "(?:called|named|titled|with the title)";
 
+    /// <summary>"Message Alex". What was heard may also be a cough, with no word in it.</summary>
+    public static bool IsChat(string text) => Text.Words(text).Count > 1 && Read(text).Chat is not null;
+
     public static Job Read(string clause)
     {
-        clause = Sayings.InPlainWords(Grammar.InEnglish(clause.Trim()));
+        clause = Sayings.InPlainWords(Grammar.InEnglish(Everyday.InShort(clause.Trim())));
         // "Send Anna an email about lunch" is an email to Anna.
         clause = MailsOne.Replace(clause, "${verb} ${what} to ${who}");
         var job = OfWords(clause);
+        job.NewMail = NewMail.In(clause);
         if (job.Kind is JobKind.Act or JobKind.Write) (job.Named, job.Clears) = (FieldWords.Named(clause), FieldWords.Clear(clause));
         return job;
     }
@@ -94,6 +102,12 @@ public sealed class Job
     /// <summary>In a mail app a message to somebody is a new mail.</summary>
     public Job AsMail() => new() { Clause = Clause, Kind = JobKind.Write, Words = Words, Entries = [new(About!, "to")], Maker = "new", NewThing = "mail", Sends = Sends };
 
+    private const string Whom = @"(?:my |the |our )?(?<who>(?!(?:an?|it|this|that|them|me|us|him|her|all|every\w+|with|from|to|for|in|on|about|saying)\b)[\w'-]+(?: (?!(?:that|saying|about|and)\b)[\w'-]+){0,3}?)(?: (?:on|in) (?:discord|slack|teams|whats ?app|telegram|signal|messenger))?";
+    /// <summary>"Message Alex", "open my chat with Alex". "Text size" is something else, so "text" needs a name.</summary>
+    private static readonly Regex ChatsWith = new($@"^(?:(?:send a )?(?:message|dm)(?: to)?|text(?-i:(?= (?:my )?\p{{Lu}}))|(?:(?:open|show|go to|switch to|start)(?: me| up)? )?(?:the |my |our |a )?(?:private |direct )?(?:chat|dms?|conversation) with) {Whom}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// <summary>"Search for Maria in the direct messages": where it is looked for is no part of the words.</summary>
+    private static readonly Regex AmongChats = new(@"^(?<find>(?:search|look)(?: for| up)? .+?) (?:in|inside|among) (?:the |my |our |this |these )?(?:(?:direct |private )?(?:messages|dms|chats?|conversations?)|friends?(?: list)?|channels?|servers?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static Job OfWords(string clause)
     {
         if (Arithmetic.Keys(clause) is { } keys) return new() { Clause = clause, Kind = JobKind.Sum, Words = keys };
@@ -102,6 +116,8 @@ public sealed class Job
         if (EditWords.Parse(clause) is { } edit) return new() { Clause = clause, Kind = JobKind.Edit, Edit = edit };
         if (FieldEntry.In(clause) is { } entry) return new() { Clause = clause, Kind = JobKind.Fill, Entries = [entry] };
         var said = Phrasing.WithoutEnding(clause);
+        if (ChatsWith.Match(said) is { Success: true } chat) return new() { Clause = clause, Kind = JobKind.Act, Chat = chat.Groups["who"].Value };
+        if (AmongChats.Match(said) is { Success: true } among) said = among.Groups["find"].Value;
         // "Search my messages for the tracking number": where, and then what.
         if (Match(said, "^(?:search|look)(?: in| through)? (?:the |my |our )?(?!for )(?<where>.+?) for (?<what>.+)$") is { } through && Text.Words(through.Groups["where"].Value).Count <= 3)
             return new() { Clause = clause, Kind = JobKind.Search, Words = Text.Unquoted(through.Groups["what"].Value), About = through.Groups["where"].Value };

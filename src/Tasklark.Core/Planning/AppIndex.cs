@@ -107,6 +107,8 @@ public sealed class AppIndex
         var starts = _apps.Where(a => a.Name.StartsWith(name + " ", StringComparison.Ordinal)).ToList();
         if (starts.Count == 0) starts = [.. _apps.Where(a => words.All(w => a.Name.Split(' ').Contains(w)))];
         if (starts.Count == 1) return new AppMatch.Found(starts[0].App);
+        // "WPS" is the whole of it, and not only its writer or its sheets.
+        if (starts.Where(a => a.Name == name + " office" || a.Name == name + " app" || a.Name == name + " desktop").ToList() is [var suite]) return new AppMatch.Found(suite.App);
         if (starts.Count is > 1 and <= 4) return new AppMatch.Maybe([.. starts.Select(s => s.App)]);
         if (starts.Count > 4) return new AppMatch.None();
         var joined = name.Replace(" ", "");

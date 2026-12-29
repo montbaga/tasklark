@@ -230,6 +230,28 @@ public sealed class AiRouterTests : IDisposable
         Assert.Equal(AiWay.Key, Settings.Load(Path.Combine(_folder, "settings.json")).Ais["gemini"].Way);
     }
 
+    /// <summary>The line to a company is opened ahead, for whichever AI is chosen: no key and no word goes over it.</summary>
+    [Theory(Timeout = 30000)]
+    [InlineData("gemini", "https://generativelanguage.googleapis.com/")]
+    [InlineData("grok", "https://api.x.ai/")]
+    [InlineData("groq", "https://api.groq.com/")]
+    public async Task TheLineIsOpenedAheadWithoutTheKey(string id, string address)
+    {
+        var heads = new List<HttpRequestMessage>();
+        var ai = new PretendAi((request, _) => { lock (heads) heads.Add(request); return (404, ""); });
+        var router = Make(ai);
+        router.Prepare(id, false);
+        await Task.Delay(100);
+        Assert.Empty(heads);
+        (_settings.Ais[id], _settings.Ai, _keys.All[id]) = (new AiSetup { Way = AiWay.Key, Model = "m" }, id, "key-1");
+        router.Prepare(id, false);
+        router.Prepare(id, false);
+        for (var i = 0; i < 50 && heads.Count == 0; i++) await Task.Delay(50);
+        var one = Assert.Single(heads);
+        Assert.Equal((HttpMethod.Head, address), (one.Method, one.RequestUri!.ToString()));
+        Assert.True(one.Content is null && !one.Headers.Any());
+    }
+
     [Fact(Timeout = 30000)]
     public async Task DisconnectedMeansTheKeyIsGoneAndNobodyTakesItsPlace()
     {
