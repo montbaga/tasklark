@@ -6,7 +6,7 @@ namespace Tasklark.Agents;
 /// Which AI does the big jobs, and how it is reached: through the person's own app, with a key, or on this PC.
 /// Only the person connects one, and only the one they chose gets a job: when it fails, no other company is tried.
 /// </summary>
-public sealed class AiRouter(string exe, string folder, Settings settings, IKeys keys, Func<AgentServer.Hands> lend, HttpMessageHandler? handler = null, Func<string, (string Program, string[] First)?>? find = null)
+public sealed class AiRouter(string exe, string folder, Settings settings, IKeys keys, Func<AgentServer.Hands> lend, HttpMessageHandler? handler = null, Func<string, (string Program, string[] First)?>? find = null) : IDisposable
 {
     private readonly HttpClient _http = AiTalk.Client(handler);
     private readonly Dictionary<string, BigJob> _apps = AiCatalog.All.Where(m => m.HasApp).ToDictionary(m => m.Id, m => new BigJob(exe, folder, find is null ? null : () => find(m.Id), m.Id));
@@ -53,6 +53,46 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
 
     // Doing a job ----------------------------------------------------------------------------
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _reached = [];
+
+    /// <summary>
+    /// A job may come soon. Whichever AI it is, the time it takes to get to it is spent now: its app starts, or the line
+    /// to its address is opened. No word of the person goes out, and no key either.
+    /// </summary>
+    public void Prepare(string id, bool isAsking)
+    {
+        if (_running is not null || ProblemOf(id) is not null || SetupOf(id) is not { } setup) return;
+        if (setup.Way == AiWay.App)
+        {
+            var app = _apps[id];
+            app.IsAsking = isAsking;
+            app.Prepare(ModelOf(id, setup), settings.BigJobEffort, settings.BigJobBudget);
+            return;
+        }
+        var address = new Uri(Link(id, setup, null).Address);
+        // A line that is not used is closed after a minute or so.
+        if (_reached.TryGetValue(id, out var last) && DateTime.Now - last < TimeSpan.FromSeconds(50)) return;
+        _reached[id] = DateTime.Now;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var late = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var request = new HttpRequestMessage(HttpMethod.Head, new Uri(address, "/"));
+                using var _ = await _http.SendAsync(request, late.Token);
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { }
+        });
+    }
+
+    private string ModelOf(string id, AiSetup setup) => id == AiCatalog.Claude ? settings.BigJobModel : setup.Model;
+
+    public void Dispose()
+    {
+        foreach (var app in _apps.Values) app.Dispose();
+        _http.Dispose();
+    }
+
     /// <summary>`id`: the one the person named for this job.</summary>
     public async Task<Outcome> RunAsync(string id, string message, bool isAsking, Action<string> says, CancellationToken ct)
     {
@@ -65,7 +105,7 @@ public sealed class AiRouter(string exe, string folder, Settings settings, IKeys
             {
                 var app = _apps[id];
                 app.IsAsking = isAsking;
-                return await app.RunAsync(message, id == AiCatalog.Claude ? settings.BigJobModel : setup.Model, settings.BigJobEffort, settings.BigJobBudget, says, ct);
+                return await app.RunAsync(message, ModelOf(id, setup), settings.BigJobEffort, settings.BigJobBudget, says, ct);
             }
             var key = setup.Way == AiWay.Key ? keys.Get(id) : null;
             if (key is null && setup.Way == AiWay.Key && !AiTalk.IsNear(setup.Address)) return new(OutcomeKind.Failed, $"The key for {NameOf(id)} is gone from Windows. Connect it once more in Settings, Big jobs.");

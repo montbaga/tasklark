@@ -594,6 +594,9 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
     private bool IsOpenTo(WindowInfo window, bool own) =>
         own ? settings.Policy is ActingPolicy.AllApps or ActingPolicy.NeverAsk || settings.IsAllowed(window) : settings.AgentsUseMyApps && settings.IsAllowed(window);
 
+    /// <summary>Whether the person's own job may read this window without a question to them.</summary>
+    public bool IsOpenToJob(string agent, WindowInfo window) => IsOpenTo(window, true) && AgentRefusal(agent, new Step.Look(), window, true) is null;
+
     /// <summary>What the person ruled out for this agent, before anybody is asked anything.</summary>
     private string? AgentRefusal(string agent, Step step, WindowInfo window, bool own)
     {

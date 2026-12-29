@@ -227,6 +227,54 @@ public sealed class OwnJobTests : IDisposable
         Assert.All(_rig.History.Read(), e => Assert.Equal("Claude", e.Agent));
     }
 
+    /// <summary>With the window told along, the first call of the AI is the step itself, through the relay as well as inside Tasklark.</summary>
+    [Theory(Timeout = 30000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatIsInFrontIsToldAheadAndItsIdsAreGood(bool inside)
+    {
+        _rig.Settings.Policy = ActingPolicy.NeverAsk;
+        await Job(async () =>
+        {
+            var told = _server.Begin(sees: true)!;
+            Assert.Contains("App: Shop", told);
+            Assert.Contains("(password, not shown)", told);
+            var id = told.Split('\n').First(l => l.Contains("Next page"))[3..].Split(']')[0];
+            if (!inside) { Assert.False((await Call("click", new() { ["id"] = id })).Error); return; }
+            using var hands = _server.Lend();
+            Assert.False((await hands.DoAsync(new("click", "", "") { Id = id }, default)).IsError);
+            // The one after it has to look for itself.
+            using var others = _server.Lend();
+            Assert.True((await others.DoAsync(new("click", "", "") { Id = id }, default)).IsError);
+        });
+        Assert.Equal(["click Next page"], _rig.Did);
+    }
+
+    [Fact]
+    public void NothingIsToldAheadThatWouldTakeAQuestionOrThatIsSecret()
+    {
+        Assert.Null(_server.Begin(sees: true));
+        _rig.Settings.Policy = ActingPolicy.NeverAsk;
+        Assert.Null(_server.Begin(sees: false));
+        Assert.NotNull(_server.Begin(sees: true));
+        _rig.Desktop.Front = _rig.Desktop.Windows.First(w => w.Info.AppName == "Bitwarden");
+        Assert.Null(_server.Begin(sees: true));
+        Assert.Empty(_rig.Person.Questions);
+        Assert.Empty(_rig.History.Read());
+    }
+
+    [Fact(Timeout = 30000)]
+    public async Task WhoOpensSomethingSeesItAtOnce()
+    {
+        _rig.Settings.Policy = ActingPolicy.NeverAsk;
+        await Job(async () =>
+        {
+            Assert.Contains("App: Notepad", (await Call("open", new() { ["app"] = "Notepad" })).Text);
+            Assert.Contains("App: Paint", (await Call("steps", new() { ["steps"] = new JsonArray(new JsonObject { ["do"] = "open", ["app"] = "Paint" }) })).Text);
+            Assert.DoesNotContain("App:", (await Call("press", new() { ["keys"] = "down" })).Text);
+        });
+    }
+
     [Fact(Timeout = 30000)]
     public async Task ItAsksBeforeItBuysInEveryApp()
     {

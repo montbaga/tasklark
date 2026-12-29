@@ -79,6 +79,21 @@ public static class BigWork
     /// <summary>"Let Claude do it" is about the request before.</summary>
     public static bool MeansTheLast(string rest) => rest.Length == 0 || Again.IsMatch(rest);
 
+    private static readonly Regex Points = new(@"\b(?:this|these|here|on\s+(?:the|my)\s+screen|in\s+front|(?:open|current|selected|marked)\s+(?:page|window|tab|mail|e-?mail|message|document|file|video|note|chat|text))\b", Plain);
+    /// <summary>What is done to a thing that shows.</summary>
+    private static readonly HashSet<string> Touches = ["type", "select", "choose", "pick", "copy", "paste", "cut", "read", "save", "delete", "remove", "bookmark", "download", "upload", "reply", "answer", "forward", "send", "write", "enter", "fill", "tick", "untick", "check", "uncheck", "mark", "unmark", "star", "archive", "move", "rename", "add", "set", "change", "put", "sort", "filter", "like", "subscribe", "follow", "expand", "collapse", "drag", "show", "hide", "next", "previous", "back", "accept", "reject", "dismiss", "submit", "insert", "replace", "format", "highlight", "attach", "print", "share", "log", "sign", "join", "leave", "draw"];
+
+    /// <summary>
+    /// Whether it is about the window in front, so that the AI is told at once what that shows. "Find me a flight to Rome" is
+    /// not, and then nothing of the window goes out unless the AI has a use for it.
+    /// </summary>
+    public static bool IsHere(string request)
+    {
+        var said = Phrasing.WithoutOpening(request);
+        if (Points.IsMatch(said)) return true;
+        return !Job.IsQuestion(said) && Text.Words(said) is [var first, ..] && (OwnVerbs.Contains(first) || Touches.Contains(first));
+    }
+
     /// <summary>In doubt no: a small job that goes to the internet is the worse mistake.</summary>
     public static bool Looks(string request)
     {
