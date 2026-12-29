@@ -49,7 +49,7 @@ public sealed class Host : IPerson, IDisposable
         History = new History(Settings);
         Session = new Session(Desktop, Model, () => _apps.GetAwaiter().GetResult(), Keymap.Default, Settings, this, History);
         Agents = new AgentServer(Desktop, Session, () => _apps.GetAwaiter().GetResult(), Settings);
-        Ai = new AiRouter(Environment.ProcessPath!, Log.Folder, Settings, WindowsKeys.Here(), () => Agents.Lend());
+        Ai = new AiRouter(Install.ForAgents, Log.Folder, Settings, WindowsKeys.Here(), () => Agents.Lend());
         Agents.IsOwn = Ai.Owns;
         Agents.OwnName = () => Ai.Name;
         Voice = new VoiceControl(this);
@@ -592,11 +592,46 @@ public static class Startup
 {
     private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    public static bool IsOn
+    /// <summary>The one from the Store has no entry there: Windows keeps it in its own list, where the person has the last word.</summary>
+    private static T Ask<T>(Func<Windows.ApplicationModel.StartupTask, Task<T>> what) =>
+        Task.Run(async () => await what(await Windows.ApplicationModel.StartupTask.GetAsync(StorePackage.StartTask))).GetAwaiter().GetResult();
+    private static bool Runs(Windows.ApplicationModel.StartupTaskState state) => state is Windows.ApplicationModel.StartupTaskState.Enabled or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
+
+    /// <summary>Windows started it, and not the person.</summary>
+    public static bool IsByWindows
     {
-        get { using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key); return key?.GetValue("Tasklark") is not null; }
+        get
+        {
+            try { return StorePackage.IsHere && Windows.ApplicationModel.AppInstance.GetActivatedEventArgs()?.Kind == Windows.ApplicationModel.Activation.ActivationKind.StartupTask; }
+            catch (System.Runtime.InteropServices.COMException) { return false; }
+        }
+    }
+
+    private static bool InStore
+    {
+        get
+        {
+            try { return Ask(task => Task.FromResult(Runs(task.State))); }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException) { Log.Write("startup", e.Message); return false; }
+        }
         set
         {
+            try
+            {
+                if (!value) { Ask(task => { task.Disable(); return Task.FromResult(true); }); return; }
+                // Switched off in Windows, only the person can switch it on again, and there.
+                if (!Runs(Ask(async task => await task.RequestEnableAsync()))) using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true })) { }
+            }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException) { Log.Write("startup", e.Message); }
+        }
+    }
+
+    public static bool IsOn
+    {
+        get { if (StorePackage.IsHere) return InStore; using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key); return key?.GetValue("Tasklark") is not null; }
+        set
+        {
+            if (StorePackage.IsHere) { InStore = value; return; }
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key);
             if (value) key.SetValue("Tasklark", $"\"{Install.Target}\" --quiet");
             else key.DeleteValue("Tasklark", false);

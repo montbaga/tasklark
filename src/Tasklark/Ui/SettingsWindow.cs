@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using Tasklark.Agents;
 using Tasklark.Models;
 using Tasklark.Voice;
+using Tasklark.Win;
 
 namespace Tasklark.App.Ui;
 
@@ -253,7 +254,19 @@ public sealed partial class SettingsWindow : Window
         Toggle("Hide", "Hide the bird when I don't use it", S.HideWhenIdle, on => S.HideWhenIdle = on, "The shortcuts and the icon beside the clock bring it back.");
         Toggle("AutoStart", "Start with Windows", Startup.IsOn, on => Startup.IsOn = on);
         Head("Updates");
-        ShowUpdates();
+        if (StorePackage.IsHere)
+        {
+            Note($"This is version {_host.Updater.Updates.Now.ToString(3)}. The Microsoft Store keeps it up to date.", 8);
+            Press("Open the Microsoft Store", () => OpenPage("ms-windows-store://downloadsandupdates"));
+        }
+        else { ShowUpdates(); LookDaily(); }
+        Head("Help");
+        Note("Something went wrong, or an AI gave you an answer that is false or harmful? Tell me on GitHub. Nothing is sent by itself: you see and write all of it.", 8);
+        Press("Report a problem", () => OpenPage("https://github.com/montbaga/tasklark/issues/new")).Name = "Report";
+    }
+
+    private void LookDaily()
+    {
         Toggle("LookForUpdates", "Look for a new version once a day", S.LookForUpdates, on => S.LookForUpdates = on, "It asks GitHub for the number of the newest version, and tells nothing about you or this PC. GitHub sees your internet address, as every website does. A new version is put in place only when you say so.");
     }
 
@@ -521,7 +534,7 @@ public sealed partial class SettingsWindow : Window
         Note("1. Open the settings of that app and look for \u201CMCP servers\u201D.\n2. Add this text to its list and save.\n3. Close the app and open it again.", 8);
         Command(clients.Entry);
         Note("If it asks for single fields instead: the name is tasklark, the argument is --mcp, and the command is", 12);
-        Command(Environment.ProcessPath ?? "Tasklark.exe");
+        Command(Install.ForAgents);
 
         Head("Working here now");
         var agents = _host.Agents.Connected;

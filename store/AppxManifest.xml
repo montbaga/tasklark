@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tasklark of the Microsoft Store. tools\store.ps1 fills in the three names that Partner Center gives, and the version. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+  <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Tasklark</DisplayName>
+    <PublisherDisplayName>{shown}</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <!-- The program that runs the model needs it, and a fresh PC may not have it. The Store brings it along. -->
+    <PackageDependency Name="Microsoft.VCLibs.140.00.UWPDesktop" MinVersion="14.0.27323.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="Tasklark" Executable="Tasklark.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Tasklark" Description="Tell your PC what to do, by voice or by typing" BackgroundColor="transparent" Square150x150Logo="Images\Square150x150Logo.png" Square44x44Logo="Images\Square44x44Logo.png" />
+      <Extensions>
+        <!-- How the AI apps of this PC start `tasklark.exe`, the same with each version. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="Tasklark.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="tasklark.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+        <!-- Off until the person switches it on. -->
+        <desktop:Extension Category="windows.startupTask" Executable="Tasklark.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="TasklarkStart" Enabled="false" DisplayName="Tasklark" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+    <!-- "Turn on Bluetooth" -->
+    <DeviceCapability Name="radios" />
+  </Capabilities>
+</Package>

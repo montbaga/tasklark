@@ -1,0 +1,6 @@
+<!-- Only fetches makeappx and makepri, Microsoft's packaging tools. Nothing is built here. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.3231]" />
+  </ItemGroup>
+</Project>

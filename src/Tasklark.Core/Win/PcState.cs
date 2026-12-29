@@ -12,6 +12,12 @@ public static class PcState
     public static StepResult Do(PcAct act, double amount)
     {
         if (act is PcAct.Brightness or PcAct.Brighter) return Shine(act == PcAct.Brighter, amount);
+        // What the one from the Store writes there reaches nobody, and the Store wants the person to choose it in Settings.
+        if (StorePackage.IsHere)
+        {
+            using var page = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:colors") { UseShellExecute = true });
+            return StepResult.Told($"Windows wants you to do that yourself: under \u201CChoose your mode\u201D, take {(act == PcAct.Light ? "Light" : "Dark")}.");
+        }
         using var theme = Registry.CurrentUser.CreateSubKey(Theme);
         foreach (var which in new[] { "AppsUseLightTheme", "SystemUsesLightTheme" }) theme.SetValue(which, act == PcAct.Light ? 1 : 0, RegistryValueKind.DWord);
         // Every window looks again at what it is to be like.

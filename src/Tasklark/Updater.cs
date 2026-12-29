@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using Tasklark.Models;
+using Tasklark.Win;
 
 namespace Tasklark.App;
 
@@ -35,7 +36,7 @@ public sealed class Updater
     /// <summary>From the timer that ticks each minute.</summary>
     public void WhenIdle()
     {
-        if (!S.LookForUpdates || !S.SetupDone || !Install.IsHome || IsBusy || DateTime.Now < _nextLook) return;
+        if (StorePackage.IsHere || !S.LookForUpdates || !S.SetupDone || !Install.IsHome || IsBusy || DateTime.Now < _nextLook) return;
         // The clock may have been wrong when it looked last.
         if (S.LookedForUpdates is { } last && last <= DateTime.Now && DateTime.Now - last < TimeSpan.FromDays(1)) { _nextLook = last.AddDays(1); return; }
         _ = LookAsync();
@@ -66,6 +67,7 @@ public sealed class Updater
     public async void Answer(UpdateAsk ask, bool isSure)
     {
         if (ask == UpdateAsk.Which) { _host.Bar.Say($"I am on version {Updates.Now.ToString(3)}."); return; }
+        if (StorePackage.IsHere) { _host.Bar.Say("The Microsoft Store keeps me up to date by itself."); return; }
         // A film may say it. What goes to the internet has to be asked for by name.
         if (!isSure) { _host.Bar.Say($"Say \u201C{_host.Voice.Name.Name}, update yourself\u201D."); return; }
         if (ask == UpdateAsk.Update) { await UpdateAsync(); return; }

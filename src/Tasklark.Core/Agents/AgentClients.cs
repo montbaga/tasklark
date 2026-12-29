@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Tasklark.Win;
 
 namespace Tasklark.Agents;
 
@@ -14,7 +15,7 @@ public sealed class AgentClients(string home, string search, string exe, string?
     public sealed record Client(string Name, bool IsHere, bool IsConnected, string Page);
 
     public static AgentClients Here() =>
-        new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("PATH") ?? "", Environment.ProcessPath ?? "Tasklark.exe", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+        new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("PATH") ?? "", StorePackage.Command ?? Environment.ProcessPath ?? "Tasklark.exe", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
 
     private string Home(params string[] parts) => Path.Combine([home, .. parts]);
     private string Data(params string[] parts) => Path.Combine([appData ?? Home("AppData", "Roaming"), .. parts]);
@@ -120,6 +121,7 @@ public sealed class AgentClients(string home, string search, string exe, string?
             if (ours is null) { if (!servers.Remove("tasklark")) return null; }
             else servers["tasklark"] = ours;
             if (all[list] is null) all[list] = servers;
+            if (StorePackage.IsOutOfReach(path)) return "The Tasklark from the Microsoft Store can't make a new file for that app. Open its own settings for MCP servers and paste the text below.";
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (File.Exists(path)) File.Copy(path, path + ".before-tasklark", true);
             File.WriteAllText(path, all.ToJsonString(Plainly));

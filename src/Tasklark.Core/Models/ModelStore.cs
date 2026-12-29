@@ -23,9 +23,13 @@ public sealed class ModelStore
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private sealed record Manifest(List<ModelFile> Files);
 
-    public ModelStore(string? root = null, IReadOnlyList<ModelFile>? files = null)
+    /// <summary>What came along with the app, and is never downloaded: the program that runs the model, in the one from the Store.</summary>
+    private readonly string? _shipped;
+
+    public ModelStore(string? root = null, IReadOnlyList<ModelFile>? files = null, string? shipped = null)
     {
         Root = root ?? Log.Folder;
+        _shipped = shipped ?? StorePackage.Shipped;
         if (files is null)
         {
             using var stream = typeof(ModelStore).Assembly.GetManifestResourceStream("Tasklark.models.json")!;
@@ -34,7 +38,8 @@ public sealed class ModelStore
         Files = files;
     }
 
-    public string PathOf(string dest) => Path.Combine(Root, dest.Replace('/', Path.DirectorySeparatorChar));
+    public string PathOf(string dest) => Shipped(dest) ?? Path.Combine(Root, dest.Replace('/', Path.DirectorySeparatorChar));
+    private string? Shipped(string dest) => _shipped is not null && Path.Combine(_shipped, dest.Replace('/', Path.DirectorySeparatorChar)) is var path && Path.Exists(path) ? path : null;
     public string PathOfId(string id) => PathOf(Files.First(f => f.Id == id) is { Check: { } check } ? check : Files.First(f => f.Id == id).Dest);
 
     public bool Has(ModelFile file)
@@ -144,7 +149,7 @@ public sealed class ModelStore
 
     public void Remove(string group)
     {
-        foreach (var file in Files.Where(f => f.Group == group))
+        foreach (var file in Files.Where(f => f.Group == group && Shipped(f.Dest) is null))
         {
             var path = PathOf(file.Dest);
             if (File.Exists(path)) File.Delete(path);

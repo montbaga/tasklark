@@ -132,7 +132,7 @@ public static class Log
 {
     private static readonly Lock Gate = new();
     /// <summary>Everything Tasklark keeps is in here; TASKLARK_HOME names another place.</summary>
-    public static string Folder { get; } = Environment.GetEnvironmentVariable("TASKLARK_HOME") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tasklark");
+    public static string Folder { get; } = Environment.GetEnvironmentVariable("TASKLARK_HOME") is { Length: > 0 } other ? other : StorePackage.Data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tasklark");
 
     public static void Write(string area, string message)
     {

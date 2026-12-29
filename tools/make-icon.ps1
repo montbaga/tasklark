@@ -1,6 +1,6 @@
 # Draws Tasklark's logo, a crested lark that is a check mark: its body is the short stroke, its raised wing the long one.
 # Writes src/Tasklark/Tasklark.ico and docs/logo.svg. src/Tasklark/Ui/Styles.xaml has the same shapes, for the bar.
-param([string]$Out = (Join-Path $PSScriptRoot '..\src\Tasklark\Tasklark.ico'), [string]$Svg = (Join-Path $PSScriptRoot '..\docs\logo.svg'), [string]$Preview)
+param([string]$Out = (Join-Path $PSScriptRoot '..\src\Tasklark\Tasklark.ico'), [string]$Svg = (Join-Path $PSScriptRoot '..\docs\logo.svg'), [string]$Preview, [string]$Store)
 
 Add-Type -AssemblyName PresentationCore, WindowsBase
 
@@ -41,6 +41,21 @@ function New-Png([int]$size) {
     $stream = New-Object IO.MemoryStream
     $encoder.Save($stream)
     , $stream.ToArray()
+}
+
+# -Store writes only the pictures of the Microsoft Store package into that folder, each in the sizes Windows asks for.
+if ($Store) {
+    foreach ($scale in 100, 125, 150, 200, 400) {
+        foreach ($logo in @('Square150x150Logo', 150), @('Square44x44Logo', 44), @('StoreLogo', 50)) {
+            [IO.File]::WriteAllBytes((Join-Path $Store "$($logo[0]).scale-$scale.png"), (New-Png ([int][Math]::Round($logo[1] * $scale / 100))))
+        }
+    }
+    foreach ($size in 16, 20, 24, 32, 48, 64, 256) {
+        $png = New-Png $size
+        # On the taskbar the logo stands without a plate behind it, in light and in dark mode.
+        foreach ($form in '', '_altform-unplated', '_altform-lightunplated') { [IO.File]::WriteAllBytes((Join-Path $Store "Square44x44Logo.targetsize-$size$form.png"), $png) }
+    }
+    return
 }
 
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
