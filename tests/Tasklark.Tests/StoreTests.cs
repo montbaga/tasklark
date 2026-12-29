@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Xml.Linq;
 using Tasklark.Models;
 using Tasklark.Win;
@@ -36,6 +37,34 @@ public class StoreTests
         Assert.Equal(StorePackage.Alias, Of("ExecutionAlias", "Alias"));
         // A number of 0 in front is refused by the Store.
         Assert.Equal("{version}", Of("Identity", "Version"));
+    }
+
+    /// <summary>
+    /// The short command of a Store app starts Tasklark outside of the group of the AI that called it. A program that was
+    /// there before its starter came into the group is outside in the same way.
+    /// </summary>
+    [Fact]
+    public async Task AProgramOutsideOfTheGroupIsKnownByItsStarter()
+    {
+        using var starter = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul") { CreateNoWindow = true, UseShellExecute = false })!;
+        using var group = new Native.ProcessGroup();
+        Process? started = null;
+        try
+        {
+            for (var i = 0; i < 100 && started is null; i++)
+            {
+                await Task.Delay(50);
+                started = Process.GetProcessesByName("PING").FirstOrDefault(p => Native.ParentOf((uint)p.Id) == starter.Id);
+            }
+            Assert.NotNull(started);
+            Assert.False(group.HasStarterOf((uint)started.Id));
+            Assert.True(group.Add(starter));
+            Assert.False(group.Has((uint)started.Id));
+            Assert.True(group.HasStarterOf((uint)started.Id));
+            Assert.False(group.HasStarterOf((uint)Environment.ProcessId));
+            Assert.False(group.HasStarterOf((uint)starter.Id));
+        }
+        finally { started?.Kill(); }
     }
 
     [Fact]

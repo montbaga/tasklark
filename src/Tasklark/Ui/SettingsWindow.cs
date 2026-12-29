@@ -160,7 +160,9 @@ public sealed partial class SettingsWindow : Window
         var box = Add(new CheckBox { Name = id, IsChecked = on, IsEnabled = enabled, Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap } }, 14);
         AutomationProperties.SetName(box, label);
         if (about is not null) AutomationProperties.SetHelpText(box, about);
-        box.Click += (_, _) => Change(() => set(box.IsChecked == true));
+        // Not Click: a screen reader switches it without one.
+        box.Checked += (_, _) => Change(() => set(true));
+        box.Unchecked += (_, _) => Change(() => set(false));
         if (about is not null) Note(about, 2).Margin = new Thickness(28, 2, 0, 0);
     }
 
@@ -252,7 +254,12 @@ public sealed partial class SettingsWindow : Window
         Head("The bird");
         Toggle("Steps", "Show each step while it works", S.ShowSteps, on => S.ShowSteps = on, "Otherwise the panel has one line that says what it does now.");
         Toggle("Hide", "Hide the bird when I don't use it", S.HideWhenIdle, on => S.HideWhenIdle = on, "The shortcuts and the icon beside the clock bring it back.");
-        Toggle("AutoStart", "Start with Windows", Startup.IsOn, on => Startup.IsOn = on);
+        Toggle("AutoStart", "Start with Windows", Startup.IsOn, on =>
+        {
+            Startup.IsOn = on;
+            // Windows may have said no, and the box is not to claim otherwise.
+            if (Startup.IsOn != on) Refresh();
+        });
         Head("Updates");
         if (StorePackage.IsHere)
         {

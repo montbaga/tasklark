@@ -20,6 +20,12 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
     private readonly Lock _gate = new();
     private Running? _ahead;
 
+    /// <summary>
+    /// Claude Code names itself a second or two after it got the job, and before it asks its service anything. One that
+    /// is silent for this long is stuck, and has done nothing yet.
+    /// </summary>
+    internal TimeSpan FirstWord { get; init; } = TimeSpan.FromSeconds(15);
+
     /// <summary>What the person asked before, and what came of it: "now put that in an email" is about it.</summary>
     public sealed record Before(string Request, string Answer);
 
@@ -27,7 +33,7 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
     private (string Program, string[] First)? Look() => _maker.Id == AiCatalog.Claude ? Find(Folders()) : HelperApps.Find(_maker.Id, Folders());
 
     /// <summary>True for a process that the running job started, and for no other that calls itself Claude.</summary>
-    public bool Owns(uint process) => _group?.Has(process) == true;
+    public bool Owns(uint process) => _group is { } group && (group.Has(process) || group.HasStarterOf(process));
 
     // Finding it -----------------------------------------------------------------------
 
@@ -221,22 +227,20 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
         try
         {
             var start = Start(program, message, model, effort, budget);
-            if (Taken(KindOf(start)) is { } ahead)
-            {
-                var (outcome, heard) = await WorkAsync(ahead, message, says, ct);
-                // It had waited, and something about that did not suit it. Nothing was done yet, so a new one may try.
-                if (heard || outcome.Kind != OutcomeKind.Failed) return outcome;
-                Log.Write("big job", "the one that was ready did not answer, so a new one starts");
-            }
+            var ahead = Taken(KindOf(start));
+            var (outcome, heard, stuck) = await WorkAsync(ahead ?? Begin(start), message, says, ct);
+            // Nothing was done yet, so a new one may try: this one had waited, and something about that did not suit it, or it is stuck.
+            if (heard || outcome.Kind != OutcomeKind.Failed || ahead is null && !stuck) return outcome;
+            Log.Write("big job", $"{(ahead is null ? "it" : "the one that was ready")} did not answer, so a new one starts");
             return (await WorkAsync(Begin(start), message, says, ct)).Outcome;
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { return new(OutcomeKind.Failed, $"{_maker.AppName} did not start: {e.Message}"); }
     }
 
-    /// <summary>`Heard`: the AI said or did something.</summary>
-    private async Task<(Outcome Outcome, bool Heard)> WorkAsync(Running running, string message, Action<string> says, CancellationToken ct)
+    /// <summary>`Heard`: the AI said or did something. `Stuck`: its app did not even begin.</summary>
+    private async Task<(Outcome Outcome, bool Heard, bool Stuck)> WorkAsync(Running running, string message, Action<string> says, CancellationToken ct)
     {
-        using var _ = running;
+        using var own = running;
         var (app, process, heard) = (_maker.AppName, running.Process, false);
         _group = running.Group;
         var report = new HelperApps.Report(_maker);
@@ -247,19 +251,26 @@ public sealed class BigJob(string exe, string folder, Func<(string Program, stri
             await process.StandardInput.WriteAsync(words.AsMemory(), ct);
             process.StandardInput.Close();
             Outcome? outcome = null;
-            while (outcome is null && await process.StandardOutput.ReadLineAsync(ct) is { } line)
+            var first = process.StandardOutput.ReadLineAsync(ct).AsTask();
+            if (_maker.Id == AiCatalog.Claude && await Task.WhenAny(first, Task.Delay(FirstWord, ct)) != first && !ct.IsCancellationRequested)
+            {
+                // It ends with the program, and nobody waits for it any more.
+                _ = first.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return (new(OutcomeKind.Failed, $"{app} did not answer. Please try it again."), false, true);
+            }
+            for (var next = first; outcome is null && await next is { } line; next = outcome is null ? process.StandardOutput.ReadLineAsync(ct).AsTask() : next)
             {
                 heard |= !reports || line.Contains("\"assistant\"", StringComparison.Ordinal);
                 outcome = reports ? Read(line, says, _maker) : report.Read(line, says);
             }
-            if (outcome is not null) return (outcome, heard);
+            if (outcome is not null) return (outcome, heard, false);
             var why = Text.OneLine(HelperApps.Bare(await running.Errors.WaitAsync(ct)), 300);
             await process.WaitForExitAsync(ct);
-            if (process.ExitCode == 0 && report.Said is { Length: > 0 } said) return (new(OutcomeKind.Answered, said), true);
+            if (process.ExitCode == 0 && report.Said is { Length: > 0 } said) return (new(OutcomeKind.Answered, said), true, false);
             Log.Write("big job", "no result: " + why);
-            return (new(OutcomeKind.Failed, Explain(why, _maker) ?? $"{app} ended without an answer. tasklark.log says more."), heard);
+            return (new(OutcomeKind.Failed, Explain(why, _maker) ?? $"{app} ended without an answer. tasklark.log says more."), heard, false);
         }
-        catch (IOException) when (!ct.IsCancellationRequested) { return (new(OutcomeKind.Failed, $"{app} ended without an answer."), heard); }
+        catch (IOException) when (!ct.IsCancellationRequested) { return (new(OutcomeKind.Failed, $"{app} ended without an answer."), heard, false); }
         finally { _group = null; }
     }
 

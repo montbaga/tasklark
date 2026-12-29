@@ -217,11 +217,41 @@ public sealed class BigJobTests : IDisposable
         Assert.Equal(Path.Combine(bin, "claude.exe"), BigJob.Find([npm])?.Program);
     }
 
-    private BigJob StandIn(string script)
+    private BigJob StandIn(string script, double firstWord = 15)
     {
         var file = Path.Combine(_folder, "claude.ps1");
         File.WriteAllText(file, script);
-        return new BigJob(@"C:\Apps\Tasklark.exe", _folder, () => (Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file]));
+        return new BigJob(@"C:\Apps\Tasklark.exe", _folder, () => (Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file])) { FirstWord = TimeSpan.FromSeconds(firstWord) };
+    }
+
+    /// <summary>The first one hangs before it says a word. The second says who it is, and may think longer than that.</summary>
+    [Fact(Timeout = 60000)]
+    public async Task OneThatIsStuckIsReplaced()
+    {
+        using var job = StandIn("""
+            $id = $PID
+            $isFirst = @(Get-ChildItem (Split-Path $PSCommandPath) -Filter *.pid).Count -eq 0
+            '' | Out-File (Join-Path (Split-Path $PSCommandPath) "$id.pid")
+            if ($isFirst) { Start-Sleep 60 }
+            '{"type":"system","subtype":"init"}'
+            Start-Sleep 7
+            '{"type":"result","subtype":"success","is_error":false,"result":"' + $id + '"}'
+            """, 6);
+        var outcome = await job.RunAsync("x", "m", "low", 1, _ => { }, default);
+        Assert.Equal(OutcomeKind.Answered, outcome.Kind);
+        var all = Directory.GetFiles(_folder, "*.pid").Select(f => Path.GetFileNameWithoutExtension(f)).ToList();
+        Assert.Equal(2, all.Count);
+        var stuck = all.Single(p => p != outcome.Message);
+        for (var i = 0; i < 50 && Lives(stuck); i++) await Task.Delay(100);
+        Assert.False(Lives(stuck));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task TwoThatAreStuckAreTheEndOfIt()
+    {
+        using var job = StandIn("Start-Sleep 60", 1);
+        var outcome = await job.RunAsync("x", "m", "low", 1, _ => { }, default);
+        Assert.Equal(new Outcome(OutcomeKind.Failed, "Claude Code did not answer. Please try it again."), outcome);
     }
 
     [Fact(Timeout = 60000)]
