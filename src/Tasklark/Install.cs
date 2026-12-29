@@ -27,6 +27,8 @@ public static class Install
     private static string Exe => Path.Combine(Home, "Tasklark.exe");
     /// <summary>What Windows starts: the one at home, once there is one.</summary>
     public static string Target => File.Exists(Exe) ? Exe : Environment.ProcessPath!;
+    /// <summary>What an AI starts to get Tasklark's tools.</summary>
+    public static string ForAgents => StorePackage.Command ?? Environment.ProcessPath!;
     private static string Here => Path.GetFullPath(AppContext.BaseDirectory);
 
     public static bool IsHome => Same(Here, Home);
@@ -54,6 +56,8 @@ public static class Install
 #if DEBUG
         return null;
 #else
+        // Windows put that one where it is, and takes care of it.
+        if (StorePackage.IsHere) return null;
         if (IsHome) { Overlay.Tidy(Home); return null; }
         bool isFirst;
         using (var before = Registry.CurrentUser.OpenSubKey(Uninstall)) isFirst = before is null;
@@ -189,6 +193,7 @@ public static class Install
     /// <summary>From Installed apps. What was set up goes; settings, history and models go only if the person says so.</summary>
     public static int Remove()
     {
+        if (StorePackage.IsHere) return 0;
         CloseOthers();
         if (Other is null)
         {

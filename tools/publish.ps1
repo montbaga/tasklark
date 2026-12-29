@@ -1,13 +1,14 @@
 # Builds dist\Tasklark, a folder that runs on any 64-bit Windows 10 (2004 or later) or 11 without installing .NET.
 # -Zip also packs it as dist\Tasklark-win-x64.zip, -Setup also makes dist\Tasklark-Setup.exe, the one file to download.
-param([switch]$Zip, [switch]$Setup)
+# -To names another folder for the app.
+param([switch]$Zip, [switch]$Setup, [string]$To)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
 if (-not $dotnet -or -not (& $dotnet --list-sdks | Where-Object { $_ -like '10.*' })) { $dotnet = "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" }
 if (-not (Test-Path $dotnet)) { throw 'The .NET 10 SDK is needed: https://dotnet.microsoft.com/download' }
 
-$out = Join-Path $root 'dist\Tasklark'
+$out = if ($To) { $To } else { Join-Path $root 'dist\Tasklark' }
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 & $dotnet publish (Join-Path $root 'src\Tasklark') -c Release -r win-x64 --self-contained true -p:DebugType=none -p:PublishReadyToRun=true -o $out -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }

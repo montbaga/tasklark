@@ -118,6 +118,7 @@ public static partial class Native
     [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(nint token, int kind, out int value, int size, out int returned);
 
     [DllImport("kernel32.dll")] private static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
+    [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(nint process, out long began, out long ended, out long kernel, out long user);
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(nint process, int kind, [Out] nint[] basics, int size, out int returned);
 
     /// <summary>The program at the other end of a pipe; 0 when Windows does not say.</summary>
@@ -133,6 +134,15 @@ public static partial class Native
             var basics = new nint[6];
             return NtQueryInformationProcess(process, 0, basics, basics.Length * nint.Size, out _) == 0 ? (uint)basics[5] : 0;
         }
+        finally { CloseHandle(process); }
+    }
+
+    /// <summary>When a program began, in the ticks of Windows; 0 when it has ended.</summary>
+    private static long BeganAt(uint processId)
+    {
+        var process = OpenProcess(0x1000, false, processId);
+        if (process == 0) return 0;
+        try { return GetProcessTimes(process, out var began, out _, out _, out _) ? began : 0; }
         finally { CloseHandle(process); }
     }
 
@@ -380,6 +390,17 @@ public static partial class Native
             if (process == 0) return false;
             try { lock (_gate) return _job != 0 && IsProcessInJob(process, _job, out var isIn) && isIn; }
             finally { CloseHandle(process); }
+        }
+
+        /// <summary>
+        /// Whether a program of this group started it. Windows takes what the short command of a Store app starts out of
+        /// the group of its caller, and still tells who that was.
+        /// </summary>
+        public bool HasStarterOf(uint processId)
+        {
+            var starter = ParentOf(processId);
+            // One that began later only got the number of a program that has ended.
+            return starter != 0 && Has(starter) && BeganAt(starter) is var began && began != 0 && began <= BeganAt(processId);
         }
 
         public void Dispose()

@@ -50,7 +50,7 @@ public static class Program
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Install.Quit);
         quit.Reset();
         var quitting = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke(() => app.Shutdown()), null, Timeout.Infinite, true);
-        app.Startup += (_, _) => host.Start(quiet: args.Contains("--quiet"), isNew: args.Contains(Install.Updated) ? true : args.Contains(Install.NotUpdated) ? false : null);
+        app.Startup += (_, _) => host.Start(quiet: args.Contains("--quiet") || Startup.IsByWindows, isNew: args.Contains(Install.Updated) ? true : args.Contains(Install.NotUpdated) ? false : null);
         var code = app.Run();
         waiting.Unregister(null);
         quitting.Unregister(null);
