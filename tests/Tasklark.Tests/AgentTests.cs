@@ -133,6 +133,8 @@ public sealed class AgentTests : IDisposable
         Assert.False(error, text);
         Assert.Equal("two", _rig.Desktop.Windows[0].ValueOf("Text editor"));
         Assert.Contains("App: Notepad", text);
+        // The next field need not wait for the window to come to rest, but what comes after a button does.
+        Assert.Equal([true, true, false], _rig.Desktop.Waited.Select(s => s is Step.Type { Flows: true } or Step.Click { Flows: true }));
 
         (text, error) = await Call("steps", new() { ["steps"] = new JsonArray(new JsonObject { ["do"] = "click", ["id"] = "e99" }, new JsonObject { ["do"] = "click", ["id"] = "e2" }) });
         Assert.True(error);

@@ -1054,6 +1054,11 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step is Step.Media or Step.Pc) return FrontWindow();
         // Time for the app to take the key, and for a game to move its pieces.
         if (step is Step.Press { Flows: true }) { await Task.Delay(140, ct); return FrontWindow(); }
+        if (step is Step.Type { Empties: false } or Step.Click { Flows: true })
+        {
+            var shows = await ShowsAsync(step, ct);
+            if (shows && step is Step.Type { Flows: true } or Step.Click && FrontWindow() is { } there && there.Handle == before.Handle) return there;
+        }
         // The tab is there when that step ends, and its files can come while the next one opens.
         if (step is Step.OpenFile { InTab: true }) { await Task.Delay(140, ct); return FrontWindow(); }
         var opens = step is Step.OpenApp or Step.OpenUrl or Step.OpenFile or Step.MakeFile or Step.MoveFile;
@@ -1105,6 +1110,42 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
             await Task.Delay(opens ? 140 : 80, ct);
         }
         return FrontWindow();
+    }
+
+    /// <summary>
+    /// Whether what a step did can be read in its field or box by now. Before that the next step must not begin: letters
+    /// still on their way would land in the next field. False for one that shows something else, such as a number it writes in its own way.
+    /// </summary>
+    private async Task<bool> ShowsAsync(Step step, CancellationToken ct)
+    {
+        // Nobody can tell whether it is the old text or the new one.
+        if (step is Step.Type { Into: var into } same && Has(into?.Value, same.Text)) return false;
+        string? last = null;
+        // A slow page takes its letters one by one: as long as more come in, they are waited for.
+        for (var (i, still) = (0, 0); i < 150 && still < 10; i++)
+        {
+            await Task.Delay(30, ct);
+            if (step is Step.Type type)
+            {
+                if (_reader.FocusedText() is not { } now) return false;
+                if (Has(now, type.Text)) return true;
+                still = now == last ? still + 1 : 0;
+                last = now;
+            }
+            else
+            {
+                if (step is Step.Click { Element: { On: { } on, Handle: IUIAutomationElement box } } && Pattern<IUIAutomationTogglePattern>(box, 10015) is { } toggle && IsOn(toggle) == !on) return true;
+                still++;
+            }
+        }
+        return false;
+
+        static bool Has(string? text, string typed) => Text.OneLine(text, 20_000).Contains(Text.OneLine(typed, 20_000), StringComparison.Ordinal);
+        static bool? IsOn(IUIAutomationTogglePattern toggle)
+        {
+            try { return toggle.CurrentToggleState == ToggleState.ToggleState_On; }
+            catch (COMException) { return null; }
+        }
     }
 
     /// <summary>Some apps never stand quite still: a small picture that moves is no reason to wait.</summary>

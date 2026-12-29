@@ -104,6 +104,8 @@ public abstract record Step
         public bool Opens { get; init; }
         /// <summary>With the mouse itself, for a control that says it was pressed and does nothing.</summary>
         public bool ByMouse { get; init; }
+        /// <summary>The next step is known already, so nobody waits for more than the tick to show.</summary>
+        public bool Flows { get; init; }
         public override string Title => $"Click \u201C{Element.ShownName}\u201D";
         public override string Done => "click " + Element.ShownName + (Element is { IsSwitch: true, On: { } on } ? on ? " (was on)" : " (was off)" : "");
         public override Element? Target => Element;
@@ -120,6 +122,8 @@ public abstract record Step
     {
         /// <summary>What was in the field goes.</summary>
         public bool Replaces { get; init; }
+        /// <summary>The next step is known already, so nobody waits for more than the text to show.</summary>
+        public bool Flows { get; init; }
         /// <summary>Nothing new comes in.</summary>
         public bool Empties => Replaces && Text.Length == 0;
         public override string Title => Empties ? $"Clear \u201C{Into?.Label ?? "the field"}\u201D" : Into is null ? $"Type \u201C{Shown}\u201D" : $"Type \u201C{Shown}\u201D in {Into.Label}";

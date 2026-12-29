@@ -93,6 +93,39 @@ public class BigWorkTests
     public void AllElseStaysOnThisPc(string request) => Assert.False(BigWork.Looks(request));
 
     [Theory]
+    [InlineData("tick everything on this list that has to go in the fridge")]
+    [InlineData("please select all the mails that are older than a month")]
+    [InlineData("uncheck every box with a price over 20 euro")]
+    [InlineData("mark all the messages from people who asked something")]
+    [InlineData("can you check off everything that is done")]
+    [InlineData("star each song without words")]
+    public void SomeOfManyTakesChoosing(string request) => Assert.True(BigWork.Sweeps(request) && BigWork.Looks(request));
+
+    [Theory]
+    [InlineData("select everything")]
+    [InlineData("select all the text")]
+    [InlineData("delete everything in this field")]
+    [InlineData("tick the box that says I agree")]
+    [InlineData("tick all the boxes")]
+    [InlineData("click the button that says every day")]
+    [InlineData("check my mail")]
+    [InlineData("add everything to the cart")]
+    [InlineData("close all tabs with videos")]
+    public void OneThingOrAllOfThemDoesNot(string request) => Assert.False(BigWork.Sweeps(request));
+
+    /// <summary>With no AI at hand it says so. To do one of them and call it done would be worse.</summary>
+    [Fact]
+    public async Task NothingIsDoneByHalves()
+    {
+        var rig = new Rig(new SimWindow("Google Chrome", "chrome.exe", "List").Add("check box", "Milk", with: e => e with { On = false }).Add("check box", "Salt", with: e => e with { On = false }));
+        var outcome = await rig.Run("tick everything on this list that has to go in the fridge");
+        Assert.Equal(OutcomeKind.Failed, outcome.Kind);
+        Assert.True(outcome.CanPassOn);
+        Assert.Empty(rig.Did);
+        Assert.Empty(rig.Model.Asked);
+    }
+
+    [Theory]
     [InlineData("now draw the hands again in red and make them thicker")]
     [InlineData("make it a bit bigger please")]
     [InlineData("change the number of guests to four and write in the message that we bring a cake")]

@@ -94,12 +94,23 @@ public static class BigWork
         return !Job.IsQuestion(said) && Text.Words(said) is [var first, ..] && (OwnVerbs.Contains(first) || Touches.Contains(first));
     }
 
+    // "Tick everything that goes in the fridge": each thing has to be judged, and the small planner would do one and call it done.
+    private static readonly Regex Sweep = new(@"^(?:tick|untick|check(?:\s+off)?|uncheck|cross\s+(?:off|out)|mark|unmark|select|unselect|deselect|choose|pick(?:\s+out)?|click|highlight|star|unstar|flag|like|remove|delete|archive|add|clear)\s+(?:(?:off|out|only|just)\s+)?(?:everything|anything|every|each|all)\b.{0,40}?\b(?:that(?!\s+text)|which|who|whose|where|with|without|except|but\s+not|older\s+than|newer\s+than|under|over|below|above|cheaper\s+than|(?:more|less)\s+than)\s+\S+", Plain);
+
+    /// <summary>One wish for many things, of which only some are meant.</summary>
+    public static bool Sweeps(string request)
+    {
+        var said = Phrasing.WithoutEnding(Phrasing.WithoutOpening(request));
+        return Text.Words(said).Count >= 5 && Sweep.IsMatch(said) && Grammar.Parse(request) is null;
+    }
+
     /// <summary>In doubt no: a small job that goes to the internet is the worse mistake.</summary>
     public static bool Looks(string request)
     {
         var words = Text.Words(request).Count;
         if (words >= 4 && Hands.IsMatch(request) && Grammar.Parse(request) is null) return true;
         if (words >= 3 && Rewrites.IsMatch(request) && Grammar.Parse(request) is null) return true;
+        if (Sweeps(request)) return true;
         if (words < 7) return false;
         // "Open two tabs. YouTube in the first and …" is one plain thing in two sentences.
         if (PageWords.Parse(Phrasing.WithoutEnding(Phrasing.WithoutOpening(request))) is not null) return false;

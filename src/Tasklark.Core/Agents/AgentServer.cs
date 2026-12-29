@@ -41,7 +41,7 @@ public sealed record AgentCall(string Tool, string Client, string Session)
     public bool Mouse { get; init; }
     /// <summary>For `window`: where it goes.</summary>
     public string? Where { get; init; }
-    /// <summary>For `press` within `steps`: another key comes next.</summary>
+    /// <summary>For a step within `steps`: the next one goes on in the same window, so this one need not wait for the window to come to rest.</summary>
     public bool Flows { get; init; }
     /// <summary>For `steps`: each one a call of its own.</summary>
     public AgentCall[]? Steps { get; init; }
@@ -318,7 +318,8 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
         for (var i = 0; i < steps.Length; i++)
         {
             if (steps[i].Tool is not ("click" or "type" or "press" or "scroll" or "drag" or "open" or "window")) return new($"{said}{i + 1}. There is no step \u201C{Tasklark.Text.OneLine(steps[i].Tool, 20)}\u201D.", true);
-            var flows = steps[i].Tool == "press" && i + 1 < steps.Length && steps[i + 1].Tool == "press" && Moves.Contains(steps[i].Keys ?? "");
+            var next = i + 1 < steps.Length ? steps[i + 1] : null;
+            var flows = steps[i].Tool == "press" ? next?.Tool == "press" && Moves.Contains(steps[i].Keys ?? "") : steps[i] is { Tool: "type" or "click", Submit: false } && next is { Tool: "type" or "click", Id: not null };
             var reply = await StepAsync(steps[i] with { Client = call.Client, Session = call.Session, Flows = flows }, memory, ct);
             said.Append(i + 1).Append(". ").Append(reply.Text).Append('\n');
             if (reply.IsError) return new(said + (i + 1 < steps.Length ? $"Steps {i + 2} to {steps.Length} were not done." : ""), true);
@@ -466,12 +467,12 @@ public sealed class AgentServer(IDesktop desktop, Session session, Func<AppIndex
                 }
                 step = new Step.Choose(rows);
                 break;
-            case "click" when element is not null: step = new Step.Click(element) { Opens = element.Role is "list item" or "data item", ByMouse = call.Mouse }; break;
+            case "click" when element is not null: step = new Step.Click(element) { Opens = element.Role is "list item" or "data item", ByMouse = call.Mouse, Flows = call.Flows && !call.Mouse && element.IsSwitch }; break;
             case "type" when call.Text is { Length: > 0 } text:
                 // With no id it goes where the keyboard is; a field there is judged like one that was named.
                 if (element is null && window is not null && desktop.Read(window).Focused is { IsField: true } here) element = here;
                 if (text.Length > 20_000 || text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'))) return new("That text has keys in it, or is too long.", true);
-                step = new Step.Type(text.Replace("\r\n", "\n"), element) { Replaces = call.Replace };
+                step = new Step.Type(text.Replace("\r\n", "\n"), element) { Replaces = call.Replace, Flows = call.Flows && element is not null };
                 break;
             case "press":
                 if (KeyCombo.Parse(call.Keys) is not { } keys) return new("There is no such key. Give one such as enter, escape, down, ctrl+t or ctrl+shift+z.", true);

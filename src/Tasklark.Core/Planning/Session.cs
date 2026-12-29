@@ -227,6 +227,8 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         var window = desktop.FrontWindow();
         Happened?.Invoke(new SessionEvent.Started(request, window));
         window ??= new WindowInfo(0, 0, "Desktop", "explorer.exe", "Desktop");
+        // One of them done and "Done" said would be a lie.
+        if (BigWork.Sweeps(request)) return new(OutcomeKind.Failed, "I do one thing at a time, and that takes choosing among many. An AI for big jobs can do it: say \u201Cbig job\u201D first, or connect one in Settings, Big jobs.") { CanPassOn = true };
         ScreenState? read = null;
         // A Hindi name for a thing on the screen: how it is written there, nobody knows before it is read.
         if (Hindi.NamesAThing(request) && window.Handle != 0) request = Hindi.OnScreen(request, (read = await FirstLookAsync(window)).Items.Select(i => i.Label));
