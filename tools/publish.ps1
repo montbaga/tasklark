@@ -34,12 +34,12 @@ if ($Setup) {
     Copy-Item (Join-Path $tool 'Tasklark-Setup.exe') $exe -Force
     Remove-Item $tool -Recurse -Force
     # The zip goes at its end, then the length of the zip and the mark the setup looks for.
-    $to = [IO.File]::Open($exe, 'Append')
+    $whole = [IO.File]::Open($exe, 'Append')
     try {
         $from = [IO.File]::OpenRead($file)
-        try { $from.CopyTo($to) } finally { $from.Dispose() }
-        $to.Write([BitConverter]::GetBytes([long](Get-Item $file).Length), 0, 8)
-        $to.Write([Text.Encoding]::ASCII.GetBytes('TLSETUP1'), 0, 8)
-    } finally { $to.Dispose() }
+        try { $from.CopyTo($whole) } finally { $from.Dispose() }
+        $whole.Write([BitConverter]::GetBytes([long](Get-Item $file).Length), 0, 8)
+        $whole.Write([Text.Encoding]::ASCII.GetBytes('TLSETUP1'), 0, 8)
+    } finally { $whole.Dispose() }
     "{0}: {1:0} MB, SHA-256 {2}" -f $exe, ((Get-Item $exe).Length / 1MB), (Get-FileHash $exe).Hash.ToLower()
 }
