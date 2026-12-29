@@ -18,6 +18,7 @@ public static class PlayWords
     private static readonly Regex Ends = new("(?:,? (?:now|again|please|for me|for us|right now))+$", Plain);
     private static readonly Regex Some = new("^(?:(?:some|a|an|any|the|my|more|other|another|new|nice|good|random|different)(?: |$))+", Plain);
     private static readonly Regex Called = new($@"^(?:{Kinds}) (?:(?:is |which is |that is )?(?:called|named|titled) |(?!by\b|of\b|from\b|about\b|for\b|in\b|on\b|to\b|with\b|that\b|and\b))(?<name>.+)$", Plain);
+    private static readonly Regex OnYouTube = new("(?<=\\S),? (?:on|in|from) (?:the )?you ?tube$", Plain);
     private static readonly Regex Skips = new("^(?:please )?(?:skip|close|stop|remove|pass|hide)(?: (?:the|this|that|these|all|all the))? (?:ads?|advert|adverts|advertisements?|add|commercials?)$", Plain);
 
     public static Command? Parse(string clause)
@@ -26,8 +27,10 @@ public static class PlayWords
         if (Skips.IsMatch(said)) return new Command.SkipAd();
         if (Plays.Match(said) is not { Success: true } match) return null;
         var what = Text.Unquoted(match.Groups["what"].Value.Trim());
+        // Whatever has no other place is looked for there anyway.
+        if (match.Groups["on"].Success) what = OnYouTube.Replace(what, "");
         // "Put on Bluetooth" is a switch.
-        if (match.Groups["on"].Success && !Heard.IsMatch(what)) return null;
+        if (match.Groups["on"].Success && !Heard.IsMatch(what) && !OnYouTube.IsMatch(match.Groups["what"].Value)) return null;
         if (Points.IsMatch(what) || Games.IsMatch(what) || Regex.IsMatch(what, @"\btabs?\b", Plain)) return null;
         if (Clauses.GoesOn(what)) return null;
         // "Watch Netflix"

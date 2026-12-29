@@ -396,7 +396,7 @@ public static class SpeechGate
         if (SwitchTo.In(text) is { } wanted && (WindowsPlaces.RadioOf(wanted.Name) is not null || WindowsPlaces.PageWithSwitch(wanted.Name) is not null)) return true;
         return Grammar.Parse(text) is { Count: > 0 } all && all.All(c => c switch
         {
-            Command.Scroll or Command.Press or Command.Place or Command.Repeat or Command.Shortcut or Command.UnderMouse or Command.CloseWindow { AppName: null } => true,
+            Command.Scroll or Command.ToPage or Command.ToLine or Command.Press or Command.Place or Command.Repeat or Command.Shortcut or Command.UnderMouse or Command.CloseWindow { AppName: null } => true,
             // "Turn it up", "pause", "mute": nobody goes on after them. A lone "play" may still get its song.
             Command.Media media => media.Act != MediaAct.Play || Text.Words(text).Count > 1,
             Command.Pc or Command.Power or Command.CancelAlarms or Command.EmptyBin or Command.SettingsPage => true,

@@ -13,7 +13,16 @@ public enum WindowPlace
 /// <summary>A request the rules understand on their own, without the model.</summary>
 public abstract record Command
 {
-    public sealed record Scroll(Direction Direction, int Amount) : Command;
+    public sealed record Scroll(Direction Direction, int Amount) : Command
+    {
+        /// <summary>"The channel list", "on the left": a part of the window that scrolls by itself.</summary>
+        public string? At { get; init; }
+    }
+    /// <summary>"Page 5" (`Number`; -1 is the last), or so many pages on or back (`By`).</summary>
+    public sealed record ToPage(int? Number, int By) : Command;
+    public sealed record ToLine(int Number) : Command;
+    /// <summary>"Open Downloads and Documents in two tabs".</summary>
+    public sealed record FolderTabs(IReadOnlyList<string> Folders) : Command;
     /// <summary>`Name` is looked up in keymap.json, for the app in front.</summary>
     public sealed record Shortcut(string Name) : Command
     {
@@ -181,6 +190,8 @@ public static class Grammar
     /// <summary>One clause. "Press 7, 8 and 9" is one, and three keys.</summary>
     public static IReadOnlyList<Command>? Clause(string clause)
     {
+        clause = Everyday.InShort(clause);
+        if (Everyday.Parse(Phrasing.WithoutEnding(clause)) is { } everyday) return everyday;
         if (TabWords.Parse(Phrasing.WithoutEnding(clause)) is { } tab) return tab;
         if (PageWords.Parse(Phrasing.WithoutEnding(clause)) is { } pages) return pages;
         if (Urls.ParseOpen(clause) is { } url) return [url];
@@ -262,6 +273,7 @@ public static class Grammar
             {
                 [Command.Press press] => [press with { Times = times }],
                 [Command.Shortcut shortcut] => [shortcut with { Times = times }],
+                [Command.Scroll scroll] => [scroll with { Amount = Math.Min(20, scroll.Amount * times) }],
                 _ => null,
             };
         }

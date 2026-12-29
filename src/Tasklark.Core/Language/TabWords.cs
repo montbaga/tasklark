@@ -31,6 +31,7 @@ public static class TabWords
     private static readonly Regex ByName = new($"^{GoTo} (?:the |my )?{Name} tab$|^{GoTo} the tab (?:with|of|for|called|named) (?:the |my )?(?<name>.+)$|^(?:the |my )?{Name} (?<bare>tab)$", Plain);
     private static readonly Regex Closes = new($"^{Closing} (?:the |my )?{Name} (?:tab|page|web ?page|web ?site|site)$|^(?:close|shut) the tab (?:with|of|for|called|named) (?:the |my )?(?<name>.+)$", Plain);
     private static readonly Regex Both = new($"^{Closing} (?:them )?both(?: of (?:them|these|those|the tabs))?(?: (?:of )?(?:the |these |those |my )?tabs)?$|^(?:close|shut) (?:the |these |those )?two tabs$", Plain);
+    private static readonly Regex BothWindows = new($"^{Closing} (?:both(?: of)?|the two|these two|those two) (?:(?:the|my|these|those|open) )*(?:windows|apps|programs|applications)$", Plain);
     /// <summary>"Close the website": the page in front, whatever its name is.</summary>
     private static readonly Regex ThePage = new($"^{Closing} (?:this |the |that )?(?:current |open )?(?:web ?site|site|web ?page|video|movie|film|clip|article|search|results?)$", Plain);
     private static readonly Regex TheFolder = new($"^{Closing} (?:this |the |that |my )?(?:current |open )?(?:folder|folder window|files? window|explorer)$", Plain);
@@ -51,6 +52,7 @@ public static class TabWords
         if (SeeksInThis.Match(text) is { Success: true } within && !HasTab(within)) return [new Command.Search(What(within))];
         if (SeeksNamed.Match(text) is { Success: true } named && IsName(named)) return [new Command.ToTabCalled(named.Groups["name"].Value), new Command.Search(What(named))];
         if (Both.IsMatch(text)) return [new Command.CloseAll(true) { IsThem = true, AreTwo = true }];
+        if (BothWindows.IsMatch(text)) return [new Command.CloseAll(false) { IsThem = true, AreTwo = true }];
         if (ThePage.IsMatch(text)) return [new Command.ClosePage()];
         if (TheFolder.IsMatch(text)) return [new Command.ClosePage { IsFolder = true }];
         if (Closes.Match(text) is { Success: true } closes && IsName(closes)) return [new Command.CloseCalled(closes.Groups["name"].Value)];

@@ -108,7 +108,13 @@ public sealed class SimDesktop : IDesktop
     public IReadOnlyList<MenuCommand> Menus(WindowInfo window) => MenuBar;
     IReadOnlyList<WindowInfo> IDesktop.Windows() => [.. Windows.Select(w => w.Info)];
     public Task<IReadOnlyList<TextLine>> ReadPictureAsync(WindowInfo window) => Task.FromResult<IReadOnlyList<TextLine>>(Picture);
-    public Task<WindowInfo?> SettleAsync(WindowInfo before, Step step, CancellationToken ct) => Task.FromResult(Front?.Info);
+    /// <summary>The steps after which somebody waited for the window to come to rest.</summary>
+    public List<Step> Waited { get; } = [];
+    public Task<WindowInfo?> SettleAsync(WindowInfo before, Step step, CancellationToken ct)
+    {
+        Waited.Add(step);
+        return Task.FromResult(Front?.Info);
+    }
 
     public bool IsStill(Element element)
     {

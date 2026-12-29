@@ -176,6 +176,35 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return null; }
     }
 
+    /// <summary>A new tab beside the others, and the folder in it. Without typing its name into the address, which takes four steps.</summary>
+    private static bool OpenTab(WindowInfo window, string at)
+    {
+        if (!Path.GetFileNameWithoutExtension(window.Exe).Equals("explorer", StringComparison.OrdinalIgnoreCase) || window.AppName == "Desktop") return false;
+        try
+        {
+            dynamic shell = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")!)!;
+            List<object> Tabs()
+            {
+                var all = new List<object>();
+                foreach (var tab in shell.Windows())
+                    if ((nint)(long)tab.HWND == window.Handle) all.Add(tab);
+                return all;
+            }
+            var before = Tabs();
+            if (before.Count == 0 || !Native.SendKeys(new KeyCombo(true, false, false, false, "t"))) return false;
+            for (var i = 0; i < 50; i++)
+            {
+                Thread.Sleep(40);
+                if (Tabs() is not { } now || now.Count <= before.Count) continue;
+                dynamic made = now.FirstOrDefault(t => !before.Any(b => ReferenceEquals(b, t))) ?? now[^1];
+                made.Navigate2(at);
+                return true;
+            }
+        }
+        catch (Exception e) when (e is COMException or ArgumentException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        return false;
+    }
+
     private static StepResult Arrange(Step.Arrange arrange, WindowInfo window)
     {
         var column = arrange.By switch { "size" => "System.Size", "type" => "System.ItemTypeText", "date" => "System.DateModified", "date created" => "System.DateCreated", _ => "System.ItemNameDisplay" };
@@ -327,6 +356,7 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
                     else if (move.Copies) File.Copy(move.At, move.To);
                     else File.Move(move.At, move.To);
                     return Show(move.To);
+                case Step.OpenFile { InTab: true } tab when Directory.Exists(tab.At): return front is not null && OpenTab(front, tab.At) ? StepResult.Done : Open(tab.At);
                 case Step.OpenFile open when Directory.Exists(open.At) || File.Exists(open.At) && !Safety.IsProgram(open.At): return Open(open.At);
                 default: return StepResult.Failed("It is not there any more.");
             }
@@ -1024,6 +1054,8 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         if (step is Step.Media or Step.Pc) return FrontWindow();
         // Time for the app to take the key, and for a game to move its pieces.
         if (step is Step.Press { Flows: true }) { await Task.Delay(140, ct); return FrontWindow(); }
+        // The tab is there when that step ends, and its files can come while the next one opens.
+        if (step is Step.OpenFile { InTab: true }) { await Task.Delay(140, ct); return FrontWindow(); }
         var opens = step is Step.OpenApp or Step.OpenUrl or Step.OpenFile or Step.MakeFile or Step.MoveFile;
         var clock = Stopwatch.StartNew();
         await Task.Delay(step is Step.Scroll or Step.Press ? 90 : 160, ct);
@@ -1050,13 +1082,16 @@ public sealed class WindowsDesktop : IDesktop, IDisposable
         // Two pictures alike in a row: nothing moves any more.
         var limit = opens ? 6000 : 2200;
         (nint Window, int[] Cells) last = default;
-        var (same, size, still) = (0, -1, 0);
+        var (same, size, still, hasStood) = (0, -1, 0, false);
         var start = clock.ElapsedMilliseconds;
         while (clock.ElapsedMilliseconds - start < limit && same < 2)
         {
             var front = FrontWindow();
             (nint Window, int[] Cells) now = front is null ? default : (front.Handle, Looks(front.Handle));
             same = front is not null && now.Window == last.Window && IsAlike(now.Cells, last.Cells) ? same + 1 : 0;
+            hasStood |= same > 0;
+            // A video never stands still, and nobody waits for that.
+            if (!opens && !hasStood && clock.ElapsedMilliseconds - start > 500 && front?.Handle == before.Handle && front.Title == before.Title && IsPlaying) break;
             last = now;
             if (step is Step.OpenUrl && front is not null)
             {

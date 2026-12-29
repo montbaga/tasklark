@@ -85,7 +85,7 @@ public sealed class Job
 
     public static Job Read(string clause)
     {
-        clause = Sayings.InPlainWords(Grammar.InEnglish(clause.Trim()));
+        clause = Sayings.InPlainWords(Grammar.InEnglish(Everyday.InShort(clause.Trim())));
         // "Send Anna an email about lunch" is an email to Anna.
         clause = MailsOne.Replace(clause, "${verb} ${what} to ${who}");
         var job = OfWords(clause);

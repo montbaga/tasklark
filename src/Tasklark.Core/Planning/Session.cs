@@ -308,9 +308,22 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
                     return new(OutcomeKind.Failed, $"\u201C{target.Label}\u201D is no longer there, so I did not click.");
                 step = Retarget(step, still);
             }
-            var (ok, problem, after, note) = await DoAsync(step, now, null, ct);
+            // What a key, a word or the wheel did shows at once, and is not looked at when nothing comes after it.
+            var (isTold, isOver) = (false, false);
+            var (ok, problem, after, note) = await DoAsync(step, now, null, ct, step is Step.Press or Step.Type or Step.Place or Step.Scroll { Seeks: false } or Step.OpenFile { InTab: true } ? Ends : null);
+            bool Ends()
+            {
+                isTold = true;
+                return isOver = plan.EndsWith(step);
+            }
+
             noted = note;
             did++;
+            if (isOver)
+            {
+                (last, lastChanged, read) = (step, true, now);
+                continue;
+            }
             if (!ok && step is Step.Scroll { Seeks: true })
             {
                 // The list ends here: the plan looks the other way, or says what it doesn't see.
@@ -322,7 +335,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             window = after ?? window;
             var seen = read = Look(window);
             lastChanged = seen.Signature != now.Signature;
-            plan.Took(step, lastChanged);
+            if (!isTold) plan.Took(step, lastChanged);
             last = step;
         }
         return new(OutcomeKind.Failed, $"I stopped after {MaxSteps} steps.");
@@ -385,7 +398,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
         return null;
     }
 
-    private async Task<(bool Ok, string? Problem, WindowInfo? After, string? Note)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct)
+    private async Task<(bool Ok, string? Problem, WindowInfo? After, string? Note)> DoAsync(Step step, ScreenState screen, string? agent, CancellationToken ct, Func<bool>? isLast = null)
     {
         // Stop may have been said while the question was open.
         ct.ThrowIfCancellationRequested();
@@ -399,7 +412,7 @@ public sealed class Session(IDesktop desktop, IModel model, Func<AppIndex> apps,
             if (!result.Ok) return (false, result.Problem, null, null);
             _undoable = step is Step.Type or Step.Edit or Step.Click { Element.IsSwitch: true } or Step.Place ? (step, screen.Window, run) : null;
             Leave(step, screen.Window.Handle, run);
-            return (true, null, await desktop.SettleAsync(screen.Window, step, ct), result.Note);
+            return (true, null, isLast?.Invoke() == true ? screen.Window : await desktop.SettleAsync(screen.Window, step, ct), result.Note);
         }
         finally { IsActing = false; }
     }
