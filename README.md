@@ -4,8 +4,14 @@
 
 <p align="center">Tell your PC what to do.<br>By voice or by typing, on Windows 10 and 11.</p>
 
+<p align="center"><a href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft">
+</picture></a></p>
+
 <p align="center">
-  <a href="https://github.com/montbaga/tasklark/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB"><b>Microsoft Store</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/montbaga/tasklark/releases/latest">Download from GitHub</a> &nbsp;·&nbsp;
   <a href="https://montbaga.github.io/tasklark/">Website</a> &nbsp;·&nbsp;
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="#what-you-can-say">What you can say</a> &nbsp;·&nbsp;
@@ -41,7 +47,7 @@ You need no account and no key. Only [big jobs](#big-jobs) need an AI of your ow
 
 | What | Do you need it? | Where you get it |
 | --- | --- | --- |
-| Tasklark itself<br>0.1 GB | Yes | [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) |
+| Tasklark itself<br>0.1 GB | Yes | [Microsoft Store](https://apps.microsoft.com/detail/9P5CZ1MNPDNB), or [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) from GitHub |
 | The language model, which understands you<br>2.65 GB | Yes. Without it, only plain commands work | A button in Tasklark |
 | The speech model, which hears you<br>0.67 GB | Only if you want to speak | A button in Tasklark |
 | The Visual C++ runtime<br>0.02 GB | Only if Tasklark says it's missing. Many PCs already have it | [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe) |
@@ -51,6 +57,15 @@ You need no account and no key. Only [big jobs](#big-jobs) need an AI of your ow
 
 ### Install it
 
+**From the Microsoft Store.** This is the easy way: Microsoft has checked and signed it, so Windows shows no warning, and the Store keeps it up to date.
+
+1. Open [Tasklark in the Microsoft Store](https://apps.microsoft.com/detail/9P5CZ1MNPDNB) and install it. It's free.
+2. Open Tasklark. The welcome page comes up. Press **Download** under **1. Get the model** and under **2. Speak, if you like**. Wait until both say "On this PC".
+3. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
+4. If you want the bird there every day, turn on **Settings > General > Start with Windows**.
+
+**From GitHub.** It's the same program, without the Store:
+
 1. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) and open it. If the browser holds it back, choose **Keep**.
 2. Windows may warn you, because the program [isn't signed yet](#code-signing-policy). Press **More info**, then **Run anyway**.
 3. Tasklark sets itself up in a few seconds, without asking for an administrator. From now on it's in the Start menu and on your desktop, and it starts with Windows. You can delete the setup file.
@@ -58,6 +73,8 @@ You need no account and no key. Only [big jobs](#big-jobs) need an AI of your ow
 5. Tick **Listen for "Hey Taski"** and press **Start**. A small green bird appears in the corner of your screen.
 
 If programs can't be downloaded where you are, take `Tasklark-win-x64.zip` from the [releases page](https://github.com/montbaga/tasklark/releases/latest), extract it and double-click `Tasklark.exe` in it. It sets itself up the same way.
+
+**One of the two is enough.** The one from GitHub goes on getting updates too. Each keeps its own settings and models, so if you change to the other one, it downloads the models again. Only one of them runs at a time.
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
@@ -72,7 +89,7 @@ If programs can't be downloaded where you are, take `Tasklark-win-x64.zip` from 
 
 <p align="center"><img src="docs/images/calculator.gif" alt="Someone says: Hey Taski, open Calculator. The calculator opens. Twelve plus thirty: it shows 42. Times two: 84. Close it: the window is gone."></p>
 
-After half a minute of silence, it waits for its name again. Tasklark starts with Windows, so the bird is there every day. If you'd rather start it yourself, turn off **Settings > General > Start with Windows** and use the Start menu.
+After half a minute of silence, it waits for its name again. The Tasklark from GitHub starts with Windows, so the bird is there every day. The one from the Store does that once you turn it on. Both have the switch under **Settings > General > Start with Windows**.
 
 If you'd rather type, click the bird. These keys work everywhere:
 
@@ -90,7 +107,7 @@ If you'd rather type, click the bird. These keys work everywhere:
 | It doesn't hear you | In Windows, open **Settings > Privacy & security > Microphone** and let desktop apps use the microphone. In Tasklark, choose your microphone under **Settings > Voice**. |
 | It does something else than you said | Say "Taski, no," and what you meant, or "undo that". To see why, ask "Taski, what did you hear?". If the words are wrong, move closer to the microphone or speak a little slower. |
 | It misses its name | Give it one that's easier for you to say, under **Settings > Voice > What you call it**. |
-| Windows 11 blocks it and offers no **Run anyway** | Smart App Control is on. It may block Tasklark, because the program isn't signed. |
+| Windows 11 blocks it and offers no **Run anyway** | Smart App Control is on. It may block the Tasklark from GitHub, because that one isn't signed. Take the one from the [Microsoft Store](https://apps.microsoft.com/detail/9P5CZ1MNPDNB). |
 
 If that doesn't help, [tell me about it](#help).
 
@@ -301,8 +318,8 @@ Tasklark sends no usage data, and nothing goes to its maker. The full text is th
 
 | When | Who gets what | How to avoid it |
 | --- | --- | --- |
-| Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day** |
-| You press **Download** or update | GitHub or Hugging Face sends the file | Don't press it |
+| Once a day, and when you ask for an update | GitHub is asked for the newest version. Like any website, it sees your internet address. Nothing about you or your PC is sent | Turn off **Settings > General > Look for a new version once a day**. The one from the Store never asks GitHub |
+| You press **Download** or update | GitHub, Hugging Face or the Microsoft Store sends the file | Don't press it |
 | You ask for a website, a search, the weather or the news | Your browser opens the page. A search has your words in it | Don't ask for it |
 | You hand over a [big job](#big-jobs) | The company of the AI you chose gets your request, the text of the window in front if the job is about it, and what the windows it works in show. An AI on your PC sends nothing | **Settings > Big jobs > Never use it**, or an AI on your PC |
 | You connect an AI, or open its page in the settings | Its company gets your key and a short test, and is asked for the names of its models | Don't connect one |
@@ -393,8 +410,8 @@ Right-click the bird and choose **Settings**. These are the ones most people wan
 | Stop at once | Ctrl + Alt + Esc | Ends whatever it's doing. |
 | Show each step while it works | Off | The panel lists all steps. Otherwise it has one line. |
 | Hide the bird when I don't use it | Off | The keys and the icon beside the clock bring it back. |
-| Start with Windows | On | Tasklark starts when you sign in. |
-| Look for a new version once a day | On | It asks GitHub for the number of the newest version. Nothing is installed until you say so. |
+| Start with Windows | On. From the Store: off | Tasklark starts when you sign in. |
+| Look for a new version once a day | On | It asks GitHub for the number of the newest version. Nothing is installed until you say so. The one from the Store doesn't have this, because the Store updates it. |
 
 **AI**
 
@@ -546,7 +563,9 @@ dotnet run -c Release --project bench/Tasklark.Bench -- voice bench/spoken.txt t
 
 ## Update or remove it
 
-When there is a new version, a small dot appears on the bird. To get it, do one of these:
+**From the Microsoft Store:** the Store updates it by itself. To remove it, uninstall it in Windows under **Settings > Apps > Installed apps**. Windows then deletes your settings and the models without asking. If you connected an AI, press **Disconnect** under **Settings > Big jobs** and **Settings > Agents (MCP)** first.
+
+**From GitHub:** when there is a new version, a small dot appears on the bird. To get it, do one of these:
 
 - Right-click the bird and choose **Update to …**.
 - Open **Settings > General** and press **Update to …**.
@@ -608,9 +627,9 @@ Two kinds of tests are skipped unless you ask for them: those that move the real
 
 ## Code signing policy
 
-Tasklark isn't signed yet. That's why Windows warns you when you install it. It has no certificate so far. This is how releases are made, with or without one:
+The Tasklark in the [Microsoft Store](https://apps.microsoft.com/detail/9P5CZ1MNPDNB) is signed by Microsoft. The files on GitHub aren't signed yet, because they have no certificate so far. That's why Windows warns you when you install those. This is how releases are made, with or without one:
 
-- **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). Nothing is built on a private PC.
+- **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). The package for the Store is built from the same code with [tools/store.ps1](tools/store.ps1), on the maker's PC, and then checked and signed by Microsoft.
 - **What will be signed:** only Tasklark's own programs. Other people's parts stay as they are.
 - **Who does what:** [Monty Bagati](https://github.com/montbaga) writes the code, reviews what others send in, and approves each release by hand.
 - **Privacy:** see the [privacy policy](https://montbaga.github.io/tasklark/privacy.html).
