@@ -51,6 +51,7 @@ p { margin: 1rem 0 0; }
 .brand img { width: 2rem; height: 2rem; }
 .button, .bar a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.35rem; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .button:hover { filter: brightness(1.12); }
+.button.second { background: transparent; color: var(--link); box-shadow: inset 0 0 0 2px var(--accent); }
 @media (max-width: 44rem) { .bar .wide { display: none; } }
 
 .hero { padding: clamp(3rem, 8vw, 6rem) 0 clamp(2.25rem, 5vw, 3.5rem); text-align: center; }
@@ -117,6 +118,7 @@ code { font: 0.9em ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 .end img { width: 5.5rem; margin: 0 auto 1.75rem; }
 .end h2 { font-size: clamp(2.1rem, 5vw, 3.5rem); }
 .end .button { background: #0e2925; color: #fff; }
+.end .button.second { background: transparent; color: #0e2925; box-shadow: inset 0 0 0 2px #0e2925; }
 .end a:not(.button), .end .small { color: #0e2925; }
 footer { padding: 2.5rem 0 3.5rem; font-size: 0.9375rem; color: var(--text-2); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; align-items: center; }
