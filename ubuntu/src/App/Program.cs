@@ -35,7 +35,8 @@ public static class Program
         if (wish is "stop" or "quit") return 0;
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log.Write("crash", e.ExceptionObject.ToString() ?? ""); Ducker.RestoreNow(); };
-        TaskScheduler.UnobservedTaskException += (_, e) => { Log.Write("task", e.Exception.ToString()); e.SetObserved(); };
+        // An app that closes while it is read is no trouble.
+        TaskScheduler.UnobservedTaskException += (_, e) => { if (!e.Exception.Flatten().InnerExceptions.All(x => x is BusException)) Log.Write("task", e.Exception.ToString()); e.SetObserved(); };
 
         var app = new Application();
         app.Dispatcher.Failed += e => Log.Write("ui", e.ToString());

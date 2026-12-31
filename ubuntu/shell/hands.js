@@ -132,7 +132,7 @@ export class Hands {
         return !!window;
     }
 
-    place(id, how, x, y, width, height) {
+    async place(id, how, x, y, width, height) {
         const window = this._find(id);
         if (!window) return false;
         // GNOME 49 took the directions away from these.
@@ -140,13 +140,25 @@ export class Hands {
         if (how === 'minimize') { window.minimize(); return true; }
         if (window.minimized) window.unminimize();
         if (how === 'maximize') { if (!window.can_maximize()) return false; grow(); return true; }
-        if (window.maximized_horizontally || window.maximized_vertically) shrink();
+        const isLarge = window.maximized_horizontally || window.maximized_vertically;
+        const smaller = isLarge && how === 'move' ? this._changesSize(window) : null;
+        if (isLarge) shrink();
         if (how === 'move') {
             if (!window.allows_move()) return false;
             if (window.allows_resize()) window.move_resize_frame(true, x, y, width, height);
             else window.move_frame(true, x, y);
+            // An app that opened maximized never had a place: GNOME puts it in the middle as soon as it is smaller.
+            await smaller;
+            if (smaller && this._find(id)) window.move_frame(true, x, y);
         }
         return true;
+    }
+
+    /** Until the app has drawn itself in another size, but no longer than half a second. */
+    async _changesSize(window) {
+        let id = 0;
+        await Promise.race([new Promise(done => { id = window.connect('size-changed', () => done()); }), wait(500)]);
+        window.disconnect(id);
     }
 
     /** Pressed together, by their place on the keyboard, a moment apart, as fingers would. */
