@@ -149,7 +149,9 @@ export class Hands {
             else window.move_frame(true, x, y);
             // An app that opened maximized never had a place: GNOME puts it in the middle as soon as it is smaller.
             await smaller;
-            if (smaller && this._find(id)) window.move_frame(true, x, y);
+            // One that is taller than the screen changes its size and stays where it was.
+            const now = this._find(id)?.get_frame_rect();
+            if (now && (smaller || now.x !== x && now.height > height)) window.move_frame(true, x, y);
         }
         return true;
     }
