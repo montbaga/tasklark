@@ -10,9 +10,8 @@ namespace Tasklark.App;
 public sealed class VoiceControl(Host host) : IDisposable
 {
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
-    private readonly Lock _gate = new();
-    private VoiceInput? _input;
-    private Task<VoiceInput?>? _loading;
+    /// <summary>One pair, or none when voice is off.</summary>
+    private readonly Kept<Ears> _ears = new();
     private DispatcherTimer? _held;
     private bool _oneSentence, _forAnswer, _byVoice;
     private DateTime _calledAt, _awakeUntil;
@@ -31,7 +30,7 @@ public sealed class VoiceControl(Host host) : IDisposable
     /// <summary>What the person calls Tasklark.</summary>
     public WakeName Name => _name;
 
-    public bool IsListening => _input?.IsListening == true;
+    public bool IsListening => _ears.Now?.Input.IsListening == true;
     /// <summary>What is said now is for Tasklark, whatever it is.</summary>
     public bool WaitsForWords => _held is not null || (_oneSentence && !_forAnswer) || DateTime.Now - _calledAt < (_bigNext ? AfterBigJob : AfterCall);
     /// <summary>It was called not long ago: a command needs no name now.</summary>
@@ -43,10 +42,10 @@ public sealed class VoiceControl(Host host) : IDisposable
         if (_name.Name != host.Settings.WakeName) _name = new(host.Settings.WakeName);
         PcSound.Watch(Follows);
         // Another language: it takes other files, and so a new start.
-        if (_loading is not null && (_hasHindi != WantsHindi || _hasLanguage != WantsLanguage) && _held is null && !_oneSentence) { _input?.Stop(finish: false); Unload(); }
+        if (_ears.IsWanted && (_hasHindi != WantsHindi || _hasLanguage != WantsLanguage) && _held is null && !_oneSentence) { _ears.Now?.Input.Stop(finish: false); _ears.Drop(); }
         if (Follows) _ = ListenAsync(false);
-        else if (IsListening && _held is null && !_oneSentence) End(finish: false);
-        if (!host.Settings.VoiceOn && _held is null) Unload();
+        else if (IsListening && _held is null && (!_oneSentence || !host.Settings.VoiceOn)) End(finish: false);
+        if (!host.Settings.VoiceOn && _held is null) _ears.Drop();
     }
 
     private bool WantsHindi => host.Settings.Hindi && host.Store.HasGroup("hindi");
@@ -54,31 +53,30 @@ public sealed class VoiceControl(Host host) : IDisposable
     /// <summary>What Whisper listens for. Without a language it is not loaded: it takes much memory, and Hindi has a model of its own.</summary>
     private string WantsLanguage => !host.Store.HasGroup("whisper") ? "" : host.Settings.Language;
     private string _hasLanguage = "";
-    private WhisperEar? _whisper;
 
-    private void Unload()
+    private sealed class Ears(VoiceInput input) : IDisposable
     {
-        VoiceInput? old;
-        WhisperEar? whisper;
-        lock (_gate) (old, whisper, _input, _whisper, _loading) = (_input, _whisper, null, null, null);
-        Task.Run(() => { old?.Dispose(); whisper?.Dispose(); });
+        public VoiceInput Input => input;
+        public WhisperEar? Whisper { get; set; }
+        public void Dispose() { input.Dispose(); Whisper?.Dispose(); }
     }
 
-    private Task<VoiceInput?> LoadAsync()
+    private Task<Ears?> LoadAsync()
     {
-        lock (_gate) return _loading ??= Task.Run(() =>
+        if (!_ears.IsWanted) (_hasHindi, _hasLanguage) = (WantsHindi, WantsLanguage);
+        return _ears.GetAsync(() =>
         {
             try
             {
-                var input = new VoiceInput(host.Store, hindi: _hasHindi = WantsHindi);
+                var input = new VoiceInput(host.Store, hindi: _hasHindi);
+                var ears = new Ears(input);
                 input.Choose = (other, hindi) => Hindi.Choose(other, hindi, _name, host.Apps, HasTabs);
                 input.QuietAfter = text => SpeechGate.QuietAfter(text, host.Apps, _name);
                 input.IsKeen = () => WaitsForWords || IsAwake || _forAnswer || host.Bar.IsAsking || host.Session.IsRunning || host.Settings.Listening == ListeningMode.Always;
                 input.Matters = text => input.IsKeen() || _name.After(text) is not null;
                 input.Speaker = PcSound.Level;
                 input.IsCall = text => IsCall(_name.After(text));
-                _hasLanguage = WantsLanguage;
-                if (_hasLanguage.Length > 0) AddSecondEar(input, _hasLanguage);
+                if (_hasLanguage.Length > 0) AddSecondEar(ears, _hasLanguage);
                 input.Said += text => { var (gap, isSame, began) = (input.Gap, input.IsSameVoice, input.Began); _ui.BeginInvoke(() => OnSaid(text, isSame ? gap : float.MaxValue, began)); };
                 // Over loud music it hears the end of a sentence only once the music is softer.
                 input.Drafted += text => { if (TurnsDown && _name.After(text) is not null) Ducker.Duck(); };
@@ -93,8 +91,7 @@ public sealed class VoiceControl(Host host) : IDisposable
                 // A sentence that is for Tasklark, as far as one can tell before it is over.
                 input.Paused += () => { if (_held is not null || _oneSentence || host.Settings.Listening == ListeningMode.Always) host.Session.ReadAhead(); };
                 input.Failed += problem => _ui.BeginInvoke(() => host.Bar.Say(problem));
-                lock (_gate) _input = input;
-                return input;
+                return ears;
             }
             catch (Exception e)
             {
@@ -104,10 +101,10 @@ public sealed class VoiceControl(Host host) : IDisposable
         });
     }
 
-    private void AddSecondEar(VoiceInput input, string language)
+    private void AddSecondEar(Ears ears, string language)
     {
-        var whisper = new WhisperEar(host.Store.PathOfId("whisper-turbo"), host.Settings.UseGpu);
-        lock (_gate) _whisper = whisper;
+        var input = ears.Input;
+        var whisper = ears.Whisper = new WhisperEar(host.Store.PathOfId("whisper-turbo"), host.Settings.UseGpu);
         _ = Task.Run(whisper.LoadAsync);
         var ear = new SecondEar(whisper.HearAsync, host.Model, language);
         var matters = input.Matters;
@@ -151,12 +148,14 @@ public sealed class VoiceControl(Host host) : IDisposable
             return false;
         }
         _oneSentence = oneSentence;
-        if (_input is null) host.Bar.Say("Getting ready to listen\u2026");
-        if (await LoadAsync() is not { } input)
+        if (_ears.Now is null) host.Bar.Say("Getting ready to listen\u2026");
+        if (await LoadAsync() is not { Input: var input })
         {
-            host.Bar.Say("Voice did not start. tasklark.log in the Tasklark folder says why.");
+            if (_ears.HasFailed) host.Bar.Say("Voice did not start. tasklark.log in the Tasklark folder says why.");
             return false;
         }
+        // It takes seconds, and by then nobody may want it any more.
+        if (oneSentence ? !_oneSentence : !Follows && _held is null) return false;
         input.Start(host.Settings.Microphone);
         host.Bar.ShowListening(input.IsListening);
         return input.IsListening;
@@ -165,9 +164,9 @@ public sealed class VoiceControl(Host host) : IDisposable
     private void End(bool finish)
     {
         _oneSentence = false;
-        _input?.Stop(finish);
+        _ears.Now?.Input.Stop(finish);
         host.Bar.ShowListening(false);
-        if (Follows && _input is { } input) { input.Start(host.Settings.Microphone); host.Bar.ShowListening(true); }
+        if (Follows && _ears.Now is { Input: var input }) { input.Start(host.Settings.Microphone); host.Bar.ShowListening(true); }
     }
 
     /// <summary>The microphone button: one sentence, or stop listening.</summary>
@@ -457,7 +456,6 @@ public sealed class VoiceControl(Host host) : IDisposable
         _held?.Stop();
         Quiet();
         _voice?.Dispose();
-        _input?.Dispose();
-        _whisper?.Dispose();
+        _ears.Dispose();
     }
 }

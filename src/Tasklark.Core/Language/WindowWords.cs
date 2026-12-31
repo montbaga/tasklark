@@ -27,6 +27,10 @@ public static partial class WindowWords
     private static partial Regex Closes();
     [GeneratedRegex(@"\b(?:it|this|that|these|those|them|all|everything|every|other|others|window|windows|tabs?|pages?|current|both|image|picture|text|file|folder|menu|ribbon|video|movie|clip|song|film|player)\b", Plain)]
     private static partial Regex NoName();
+    /// <summary>These are called like a part of a window, and are apps: "File Explorer", "the text editor".</summary>
+    [GeneratedRegex(@"\b(?:(?:file|windows)\s+explorer|(?:text|image|picture|video|movie|film|file)\s+(?:editor|player|viewer|reader|manager)|windows\s+(?:media\s+player|terminal|security))\b", Plain)]
+    private static partial Regex AppNames();
+    private static bool IsNoName(string said) => NoName().IsMatch(AppNames().Replace(said, "app"));
 
     /// <summary>The apps by name; whether there are such is up to whoever knows what is installed.</summary>
     public static IReadOnlyList<Command>? Parse(string clause)
@@ -41,13 +45,13 @@ public static partial class WindowWords
         if (One().Match(said) is { Success: true } one) return Named(one, "a") ? [Open(one, "a"), At(one, "left")] : null;
         if (Sized().Match(said) is { Success: true } sized)
             return Named(sized, "a") ? [Open(sized, "a"), new Command.Place(sized.Groups["max"].Success ? WindowPlace.Maximize : sized.Groups["min"].Success ? WindowPlace.Minimize : WindowPlace.Restore)] : null;
-        if (Closes().Match(said) is not { Success: true } closes || NoName().IsMatch(closes.Groups["all"].Value)) return null;
+        if (Closes().Match(said) is not { Success: true } closes || IsNoName(closes.Groups["all"].Value)) return null;
         var names = Regex.Split(closes.Groups["all"].Value, @"\s*,\s*(?:and\s+)?|\s+and\s+", Plain).Select(n => Regex.Replace(n.Trim(), @"^(?:the|my|close)\s+|\s+app$", "", Plain)).Where(n => n.Length > 0).ToList();
         // "Close Edge and open YouTube" is no app called "open YouTube".
         return names.Count is > 1 and < 8 && !names.Any(n => Text.Words(n) is [var first, _, ..] && Lexicon.IsVerb(first)) ? [.. names.Select(n => new Command.Quit(n))] : null;
     }
 
-    private static bool Named(Match match, params string[] groups) => groups.All(g => match.Groups[g].Value.Trim().Length is > 1 and < 40 && !Regex.IsMatch(match.Groups[g].Value.Trim(), "^(?:the|my|an?|its?)$", Plain) && !NoName().IsMatch(match.Groups[g].Value));
+    private static bool Named(Match match, params string[] groups) => groups.All(g => match.Groups[g].Value.Trim().Length is > 1 and < 40 && !Regex.IsMatch(match.Groups[g].Value.Trim(), "^(?:the|my|an?|its?)$", Plain) && !IsNoName(match.Groups[g].Value));
     /// <summary>An app, or a page such as YouTube.</summary>
     private static Command Open(Match match, string group)
     {

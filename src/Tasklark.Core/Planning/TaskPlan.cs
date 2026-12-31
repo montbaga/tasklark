@@ -241,9 +241,12 @@ public sealed partial class TaskPlan
     /// <summary>In a mail or a cloud drive a new folder is one of theirs.</summary>
     private static readonly Regex HasFolders = new(@"\b(?:drive|gmail|e?mail|outlook|dropbox|onedrive|sharepoint|box|notion|photos|bookmarks)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private string? Folder(string name) => name == "it" ? _recall.MadeFolder : _desktop.FolderOf(name, null) ?? _desktop.FindFile(name, true, _recall.MadeFolder) ?? _desktop.Exactly(name, true, null, _recall.MadeFolder);
+    private string? Folder(string name) => name == "it" ? _recall.MadeFolder
+        // The one that was said, and not another of that name elsewhere.
+        : name.LastIndexOf('\\') is > 0 and var cut ? Folder(name[..cut]) is { } outer ? _desktop.Exactly(name[(cut + 1)..], true, outer, null) : null
+        : _desktop.FolderOf(name, null) ?? _desktop.FindFile(name, true, _recall.MadeFolder) ?? _desktop.Exactly(name, true, null, _recall.MadeFolder);
     /// <summary>"Make a folder called Letters and move the old letter into it": it isn't there yet, but it will be.</summary>
-    private bool IsToCome(string folder) => _before.Any(j => j.Command is Command.MakeFile { IsFolder: true, Name: var name } && (folder == "it" || Text.Normalized(name) == Text.Normalized(folder)));
+    private bool IsToCome(string folder) => _before.Any(j => j.Command is Command.MakeFile { IsFolder: true, Name: var name } && (folder == "it" || Text.Normalized(name) == Text.Normalized(FileWords.LastOf(folder))));
     private string? Found(Command.OpenFile file) => file.In is null ? _desktop.FindFile(file.Name, file.IsFolder, _recall.MadeFolder) : Folder(file.In) is { } folder ? _desktop.Exactly(file.Name, file.IsFolder, folder, null) : null;
     private string? Exactly(string name, bool isFolder, string? place) => place is null ? _desktop.Exactly(name, isFolder, null, _recall.MadeFolder) : Folder(place) is { } folder ? _desktop.Exactly(name, isFolder, folder, null) : null;
 
@@ -730,13 +733,13 @@ public sealed partial class TaskPlan
             case Command.CloseAll all: return CloseAll(all, window);
             case Command.MakeFile make:
                 var folder = make.In is "it" or "here" && _recall.MadeFolder is { } newest ? newest
-                    : make.In is null or "it" or "here" ? _desktop.FolderOf(null, window) : _desktop.FolderOf(make.In, window) ?? _desktop.FindFile(make.In, true, _recall.MadeFolder);
-                return folder is null ? new Move.Stuck($"I found no folder called \u201C{make.In}\u201D.") : Do(new Step.MakeFile(Path.Combine(folder, make.IsUnnamed ? FreeName(make, folder) : make.Name), make.IsFolder, make.Text) { Quiet = _jobs.SkipWhile(j => j != job).ElementAtOrDefault(1)?.Command is Command.MakeFile or Command.OpenFile { Name.Length: 0 } });
+                    : make.In is null or "it" or "here" ? _desktop.FolderOf(null, window) : Folder(make.In);
+                return folder is null ? new Move.Stuck($"I found no folder called \u201C{FileWords.LastOf(make.In ?? "")}\u201D{(make.In?.Contains('\\') == true ? " there" : "")}.") : Do(new Step.MakeFile(Path.Combine(folder, make.IsUnnamed ? FreeName(make, folder) : make.Name), make.IsFolder, make.Text) { Quiet = _jobs.SkipWhile(j => j != job).ElementAtOrDefault(1)?.Command is Command.MakeFile or Command.OpenFile { Name.Length: 0 } });
             case Command.DeleteFile gone: return Exactly(gone.Name, gone.IsFolder, gone.In) is { } old ? Do(new Step.DeleteFile(old)) : new Move.Stuck($"I found nothing called \u201C{gone.Name}\u201D.");
             case Command.MoveFile move:
                 if ((move.Name.Length == 0 ? _recall.Made : Exactly(move.Name, move.IsFolder, move.In) ?? (move.IsLoose ? Exactly(move.Name, true, null) : null)) is not { } from) return new Move.Stuck($"I found nothing called \u201C{move.Name}\u201D.");
                 if (move.Renames) return Do(new Step.MoveFile(from, Path.Combine(Path.GetDirectoryName(from)!, move.IsFolder || Path.HasExtension(move.To) ? move.To : move.To + Path.GetExtension(from)), false));
-                return Folder(move.To) is { } aim ? Do(new Step.MoveFile(from, Path.Combine(aim, Path.GetFileName(from)), move.Copies)) : new Move.Stuck($"I found no folder called \u201C{move.To}\u201D.");
+                return Folder(move.To) is { } aim ? Do(new Step.MoveFile(from, Path.Combine(aim, Path.GetFileName(from)), move.Copies)) : new Move.Stuck($"I found no folder called \u201C{FileWords.LastOf(move.To)}\u201D.");
             case Command.FolderTabs { Folders: [var listed, ..] }: return Do(new Step.OpenFile(_desktop.FolderOf(listed, null)!) { InTab = true });
             case Command.OpenFile open: return (open.Name.Length == 0 ? _recall.Made : Found(open)) is { } there ? Do(new Step.OpenFile(there)) : new Move.Stuck("I don't see what to open.");
             case Command.WriteFile write: return _recall.Made is { } target ? Do(new Step.WriteFile(target, write.Text)) : new Move.Stuck("I don't know which file you mean.");
