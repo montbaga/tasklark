@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of the Windows app for what both share, from the same files, and those for Ubuntu alone. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Tasklark.Tests</RootNamespace>
+    <SharedRoot>$(SharedTests)</SharedRoot>
+    <SharedPaths>true</SharedPaths>
+    <NoWarn>$(NoWarn);CA1416;CS9107</NoWarn>
+    <WordsFile>$(MSBuildThisFileDirectory)words.txt</WordsFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Left out: real Windows windows, the Microsoft Store and the setup program. The updater here has tests of its own. -->
+    <SharedSource Include="$(SharedTests)**/*.cs" Exclude="$(SharedTests)bin/**;$(SharedTests)obj/**;$(SharedTests)LiveTests.cs;$(SharedTests)StoreTests.cs;$(SharedTests)UpdateTests.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../src/Brain/Tasklark.Core.csproj" />
+    <ProjectReference Include="../src/Body/Tasklark.Body.csproj" />
+    <ProjectReference Include="../src/App/tasklark.csproj" />
+  </ItemGroup>
+  <Import Project="../src/Brain/Adapt.targets" />
+</Project>

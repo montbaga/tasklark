@@ -1,0 +1,9 @@
+{
+  "uuid": "tasklark@montbaga.github.io",
+  "name": "Tasklark",
+  "description": "The bird of Tasklark, its panel, and its hands: it shows what Taski does, and does it when you ask.",
+  "url": "https://github.com/montbaga/tasklark",
+  "version-name": "0.1.0",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "session-modes": ["user"]
+}

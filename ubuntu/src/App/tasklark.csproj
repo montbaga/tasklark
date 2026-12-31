@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Taski for Ubuntu. What it does with a request, and when it listens, is read from the Windows app; the rest is here. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tasklark.App</RootNamespace>
+    <AssemblyName>tasklark</AssemblyName>
+    <Product>Tasklark</Product>
+    <SharedRoot>$(MSBuildThisFileDirectory)../../../src/Tasklark/</SharedRoot>
+    <WordsFile>$(MSBuildThisFileDirectory)words.txt</WordsFile>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <SharedSource Include="$(SharedRoot)Host.cs;$(SharedRoot)VoiceControl.cs;$(SharedRoot)Updater.cs" />
+    <ProjectReference Include="../Body/Tasklark.Body.csproj" />
+    <InternalsVisibleTo Include="Tasklark.Ubuntu.Tests" />
+    <Content Include="../../window/**" LinkBase="window" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../Brain/Adapt.targets" />
+</Project>

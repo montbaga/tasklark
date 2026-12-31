@@ -1,0 +1,12 @@
+#!/bin/sh
+# Taken away, and not only changed to a newer version: whoever is signed in has it running, and starters it made.
+set -e
+if [ "$1" = remove ]; then
+    for at in /run/user/[1-9]*; do
+        [ -S "$at/bus" ] || continue
+        name=$(id -nu "${at##*/}" 2>/dev/null) || continue
+        for what in --quit --uninstall; do
+            timeout 10 runuser -u "$name" -- env XDG_RUNTIME_DIR="$at" DBUS_SESSION_BUS_ADDRESS="unix:path=$at/bus" /usr/lib/tasklark/tasklark $what >/dev/null 2>&1 || true
+        done
+    done
+fi

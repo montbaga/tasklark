@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Taski understands and decides, from the Windows sources as they are. In StandIns is what those ask of Windows. -->
+  <PropertyGroup>
+    <RootNamespace>Tasklark</RootNamespace>
+    <AssemblyName>Tasklark.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SharedRoot>$(Shared)</SharedRoot>
+    <WordsFile>$(MSBuildThisFileDirectory)words.txt</WordsFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <SharedSource Include="$(Shared)Settings.cs" />
+    <SharedSource Include="$(Shared)**/*.cs" Exclude="$(Shared)Settings.cs;$(Shared)bin/**;$(Shared)obj/**;$(Shared)Win/**;$(Shared)Language/Romanized.cs;$(Shared)Models/Updates.cs;$(Shared)Voice/PcSound.cs" />
+    <SharedSource Include="$(Shared)**/Alarms.cs" />
+    <SharedSource Include="$(Shared)**/LastBrowser.cs" />
+    <EmbeddedResource Include="$(Shared)keymap.json" LogicalName="Tasklark.keymap.json" />
+    <EmbeddedResource Include="keymap.ubuntu.json" LogicalName="Tasklark.keymap.ubuntu.json" />
+    <EmbeddedResource Include="$(Shared)sites.json" LogicalName="Tasklark.sites.json" />
+    <EmbeddedResource Include="$(Shared)hindi.json" LogicalName="Tasklark.hindi.json" />
+    <EmbeddedResource Include="$(Shared)lexicon/*.json" LogicalName="lexicon.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Shared)lexicon/common.txt" LogicalName="Tasklark.lexicon.common.txt" />
+    <EmbeddedResource Include="models.json" LogicalName="Tasklark.models.json" />
+    <InternalsVisibleTo Include="Tasklark.Ubuntu.Tests" />
+    <InternalsVisibleTo Include="Tasklark.Body" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" />
+  </ItemGroup>
+  <!--
+    The Linux files of Whisper.net.Runtime.Vulkan 1.9.6 come with a processor part made for AVX-512, which most PCs do not have:
+    the app was ended with "illegal instruction". The one of Whisper.net.Runtime needs AVX2 only and belongs to the same ggml.
+    The files for other systems stay out.
+  -->
+  <Target Name="WhisperForEveryPc" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_Native Include="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/'))" />
+      <None Remove="@(_Native)" />
+      <_Native Remove="@(_Native)" Condition="!$([System.String]::Copy('%(_Native.TargetPath)').Contains('linux-x64/')) or '%(_Native.TargetPath)' == 'runtimes/vulkan/linux-x64/libggml-cpu-whisper.so'" />
+      <None Include="@(_Native)" />
+      <None Include="@(_Native)" Condition="'%(_Native.TargetPath)' == 'runtimes/linux-x64/libggml-cpu-whisper.so'" TargetPath="runtimes/vulkan/linux-x64/libggml-cpu-whisper.so" />
+    </ItemGroup>
+  </Target>
+  <Import Project="Adapt.targets" />
+</Project>

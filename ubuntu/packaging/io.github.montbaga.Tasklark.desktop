@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Tasklark
+GenericName=Voice Assistant
+Comment=Say or type what you want, and Taski does it on this PC
+Exec=/usr/bin/tasklark
+Icon=io.github.montbaga.Tasklark
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=Taski;voice;speech;assistant;automation;AI;MCP;
+StartupNotify=false
+Actions=Settings;Stop;Quit;
+
+[Desktop Action Settings]
+Name=Settings
+Exec=/usr/bin/tasklark --settings
+
+[Desktop Action Stop]
+Name=Stop what it does
+Exec=/usr/bin/tasklark --stop
+
+[Desktop Action Quit]
+Name=Quit
+Exec=/usr/bin/tasklark --quit

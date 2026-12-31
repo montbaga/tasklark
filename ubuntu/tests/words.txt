@@ -1,0 +1,62 @@
+# The tests of the Windows app, as they hold on Ubuntu. See ../src/Brain/words.txt.
+
+[AgentTests.cs]
+! @"C:\Users"
++ "/home/ann"
+! File.WriteAllText(Path.Combine(tools, "claude.cmd"), "@echo %* > \"%~dp0said.txt\"\r\n");
++ Bash.Program(Path.Combine(tools, "claude"), "echo \"$@\" > \"$(dirname \"$0\")/said.txt\"");
+
+[AiTests.cs]
+! new WindowsKeys($"Tasklark test {Guid.NewGuid():n}: ")
++ new Tasklark.Body.FileKeys(Path.Combine(_folder, "keys.json"))
+! file + ".exe"
++ file
+! (Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file])
++ ("/bin/bash", [file])
+! File.WriteAllText(file, "$e = [char]27
++ File.WriteAllText(file, Bash.For("$e = [char]27
+! $e[0m\"\n");
++ $e[0m\"\n"));
+
+[BigJobTests.cs]
+! (Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file])
++ ("/bin/bash", [file])
+! File.WriteAllText(file, script);
++ File.WriteAllText(file, Bash.For(script));
+
+# A new tab of the text editor.
+[DocumentTests.cs]
+! "open Notepad|press Ctrl+N
++ "open Notepad|press Ctrl+T
+
+[EverydayTests.cs]
+! new tab", "press Ctrl+N |
++ new tab", "press Ctrl+T |
+! another tab", "press Ctrl+N |
++ another tab", "press Ctrl+T |
+
+[PageTests.cs]
+! @"make C:\Paris"
++ "make /Paris"
+! @"open Drive C|make C:\Paris"
++ "open Computer|make /Paris"
+
+[PretendPc.cs]
+! $@"{PretendPc.Home}Documents\{_file}.txt"
++ $"{PretendPc.Home}Documents/{_file}.txt"
+! folder + "\\"
++ folder + "/"
+
+[SafetyTests.cs]
+! @"C:\Users\Ann\My photos (2026)"
++ "/home/ann/My photos (2026)"
+! @"C:\"
++ "/"
+! @"\\server\share"
++ "smb://server/share"
+! @"C:\Windows\System32\calc.exe"
++ "/home/ann/Downloads/setup.run"
+! @"C:\a.cmd /x"
++ "/home/ann/a.sh;x"
+! @"C:\Windows\explorer.exe"
++ "explorer.exe"

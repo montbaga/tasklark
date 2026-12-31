@@ -28,7 +28,7 @@
 </nav></header>
 <main id="main" class="wrap"><div class="page">
 <h1>Privacy policy</h1>
-<p class="small">For the Tasklark app and this website. Last changed on 29 December 2026.</p>
+<p class="small">For the Tasklark app and this website. Last changed on 31 December 2026.</p>
 <p class="intro">Tasklark collects nothing about you. There is no account, no usage data and no advertising, and nothing is sent to its maker. What you say and what is on your screen stay on your PC, except in the cases listed under “What goes online”.</p>
 <h2>Your voice</h2>
 <p>The microphone is used only if you turn on speaking. Your voice is turned into text on your PC, and the sound is not saved. You choose when it listens: while you hold two keys, after its name, or always.</p>
@@ -67,6 +67,13 @@
 <li>What it keeps is in the folder that Windows gives each Store app: <code>%LOCALAPPDATA%\Packages</code>, in the one whose name begins with <code>MontyBagati.Tasklark</code>.</li>
 <li>When you uninstall it, Windows deletes the settings, the history, the log and the models without asking. Keys of an AI are kept by Windows apart from that, so press <b>Disconnect</b> under <b>Settings &gt; Big jobs</b> first.</li>
 <li>Microsoft knows who installs an app from its Store. It shows the maker how often an app was installed and where it crashed, without names. Microsoft’s <a href="https://www.microsoft.com/privacy/privacystatement">privacy statement</a> says more.</li>
+</ul>
+<h2>If you have Tasklark on Ubuntu</h2>
+<p>All of the above is true for it too, with these differences:</p>
+<ul>
+<li>What it keeps is in the folder <code>~/.local/share/tasklark</code>.</li>
+<li>The key of an AI is in Ubuntu’s keyring, “Passwords and Keys”, which is locked with your password. On a PC without a keyring it is in a file that only you can read.</li>
+<li><code>sudo apt remove tasklark</code> removes the program. Your settings, the history, the log and the models stay until you delete that folder. If you connected an AI, press <b>Disconnect</b> under <b>Settings &gt; Big jobs</b> first.</li>
 </ul>
 <h2>This website</h2>
 <p>This website sets no cookies and has no counters. It is hosted by GitHub, which sees your internet address when you open it. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a> says what it does with that.</p>

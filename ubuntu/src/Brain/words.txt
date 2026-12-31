@@ -1,0 +1,147 @@
+# What the shared sources say about Windows, and what Taski says on Ubuntu. Read by Adapt.targets.
+#   [file]   the source that it is for
+#   - words  that a person reads: when they are gone, there is only a warning
+#   ! code   that would not work here: when it is gone, the build stops
+#   + what stands there instead
+#   x what comes from here on is left out, to the end of the file
+
+[Planning/Elements.cs]
+- to the recycle bin
++ to the trash
+- "Empty the recycle bin"
++ "Empty the trash"
+- "empty the recycle bin"
++ "empty the trash"
+- "Sign out of Windows"
++ "Sign out of Ubuntu"
+
+[Planning/Prompts.cs]
+- You help a person use a Windows app.
++ You help a person use an Ubuntu app.
+
+[Planning/Safety.cs]
+! ["prompt"] = ["consent",
++ ["prompt"] = ["gcr-prompter", "gcr4-ssh-askpass", "pinentry-gnome3", "pinentry-gtk-2", "polkit-gnome-authentication-agent-1", "ssh-askpass", "pkexec", "consent",
+! "systemsettings", "control", "taskmgr",
++ "systemsettings", "synaptic", "gparted", "gnome-disks", "org.gnome.disks", "org.gnome.diskutility", "update-manager", "software-properties-gtk", "dconf-editor", "control", "taskmgr",
+! "zed", "sublime_text",
++ "zed", "dev.zed.zed", "sublime_text", "idea", "jetbrains-idea", "pycharm", "jetbrains-pycharm", "webstorm", "phpstorm", "rider", "clion", "goland", "gnome-builder", "org.gnome.builder",
+! "cmd", "conhost",
++ "cmd", "gnome-terminal", "gnome-terminal-server", "ptyxis", "kgx", "konsole", "xterm", "terminator", "tilix", "ghostty", "foot", "guake", "conhost",
+- changes Windows itself
++ changes Ubuntu itself
+! dashlane|nordpass
++ dashlane|seahorse|passwords and keys|\bsecrets\b|nordpass
+! \.(?:exe|msi
++ \.(?:sh|bash|run|bin|deb|rpm|appimage|desktop|flatpakref|snap|py|pl|exe|msi
+! @"^[a-z]:(?:\\[^\\/:*?""<>|]*)*$"
++ @"^(?:~|/)[^\0""<>|;&$`]*$"
+! @"\brm?dir?\s+/s"
++ @"\brm?dir?\s+/s", @"\bshred\b", @"\bwipefs\b", @"\bchmod\s+-r\s+777\s+/", @">\s*/dev/(?:sd|nvme|vd)"
+
+[Planning/Session.cs]
+- Windows itself wants an answer from you
++ Ubuntu itself wants an answer from you
+- runs as administrator, and Windows lets me
++ runs as administrator, and Ubuntu lets me
+- : "Windows", agent
++ : "Ubuntu", agent
+
+[Planning/WindowsPlaces.cs]
+! new AppRef($"Drive {drive[0]}", drive)
++ new AppRef("Computer", drive)
+! ["home folder"] = "Profile",
++ ["home folder"] = "Profile", ["home"] = "Profile", ["my home"] = "Profile", ["file system"] = "MyComputerFolder", ["rubbish bin"] = "RecycleBinFolder",
+- "windows update"], "windowsupdate"
++ "windows update", "software updates", "software update", "software updater", "system update"], "windowsupdate"
+- (["taskbar"], "taskbar", false)
++ (["taskbar", "dock", "ubuntu desktop"], "taskbar", false)
+
+! "bluetooth" => "Bluetooth",
++ "bluetooth" => "Bluetooth", "night light" => "Night Light", "do not disturb" or "focus assist" => "Do Not Disturb", "notifications" or "notification" => "Notifications", "magnifier" => "Magnifier", "mouse keys" => "Mouse Keys", "location" or "location services" => "Location", "airplane mode" or "flight mode" or "aeroplane mode" => "Airplane Mode", "battery saver" or "energy saver" => "Power Saver",
+
+[Language/FileWords.cs]
+! var letter => letter.ToUpperInvariant() }) + @":\" : null;
++ var letter => letter.ToUpperInvariant() }) == "C" ? "/" : null : null;
+
+[Language/SystemWords.cs]
+- "Windows Update"
++ "Software Updater"
+
+[Language/Foreign.cs]
+- to their Windows PC
++ to their Ubuntu PC
+
+[Language/Hindi.cs]
+- to their Windows PC
++ to their Ubuntu PC
+
+[Voice/VoiceInput.cs]
+- Windows does not let Tasklark use the microphone. Allow it under Settings, Privacy & security, Microphone.
++ Ubuntu does not let Tasklark use the microphone. Look in Settings under Sound, Input, and Privacy & Security, Microphone.
+
+[Models/LlamaModel.cs]
+! unchecked((int)0xC0000135)
++ 127
+- The model needs a free part from Microsoft that is not on this PC. Install it from https://aka.ms/vc14/vc_redist.x64.exe and try again.
++ The model needs a free part that is not on this PC. Open a terminal, type: sudo apt install libgomp1 libvulkan1, and try again.
+
+[Models/ModelStore.cs]
+! using var zip = ZipFile.OpenRead(archive);
++ if (Tarball.Is(archive)) { Tarball.Unpack(archive, root); return; } using var zip = ZipFile.OpenRead(archive);
+
+[Agents/AgentClients.cs]
+! search.Split(';', StringSplitOptions.RemoveEmptyEntries)
++ search.Split(':', StringSplitOptions.RemoveEmptyEntries).Concat(Native.MoreFolders())
+! new[] { ".exe", ".cmd" }
++ new[] { "" }
+! Environment.ProcessPath ?? "Tasklark.exe"
++ Environment.ProcessPath ?? "tasklark"
+
+[Agents/AgentServer.cs]
+! "tasklark-agents-" + (WindowsIdentity.GetCurrent().User?.Value ?? "user")
++ Native.Door
+- Windows itself is asking the person something
++ Ubuntu itself is asking the person something
+
+[Agents/AiRouter.cs]
+- is gone from Windows.
++ is gone from this PC.
+
+[Agents/BigJob.cs]
+- an app on this person's Windows PC
++ an app on this person's Ubuntu PC
+- Windows did not start it.
++ Ubuntu did not start it.
+! ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
++ ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
+! .Append(Path.Combine(Of(Environment.SpecialFolder.ApplicationData), "npm")).Distinct(StringComparer.OrdinalIgnoreCase)
++ .Concat(Native.MoreFolders()).Distinct()
+! Path.Combine(folder, "claude.exe") is var direct
++ Path.Combine(folder, "claude") is var direct
+- |notepad|onenote|
++ |notepad|text editor|writer|calc|impress|onenote|
+
+[Agents/HelperApps.cs]
+! Path.Combine(folder, name + ".exe") is var direct
++ Path.Combine(folder, name) is var direct
+
+[Agents/McpRelay.cs]
+- a pair of hands on this Windows PC
++ a pair of hands on this Ubuntu PC
+- by its Start menu name
++ by its name in the app grid
+
+[Agents/Keys.cs]
+- Windows did not keep the key
++ Ubuntu did not keep the key
+
+[Settings.cs]
+! public string StopHotKey { get; set; } = "ctrl+alt+escape";
++ public string StopHotKey { get; set; } = "ctrl+alt+x";
+
+[Planning/Keymap.cs]
+! return map;
++ map.AddUbuntu(); return map;
+! public sealed class Keymap
++ public sealed partial class Keymap

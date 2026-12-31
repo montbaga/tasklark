@@ -40,7 +40,7 @@
 </tbody></table></div>
 <p>Monty Bagati is on <a href="https://www.linkedin.com/in/monty-bagati-90454626/">LinkedIn</a> and <a href="https://github.com/montbaga">GitHub</a>.</p>
 <h2>Where the files come from</h2>
-<p>GitHub builds every release there from the <a href="https://github.com/montbaga/tasklark">public source code</a>, with <a href="https://github.com/montbaga/tasklark/blob/main/.github/workflows/release.yml">this script</a>. It runs the tests first.</p>
+<p>GitHub builds every release there from the <a href="https://github.com/montbaga/tasklark">public source code</a>, with <a href="https://github.com/montbaga/tasklark/blob/main/.github/workflows/release.yml">this script</a>. It runs the tests first. The package for Ubuntu has <a href="https://github.com/montbaga/tasklark/blob/main/.github/workflows/ubuntu.yml">a script of its own</a>, which does the same.</p>
 <p>The package for the Microsoft Store is built from the same code with <a href="https://github.com/montbaga/tasklark/blob/main/tools/store.ps1">this script</a>, on the maker’s PC. Microsoft checks it and signs it.</p>
 <h2>What will be signed on GitHub</h2>
 <p>Only Tasklark’s own programs, all with the product name Tasklark and the version of the release. Other people’s parts are <a href="https://github.com/montbaga/tasklark/blob/main/THIRD_PARTY_NOTICES.md">listed with their licenses</a> and are not signed as ours.</p>
@@ -52,6 +52,7 @@
 <li>an entry under Installed apps, with which you can remove it</li>
 <li>a start with Windows, which you can turn off in its settings</li>
 </ul>
+<p>On Ubuntu it is a normal package: Ubuntu asks for your password to install it, puts it in <code>/usr/lib/tasklark</code>, and removes it again with <code>sudo apt remove tasklark</code>.</p>
 <h2>Privacy</h2>
 <p>Tasklark sends nothing to its maker. The <a href="privacy.html">privacy policy</a> lists every case in which it goes online, and how to turn each one off.</p>
 <h2>Something looks wrong?</h2>

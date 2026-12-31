@@ -1,0 +1,55 @@
+/* Taski's own colours: a night green, and the gold of the bird. They are the same in light and dark mode. */
+.tasklark-panel { color: #F8F5EC; font-size: 11pt; max-width: 468px; }
+/* The shadow on its own: a shadow under a gradient comes out as a hard box when the panel is large. */
+.tasklark-shade { background-color: rgba(12, 27, 23, 0.8); border-radius: 26px; box-shadow: 0 5px 22px rgba(0, 0, 0, 0.42); }
+.tasklark-glass { background-gradient-direction: vertical; background-gradient-start: rgba(27, 56, 49, 0.965); background-gradient-end: rgba(10, 23, 20, 0.976); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 26px; }
+.tasklark-dawn { background-image: url("bird/dawn.svg"); background-size: 150px 50px; background-position: 0 0; background-repeat: no-repeat; width: 150px; height: 50px; }
+.tasklark-glow { border: 1.5px solid #FFCB66; border-radius: 26px; }
+.tasklark-line { height: 50px; padding: 0 10px 0 0; }
+.tasklark-line-small { height: 34px; padding: 0 12px 0 0; }
+.tasklark-words { padding: 0 8px 1px 2px; }
+.tasklark-hint { font-size: 11.5pt; font-weight: 600; max-width: 282px; }
+.tasklark-request { font-size: 9pt; color: #A9BCB5; max-width: 282px; }
+.tasklark-entry { width: 290px; min-height: 34px; padding: 0 3px; font-size: 11.5pt; color: #F8F5EC; background-color: transparent; border: none; box-shadow: none; caret-color: #FFCB66; selection-background-color: rgba(255, 203, 102, 0.35); }
+.tasklark-entry:focus { background-color: transparent; border: none; box-shadow: none; }
+.tasklark-entry StLabel.hint-text { color: #A9BCB5; }
+.tasklark-tick { color: #86E5B8; padding: 0 10px 0 4px; icon-size: 16px; }
+
+.tasklark-button { color: #F8F5EC; background-color: rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 6px 15px 7px; min-height: 20px; border: none; box-shadow: none; font-size: 10.5pt; }
+.tasklark-button:hover { background-color: rgba(255, 255, 255, 0.21); }
+.tasklark-button:focus { box-shadow: inset 0 0 0 2px #FFCB66; }
+.tasklark-button.main { color: #1B1503; background-color: #FFCB66; font-weight: 600; }
+.tasklark-button.main:hover { background-color: #FFDC94; }
+.tasklark-button.main:focus { box-shadow: inset 0 0 0 2px #1B1503; }
+.tasklark-button.plain { color: #FFCB66; background-color: transparent; padding: 5px 9px; }
+.tasklark-button.plain:hover { background-color: rgba(255, 255, 255, 0.11); }
+.tasklark-button.round { border-radius: 17px; width: 34px; height: 34px; padding: 0; min-height: 0; }
+.tasklark-button.round StIcon { icon-size: 15px; }
+.tasklark-button.bare { background-color: transparent; }
+
+.tasklark-card { width: 440px; padding: 0 0 12px; }
+.tasklark-rule { height: 1px; background-color: rgba(255, 255, 255, 0.15); margin: 0 18px 10px; }
+.tasklark-steps { padding: 0 20px 6px; spacing: 4px; }
+.tasklark-step { spacing: 8px; }
+.tasklark-step StIcon { icon-size: 13px; color: #FFCB66; }
+.tasklark-step.Done StIcon { color: #86E5B8; }
+.tasklark-step.Failed StIcon { color: #FFA898; }
+.tasklark-reply { padding: 0 20px 2px; font-size: 11pt; }
+.tasklark-question { padding: 0 20px 2px; }
+.tasklark-question-text { font-size: 12pt; font-weight: 600; }
+.tasklark-detail { font-size: 10pt; color: #A9BCB5; padding-top: 3px; }
+.tasklark-choices { padding-top: 11px; spacing: 6px; }
+.tasklark-choice-hint { font-size: 9.5pt; color: #A9BCB5; padding-top: 8px; }
+.tasklark-note { font-size: 9.5pt; color: #FFA898; padding-top: 5px; }
+.tasklark-foot { padding: 6px 20px 0 12px; }
+.tasklark-where { font-size: 9pt; color: #A9BCB5; }
+
+.tasklark-bird { width: 46px; height: 46px; border-radius: 24px; background-gradient-direction: vertical; background-gradient-start: rgba(40, 88, 76, 0.97); background-gradient-end: rgba(10, 23, 20, 0.976); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); }
+.tasklark-bird:focus { border: 1px solid #FFCB66; }
+.tasklark-ring-1 { border: 1.5px solid rgba(255, 203, 102, 0.5); border-radius: 24px; }
+.tasklark-ring-2 { border: 2.5px solid #FFCB66; border-radius: 24px; }
+.tasklark-news { width: 8px; height: 8px; border-radius: 6px; background-color: #8CE6D1; border: 2px solid #12221F; }
+.tasklark-tip { background-color: rgba(10, 23, 20, 0.96); color: #F8F5EC; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; padding: 6px 10px; font-size: 9.5pt; max-width: 300px; }
+
+.tasklark-mark { border: 3px solid #0F6B5C; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.tasklark-tag { background-color: #0F6B5C; color: #FFFFFF; border-radius: 6px; padding: 3px 8px 4px; font-size: 10pt; font-weight: 600; max-width: 320px; }

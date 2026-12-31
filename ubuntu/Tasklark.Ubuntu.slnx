@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Brain/Tasklark.Core.csproj" />
+  <Project Path="src/Body/Tasklark.Body.csproj" />
+  <Project Path="src/App/tasklark.csproj" />
+  <Project Path="tests/Tasklark.Ubuntu.Tests.csproj" />
+</Solution>
