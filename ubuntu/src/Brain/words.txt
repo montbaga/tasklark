@@ -57,6 +57,9 @@
 - (["taskbar"], "taskbar", false)
 + (["taskbar", "dock", "ubuntu desktop"], "taskbar", false)
 
+! "bluetooth" => "Bluetooth",
++ "bluetooth" => "Bluetooth", "night light" => "Night Light", "do not disturb" or "focus assist" => "Do Not Disturb", "notifications" or "notification" => "Notifications", "magnifier" => "Magnifier", "mouse keys" => "Mouse Keys", "location" or "location services" => "Location", "airplane mode" or "flight mode" or "aeroplane mode" => "Airplane Mode", "battery saver" or "energy saver" => "Power Saver",
+
 [Language/FileWords.cs]
 ! var letter => letter.ToUpperInvariant() }) + @":\" : null;
 + var letter => letter.ToUpperInvariant() }) == "C" ? "/" : null : null;

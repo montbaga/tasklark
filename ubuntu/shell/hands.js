@@ -101,15 +101,21 @@ export class Hands {
     activate(id) {
         const window = this._find(id);
         if (!window) return false;
-        Main.panel.closeCalendar?.();
-        Main.panel.menuManager?.activeMenu?.close();
+        this._clear();
         Main.activateWindow(window);
         return true;
     }
 
     /** Started from here, its window may come to the front, as after a click in the app grid. */
-    open(id, uris) {
+    /** The overview, the calendar and the quick settings keep every key and click for themselves. */
+    _clear() {
         if (Main.overview.visible) Main.overview.hide();
+        Main.panel.closeCalendar?.();
+        Main.panel.menuManager?.activeMenu?.close();
+    }
+
+    open(id, uris) {
+        this._clear();
         this._opened = GLib.get_monotonic_time();
         const context = global.create_app_launch_context(0, -1);
         if (!id) return uris.every(uri => /^https?:/.test(uri) ? !!browser()?.launch_uris([uri], context) : Gio.AppInfo.launch_default_for_uri(uri, context));

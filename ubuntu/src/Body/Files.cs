@@ -116,7 +116,40 @@ public static class Files
         return null;
     }
 
+    private static (Func<bool> Back, DateTime At)? _last;
+
+    /// <summary>"Undo that", right after something was moved, made or put in the trash here. Null when there is nothing to take back.</summary>
+    public static StepResult? TakeBack()
+    {
+        if (_last is not { } last || DateTime.Now - last.At > TimeSpan.FromMinutes(3)) return null;
+        _last = null;
+        return last.Back() ? StepResult.Told("Taken back.") : StepResult.Failed("I could not take that back.");
+    }
+
+    /// <summary>What was in the trash before with the same name and place stays there.</summary>
+    private static bool Restore(string at) =>
+        InTrash().LastOrDefault(t => t.From == at) is { Address.Length: > 0 } its && !File.Exists(at) && !Directory.Exists(at) && Run.Does("gio", "trash", "--restore", its.Address) && (File.Exists(at) || Directory.Exists(at));
+
+    internal static List<(string Address, string From)> InTrash() =>
+        [.. (Run.Read("gio", ["trash", "--list"], 8000)?.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('\t', 2)).Where(l => l.Length == 2).Select(l => (l[0], l[1]))];
+
     public static StepResult Do(Step step, WindowInfo? front)
+    {
+        var result = Work(step, front);
+        if (!result.Ok) return result;
+        Func<bool>? back = step switch
+        {
+            Step.DeleteFile gone => () => Restore(gone.At),
+            Step.MoveFile { Copies: false } move => () => !File.Exists(move.At) && !Directory.Exists(move.At) && Run.Does("mv", "--no-clobber", "--", move.To, move.At),
+            Step.MoveFile copy => () => Run.Does("gio", "trash", "--", copy.To),
+            Step.MakeFile made => () => Run.Does("gio", "trash", "--", made.At),
+            _ => null,
+        };
+        if (back is not null) _last = (back, DateTime.Now);
+        return result;
+    }
+
+    private static StepResult Work(Step step, WindowInfo? front)
     {
         try
         {
@@ -221,7 +254,7 @@ public static class Files
 
     public static StepResult EmptyTrash()
     {
-        var before = Run.Read("gio", ["trash", "--list"], 8000)?.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length ?? 0;
+        var before = InTrash().Count;
         if (before == 0) return StepResult.Told("The trash is already empty.");
         return Run.Read("gio", ["trash", "--empty"], 120_000) is { Code: 0 } ? StepResult.Told($"Emptied the trash: {before} {(before == 1 ? "item" : "items")}.") : StepResult.Failed("Ubuntu did not empty the trash.");
     }

@@ -99,7 +99,13 @@ public sealed class UbuntuDesktop : IDesktop, IDisposable
     }
 
     private string? ShownInFront() => Files.Shown(Front(Shell.Look()));
-    public string? FolderOf(string? name, WindowInfo? front) => name is null ? (front is null ? null : Files.Shown(Shell.Look().Of(front.Handle))) ?? Files.Desktop : Files.Of(name);
+    /// <summary>"In the trips folder" is also one that the window in front has in its list.</summary>
+    public string? FolderOf(string? name, WindowInfo? front)
+    {
+        if (name is not null && (front is null || Files.Of(name) is not null)) return Files.Of(name);
+        var shown = front is null ? null : Files.Shown(Shell.Look().Of(front.Handle));
+        return name is null ? shown ?? Files.Desktop : shown is null ? null : Files.Exactly(name, true, shown, null, null);
+    }
     public string? FindFile(string name, bool isFolder, string? near) => Files.Find(name, isFolder, near, ShownInFront());
     public string? Exactly(string name, bool isFolder, string? folder, string? near) => Files.Exactly(name, isFolder, folder, near, ShownInFront());
 
@@ -162,7 +168,7 @@ public sealed class UbuntuDesktop : IDesktop, IDisposable
 
     public bool HasPlayer => Player.IsThere;
     public bool IsPlaying => Player.IsPlaying;
-    public bool CanSwitch(string radio) => Radios.Has(radio);
+    public bool CanSwitch(string radio) => Switches.Has(radio);
 
     public async Task<StepResult> PerformAsync(Step step, ScreenState screen, CancellationToken ct)
     {
@@ -208,7 +214,7 @@ public sealed class UbuntuDesktop : IDesktop, IDisposable
             Step.SetAlarm alarm => Alarms.Add(alarm.Due, alarm.Text, alarm.IsTimer),
             Step.CancelAlarms => Alarms.CancelAll(),
             Step.EmptyBin => Files.EmptyTrash(),
-            Step.Radio radio => Radios.Set(radio.Kind, radio.On),
+            Step.Radio radio => Switches.Set(radio.Kind, radio.On),
             Step.Point => StepResult.Done,
             _ => StepResult.Failed("I can't do that yet."),
         };
@@ -401,14 +407,24 @@ public sealed class UbuntuDesktop : IDesktop, IDisposable
         ["Win+I"] = () => SettingsPages.Open(""),
         ["Win+A"] = () => Send(new KeyCombo(false, false, false, true, "s")),
         ["Win+N"] = () => Send(new KeyCombo(false, false, false, true, "v")),
+        ["Win+M"] = HideAll,
+        ["Win+D"] = HideAll,
         ["Shift+Win+S"] = () => Send("printscreen"),
+        ["Win+Printscreen"] = () => Send(new KeyCombo(false, false, true, false, "printscreen")),
         ["Win+R"] = () => Send(new KeyCombo(false, true, false, false, "f2")),
         ["Ctrl+Shift+Escape"] = () => { if (AppCatalog.Load().Named("Task Manager") is { } app) Open(app); },
     };
 
+    private static void HideAll()
+    {
+        foreach (var window in AppCatalog.Windows(Shell.Look())) Shell.Place(window.Handle, "minimize");
+    }
+
     private static StepResult Press(KeyCombo keys, int times, WindowInfo window, CancellationToken ct)
     {
         if (SameHere.TryGetValue(keys.Display, out var same)) { same(); return StepResult.Done; }
+        // The file manager only takes back what was done in it.
+        if (keys.Display == "Ctrl+Z" && window.Exe.StartsWith("explorer", StringComparison.Ordinal) && Files.TakeBack() is { } back) return back;
         if (!Activate(window.Handle) && window.Handle != 0) return StepResult.Failed($"I could not bring {window.AppName} to the front.");
         for (var i = 0; i < times; i++)
         {
@@ -771,6 +787,8 @@ public sealed class UbuntuDesktop : IDesktop, IDisposable
                 var view = Shell.Look();
                 var front = RootOf(view, view.Windows.FirstOrDefault(w => w.Front && !AppCatalog.IsOwn(w)));
                 if (front is not null && !view.Overview && ((nint)front.Id != before.Handle || front.App == app.Id || Text.HasPhrase(AppCatalog.Describe(front).AppName, app.Name))) break;
+                // A folder has no window of its own name: it may be the one that was in front already.
+                if (front is not null && app.Id.StartsWith("shell:", StringComparison.Ordinal) && (clock.ElapsedMilliseconds > 1500 || Files.Shown(front) is { } shown && shown == Files.OfShell(app.Id[6..]))) break;
                 if (clock.ElapsedMilliseconds > 900 && (view.Windows.FirstOrDefault(w => w.App == app.Id && AppCatalog.IsApp(w)) is { } its ? (nint)its.Id : AppCatalog.WindowOf(app.Name, view)?.Handle) is { } window) { Activate(window); break; }
                 await Task.Delay(80, ct);
             }

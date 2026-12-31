@@ -8,8 +8,8 @@
 .tasklark-line { height: 50px; padding: 0 10px 0 0; }
 .tasklark-line-small { height: 34px; padding: 0 12px 0 0; }
 .tasklark-words { padding: 0 8px 1px 2px; }
-.tasklark-hint { font-size: 11.5pt; font-weight: 600; max-width: 310px; }
-.tasklark-request { font-size: 9pt; color: #A9BCB5; max-width: 310px; }
+.tasklark-hint { font-size: 11.5pt; font-weight: 600; max-width: 282px; }
+.tasklark-request { font-size: 9pt; color: #A9BCB5; max-width: 282px; }
 .tasklark-entry { width: 290px; min-height: 34px; padding: 0 3px; font-size: 11.5pt; color: #F8F5EC; background-color: transparent; border: none; box-shadow: none; caret-color: #FFCB66; selection-background-color: rgba(255, 203, 102, 0.35); }
 .tasklark-entry:focus { background-color: transparent; border: none; box-shadow: none; }
 .tasklark-entry StLabel.hint-text { color: #A9BCB5; }

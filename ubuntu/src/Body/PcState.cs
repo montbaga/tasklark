@@ -106,8 +106,8 @@ public static class PcState
             if (name != "/" && name != "/home" && !isPlugged) continue;
             try
             {
-                // Two names for one drive say the same.
-                if (!drive.IsReady || drive.TotalSize == 0 || !seen.Add(HashCode.Combine(drive.TotalSize, drive.TotalFreeSpace))) continue;
+                // Under /mnt there is also what is no drive at all. Two names for one drive say the same.
+                if (drive.DriveType == DriveType.Ram || drive.DriveFormat is "overlay" or "overlayfs" or "tmpfs" or "squashfs" || !drive.IsReady || drive.TotalSize == 0 || !seen.Add(HashCode.Combine(drive.TotalSize, drive.TotalFreeSpace))) continue;
                 said.Add($"{(name == "/" ? "This PC" : name == "/home" ? "Your files" : Path.GetFileName(name.TrimEnd('/')))}: {Size(drive.AvailableFreeSpace)} free of {Size(drive.TotalSize)}.");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

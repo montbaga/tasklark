@@ -17,11 +17,13 @@ public sealed class InputWatch : IDisposable
     public event Action? TookOver;
     public event Action? Escaped;
 
+    /// <summary>The clicks on Tasklark itself count at any time: an AI app asks before a request of its own runs.</summary>
+    public InputWatch() => GnomeShell.Here.Happened += Hear;
+
     public void Start()
     {
         if (_runs) return;
         _runs = true;
-        GnomeShell.Here.Happened += Hear;
         GnomeShell.Here.Watch(true);
     }
 
@@ -29,11 +31,14 @@ public sealed class InputWatch : IDisposable
     {
         if (!_runs) return;
         _runs = false;
-        GnomeShell.Here.Happened -= Hear;
         GnomeShell.Here.Watch(false);
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        GnomeShell.Here.Happened -= Hear;
+    }
 
     /// <summary>
     /// True when the person just now clicked on Tasklark, or pressed a key with Tasklark in front. A click elsewhere does

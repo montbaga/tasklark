@@ -502,7 +502,7 @@ export class Face {
         write(this._reply, card.reply ?? '');
         this._scroll.visible = !!card.reply;
         // As high as its text, up to a limit; then it scrolls.
-        if (card.reply) this._scroll.height = Math.min(210, this._reply.get_preferred_height(440)[1]);
+        if (card.reply) this._scroll.height = Math.min(210, this._reply.get_preferred_height(436)[1]);
         const q = card.question;
         this._question.visible = !!q;
         if (q) {
@@ -510,6 +510,8 @@ export class Face {
             write(this._detail, q.detail ?? '');
             write(this._says, q.hint ?? '');
             write(this._note, q.note ?? '');
+            // The edge of the panel takes a little of the width, and a text that just fits without it needs a line more.
+            for (const text of [this._asks, this._detail, this._says, this._note]) { text.height = -1; text.height = text.get_preferred_height(396)[1]; }
             const choices = JSON.stringify(q.choices);
             if (this._choices._made !== choices) {
                 this._choices._made = choices;

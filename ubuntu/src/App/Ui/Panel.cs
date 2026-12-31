@@ -45,7 +45,7 @@ public sealed class Rings
 public sealed class BarWindow
 {
     /// <summary>What still fits in the line.</summary>
-    private const int OneLine = 44;
+    private const int OneLine = 30;
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private sealed class StepRow(string title) { public string Title { get; } = title; public string State { get; set; } = "Now"; }
