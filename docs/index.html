@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tasklark: tell your PC what to do</title>
-<meta name="description" content="A free, open source Windows app. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
+<meta name="description" content="A free, open source app for Windows, with an early version for Ubuntu. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
 <link rel="canonical" href="https://montbaga.github.io/tasklark/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tasklark: tell your PC what to do">
-<meta property="og:description" content="A free, open source Windows app. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
+<meta property="og:description" content="A free, open source app for Windows, with an early version for Ubuntu. Say what you want, and it opens programs, clicks buttons and types for you. It runs on your own PC.">
 <meta property="og:url" content="https://montbaga.github.io/tasklark/">
 <meta property="og:image" content="https://montbaga.github.io/tasklark/media/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -31,8 +31,8 @@
   <div class="hero">
     <h1>Tell your PC what to do.</h1>
     <p class="lead">Tasklark is a small bird in the corner of your screen. Say what you want, and it does the clicking and typing for you.</p>
-    <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB">Get it from the Microsoft Store</a><a class="button second" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a></div>
-    <p class="small">Free and open source. For Windows 10 and 11.<br>Windows may warn you about the download. <a href="#download" style="white-space:nowrap">See what to do</a></p>
+    <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB">Get it from the Microsoft Store</a><a class="button second" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a><a class="button second" href="https://github.com/montbaga/tasklark/releases/download/ubuntu-v0.1.0/tasklark_0.1.0_amd64.deb">Download for Ubuntu</a></div>
+    <p class="small">Free and open source. For Windows 10 and 11. Ubuntu is an early version: <a href="#ubuntu" style="white-space:nowrap">how to install it</a><br>Windows may warn you about its download. <a href="#download" style="white-space:nowrap">See what to do</a></p>
   </div>
   <div class="film">
     <div class="player"><video id="film" controls playsinline preload="metadata" poster="media/tasklark.jpg" width="1920" height="1080" aria-label="Tasklark carries out four spoken requests on a Windows PC. The words are shown on the picture."><source src="media/tasklark.mp4" type="video/mp4"></video></div>
@@ -149,6 +149,15 @@
       <h3 id="download">Without the Store</h3>
       <p>The same program is on GitHub. Download it and open <b>Tasklark-Setup.exe</b>. Windows may warn you, because that file <a href="#signing">isn’t signed yet</a>: press <b>More info</b>, then <b>Run anyway</b>. This one starts with Windows, which you can turn off, and it tells you when there is a new version.</p>
       <div class="actions" style="justify-content:flex-start"><a class="button second" href="https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe">Download for Windows</a><a href="https://github.com/montbaga/tasklark/releases">See all versions</a></div>
+      <h3 id="ubuntu">On Ubuntu</h3>
+      <p>This is an early version. It was made and tested on Ubuntu 26.04 inside a Windows PC. Nobody has tried it yet on a PC that runs Ubuntu itself, so please <a href="https://github.com/montbaga/tasklark/issues">tell me</a> what works and what doesn’t. You need Ubuntu 26.04 with its normal desktop, on a 64-bit Intel or AMD PC.</p>
+      <ol>
+        <li>Download the file, open it and choose <b>Install</b>. Or type <code>sudo apt install ./tasklark_0.1.0_amd64.deb</code> in a terminal, in the folder with the file.</li>
+        <li>Sign out of Ubuntu and in again, once. Then the bird can appear.</li>
+        <li>Start <b>Tasklark</b> from your apps, and press <b>Download</b> on the welcome page for the model and for speech. Tick <b>Listen for “Hey Taski”</b> and press <b>Start</b>.</li>
+        <li>Say “Hey Taski, open the calculator”.</li>
+      </ol>
+      <div class="actions" style="justify-content:flex-start"><a class="button second" href="https://github.com/montbaga/tasklark/releases/download/ubuntu-v0.1.0/tasklark_0.1.0_amd64.deb">Download for Ubuntu</a><a href="https://github.com/montbaga/tasklark/blob/main/ubuntu/README.md">What is different on Ubuntu</a></div>
     </section>
     <section id="signing">
       <h2>Code signing</h2>

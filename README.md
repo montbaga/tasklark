@@ -2,7 +2,7 @@
 
 <h1 align="center">Tasklark</h1>
 
-<p align="center">Tell your PC what to do.<br>By voice or by typing, on Windows 10 and 11.</p>
+<p align="center">Tell your PC what to do.<br>By voice or by typing, on Windows 10 and 11.<br>There is an early version for <a href="#on-ubuntu">Ubuntu</a> too.</p>
 
 <p align="center"><a href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9P5CZ1MNPDNB"><b>Microsoft Store</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/montbaga/tasklark/releases/latest">Download from GitHub</a> &nbsp;·&nbsp;
+  <a href="#on-ubuntu">Ubuntu</a> &nbsp;·&nbsp;
   <a href="https://montbaga.github.io/tasklark/">Website</a> &nbsp;·&nbsp;
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="#what-you-can-say">What you can say</a> &nbsp;·&nbsp;
@@ -80,6 +81,23 @@ If programs can't be downloaded where you are, take `Tasklark-win-x64.zip` from 
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
   <img src="docs/images/welcome-light.png" alt="The welcome page. Both files are on the PC, and the boxes Let me speak to Tasklark and Listen for Hey Taski are ticked.">
 </picture></p>
+
+### On Ubuntu
+
+This is an early version. It was made and tested on Ubuntu 26.04 inside a Windows PC. Nobody has tried it yet on a PC that runs Ubuntu itself, so [tell me](#help) what works and what doesn't.
+
+You need Ubuntu 26.04 with its normal desktop, a 64-bit Intel or AMD PC, and the memory and disk space from the table above.
+
+1. Download [tasklark_0.1.0_amd64.deb](https://github.com/montbaga/tasklark/releases/download/ubuntu-v0.1.0/tasklark_0.1.0_amd64.deb) (0.04 GB).
+2. Open it and choose **Install**, or type this in a terminal, in the folder with the file:
+   ```
+   sudo apt install ./tasklark_0.1.0_amd64.deb
+   ```
+3. Sign out of Ubuntu and in again, once. Then the bird can appear.
+4. Start **Tasklark** from your apps. On the welcome page, press **Download** for the model and for speech. Tick **Listen for "Hey Taski"** and press **Start**.
+5. Say "Hey Taski, open the calculator", or press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> and type it.
+
+The rest of this page is about Windows. Most of it is the same on Ubuntu, and [this page](ubuntu/README.md) says what is different.
 
 ### Use it
 
@@ -575,9 +593,11 @@ Tasklark downloads the new version from this page, checks its fingerprint, waits
 
 **Version 0.3 or older** can't do this yet. Download [Tasklark-Setup.exe](https://github.com/montbaga/tasklark/releases/latest/download/Tasklark-Setup.exe) once more and open it. It closes the old version and takes its place. If you had version 0.2 or older in a folder of its own, you can delete that folder. An AI app you connected to it needs **Disconnect** and **Connect** once more, under **Settings > Agents (MCP)**.
 
-To remove it:
+**On Ubuntu:** Tasklark tells you about a new version in the same way, and Ubuntu asks for your password before it is put in place. To remove it, type `sudo apt remove tasklark`. Your settings and the models stay in `~/.local/share/tasklark` until you delete that folder.
 
-1. In Windows, open **Settings > Apps > Installed apps**, find Tasklark and choose **Uninstall**.
+To remove the one from GitHub in Windows:
+
+1. Open **Settings > Apps > Installed apps**, find Tasklark and choose **Uninstall**.
 2. Tasklark asks whether to delete your settings, AI keys and the downloaded models too. Choose **No** to keep them for later.
 3. If you connected other AI apps under **Settings > Agents (MCP)**, press **Disconnect** beside each before you uninstall. Otherwise `tasklark` stays on their lists.
 
@@ -629,7 +649,7 @@ Two kinds of tests are skipped unless you ask for them: those that move the real
 
 The Tasklark in the [Microsoft Store](https://apps.microsoft.com/detail/9P5CZ1MNPDNB) is signed by Microsoft. The files on GitHub aren't signed yet, because they have no certificate so far. That's why Windows warns you when you install those. This is how releases are made, with or without one:
 
-- **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). The package for the Store is built from the same code with [tools/store.ps1](tools/store.ps1), on the maker's PC, and then checked and signed by Microsoft.
+- **Where the files come from:** GitHub builds every release from the code in this repository, with [this workflow](.github/workflows/release.yml). The package for Ubuntu has [its own workflow](.github/workflows/ubuntu.yml). The package for the Store is built from the same code with [tools/store.ps1](tools/store.ps1), on the maker's PC, and then checked and signed by Microsoft.
 - **What will be signed:** only Tasklark's own programs. Other people's parts stay as they are.
 - **Who does what:** [Monty Bagati](https://github.com/montbaga) writes the code, reviews what others send in, and approves each release by hand.
 - **Privacy:** see the [privacy policy](https://montbaga.github.io/tasklark/privacy.html).
@@ -638,7 +658,7 @@ The same policy, with what Tasklark changes on your PC, is [on the website](http
 
 ## Help
 
-Did something go wrong? [Open an issue](https://github.com/montbaga/tasklark/issues) and write what you said, what you expected and what happened. The log is `%LOCALAPPDATA%\Tasklark\tasklark.log`. Look through it before you share it.
+Did something go wrong? [Open an issue](https://github.com/montbaga/tasklark/issues) and write what you said, what you expected and what happened. The log is `%LOCALAPPDATA%\Tasklark\tasklark.log`, on Ubuntu `~/.local/share/tasklark/tasklark.log`. Look through it before you share it.
 
 ## Support this project
 

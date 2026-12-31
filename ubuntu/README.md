@@ -2,7 +2,7 @@
 
 The same small bird as on Windows: say or type what you want, and it is done. Speech and the AI model run on your PC.
 
-Needs Ubuntu with its normal desktop, a 64-bit Intel or AMD PC, 8 GB of memory (16 is better) and 4 GB of free space. It is made and tested on Ubuntu 26.04. It should run from Ubuntu 24.04 on, but nobody has tried that yet.
+Needs Ubuntu with its normal desktop, a 64-bit Intel or AMD PC, 8 GB of memory (16 is better) and 4 GB of free space. It is made and tested on Ubuntu 26.04 inside a Windows PC. Nobody has tried it yet on a PC that runs Ubuntu itself, nor on Ubuntu 24.04, where it should run too.
 
 ## Install
 
@@ -56,7 +56,7 @@ Windows and Ubuntu are two apps in one repository, and one must never break the 
 
 ### A release
 
-1. Raise `<Version>` in `ubuntu/Directory.Build.props`, and merge.
+1. Raise `<Version>` in `ubuntu/Directory.Build.props` and in the download links in `README.md` and `docs/index.html` (`wall.sh` is red when one is forgotten), and merge.
 2. Tag it `ubuntu-v` and the version, such as `ubuntu-v0.1.0`.
 
 The tag makes the package and its own release. It is never marked as "latest", because the Windows download and the updates of the Windows app ask for that one.
