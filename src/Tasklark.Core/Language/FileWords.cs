@@ -117,12 +117,7 @@ public static partial class FileWords
         var isFolder = match.Groups["folder"].Success;
         var (name, place) = (match.Groups["name"].Value + match.Groups["rest"].Value, match.Groups["at"].Success ? Placed(match.Groups["at"].Value) : null);
         if (place is not null) { }
-        else if (Text.Quoted(name) is null || Where().Match(name) is { Success: true })
-            if (Where().Match(name) is { Success: true } where)
-            {
-                name = where.Groups["name"].Value;
-                place = where.Groups["other"].Success ? where.Groups["other"].Value : where.Groups["place"].Value.ToLowerInvariant() is var known && known is "there" or "folder" ? "it" : where.Groups["place"].Value.ToLowerInvariant();
-            }
+        else (name, place) = Apart(name);
         // "A file for the taxes" is no name.
         if (name.Trim().Length == 0 ? place is null : !match.Groups["named"].Success && !MakesNamed().IsMatch(said) && Text.Words(name) is [var first, ..] && first is "for" or "with" or "of" or "from" or "that" or "and" or "to") return null;
         var isNamed = name.Trim().Length > 0;
@@ -137,15 +132,38 @@ public static partial class FileWords
     public static string? Naming(string clause) =>
         NamesIt().Match(clause.Trim().TrimEnd('.', '!')) is { Success: true } match && Clauses.Split(clause).Count == 1 && FileName(Text.Unquoted(match.Groups["to"].Value), true) is { Length: > 0 } name ? name : null;
 
-    private static string Placed(string at) => at.Trim().ToLowerInvariant() is "it" or "there" or "that" or "this" or "folder" ? "it" : at.Trim();
+    private static string Placed(string at)
+    {
+        if (at.Trim().ToLowerInvariant() is "it" or "there" or "that" or "this" or "folder") return "it";
+        return (FolderAt().Match(at.Trim()) is { Success: true } first ? first : AtFolder().Match(at.Trim())) is { Success: true } both ? Inside(Placed(both.Groups["outer"].Value), both.Groups["inner"].Value) : at.Trim();
+    }
+
+    /// <summary>"The party folder on the desktop"</summary>
+    [GeneratedRegex(@"^(?<inner>.+?)\s+(?:folder|directory)\s+(?:in|on|inside|within|under|from)\s+(?:(?:the|my)\s+)?(?<outer>.+?)(?:\s+(?:folder|directory))?$", Plain)]
+    private static partial Regex FolderAt();
+    /// <summary>"The desktop in the party folder"</summary>
+    [GeneratedRegex(@"^(?<outer>desktop|documents?|downloads?|pictures|photos|music|videos|" + Drives + @")(?:\s+folder)?\s+(?:in|inside|into|within|under)\s+(?:(?:the|my)\s+)?(?<inner>.+?)(?:\s+(?:folder|directory))?$", Plain)]
+    private static partial Regex AtFolder();
+    /// <summary>A folder in another one is written as in an address: "desktop\party".</summary>
+    private static string Inside(string outer, string inner) => outer.ToLowerInvariant() is "it" or "here" ? inner.Trim() : outer + '\\' + inner.Trim();
+    /// <summary>"Desktop\party" as "party", for the person.</summary>
+    public static string LastOf(string place) => place[(place.LastIndexOf('\\') + 1)..];
+
+    /// <summary>What it is called, and where: "shopping in the party folder on the desktop".</summary>
+    private static (string Name, string? Place) Apart(string said)
+    {
+        if (Where().Match(said) is not { Success: true } where) return (said, null);
+        var (name, place) = (where.Groups["name"].Value, where.Groups["other"].Success ? Placed(where.Groups["other"].Value) : Placed(where.Groups["place"].Value.ToLowerInvariant()));
+        // Only what is called a folder: "notes in class" may well be the name.
+        return place != "it" && Regex.IsMatch(name, @"\s+(?:folder|directory)$", Plain) && Apart(name) is { Place: { } inner } rest && inner != "it" ? (rest.Name, Inside(place, inner)) : (name, place);
+    }
 
     /// <summary>"Create two folders called Work and Home on the desktop".</summary>
     public static IReadOnlyList<Command>? MakingSeveral(string clause)
     {
         if (MakesSeveral().Match(clause.Trim().TrimEnd('.', '!')) is not { Success: true } match || Clauses.Split(clause).Count > 1) return null;
         var (names, place) = (match.Groups["names"].Value, match.Groups["at"].Success ? Placed(match.Groups["at"].Value) : null);
-        if (place is null && Where().Match(names) is { Success: true } where && where.Groups["name"].Value.Trim().Length > 0)
-            (names, place) = (where.Groups["name"].Value, where.Groups["other"].Success ? where.Groups["other"].Value : Placed(where.Groups["place"].Value));
+        if (place is null && Apart(names) is { Place: { } at } apart && apart.Name.Trim().Length > 0) (names, place) = (apart.Name, at);
         var isFolder = match.Groups["folder"].Success;
         var all = Regex.Split(names, @"\s*,\s*(?:and\s+)?|\s+and\s+", Plain).Select(n => FileName(Text.Unquoted(n), isFolder)).ToList();
         var said = match.Groups["count"].Value.ToLowerInvariant();
@@ -167,6 +185,8 @@ public static partial class FileWords
         {
             var name = Text.Unquoted(match.Groups["name"].Value.Trim());
             var isFolder = match.Groups["kind"].Value.ToLowerInvariant() is "folder" or "directory";
+            // "Move File Explorer to the left" is about the app.
+            if (!isFolder && name.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return null;
             // The folders of Windows itself stay.
             if (Text.Words(name).Count is 0 or > 6 || name.ToLowerInvariant() is "it" or "this" or "that" or "all" || (isFolder && (WindowsPlaces.Find(name) ?? WindowsPlaces.Find(name + " folder")) is not null)) return null;
             return (Regex.Replace(name, @"\s+dot\s+(?=\w{2,4}$)", ".", Plain), isFolder, match.Groups["in"].Success ? Placed(match.Groups["in"].Value) : null);
@@ -200,8 +220,7 @@ public static partial class FileWords
         var said = clause.Trim().TrimEnd('.', '!');
         if (Saves().Match(said) is not { Success: true } match || Clauses.Split(said).Count > 1) return null;
         var (name, place) = (match.Groups["name"].Value, (string?)null);
-        if (Text.Quoted(name) is null && Where().Match(name) is { Success: true } where && where.Groups["name"].Value.Trim().Length > 0)
-            (name, place) = (where.Groups["name"].Value, where.Groups["other"].Success ? where.Groups["other"].Value : Placed(where.Groups["place"].Value));
+        if (Text.Quoted(name) is null && Apart(name) is { Place: { } at } apart && apart.Name.Trim().Length > 0) (name, place) = (apart.Name, at);
         return IsKind().IsMatch(name.Trim()) || FileName(Text.Unquoted(name), true) is not { Length: > 0 } fit ? null : new Command.SaveAs(fit, place);
     }
 
@@ -218,7 +237,7 @@ public static partial class FileWords
         var name = Text.Unquoted(match.Groups["name"].Value);
         string? place = null;
         // "Open the Bills folder in Work"
-        if (Where().Match(name) is { Success: true } where && where.Groups["name"].Value.Trim().Length > 0) (name, place) = (Regex.Replace(where.Groups["name"].Value.Trim(), @"\s+folder$", "", Plain), where.Groups["other"].Success ? where.Groups["other"].Value : Placed(where.Groups["place"].Value));
+        if (Apart(name) is { Place: { } at } apart && apart.Name.Trim().Length > 0) (name, place) = (Regex.Replace(apart.Name.Trim(), @"\s+folder$", "", Plain), at);
         return Text.Words(name).Count is 0 or > 6 || (WindowsPlaces.Find(name) ?? WindowsPlaces.Find(name + " folder")) is not null ? null : new Command.OpenFile(name, match.Groups["kind"].Value.EndsWith("folder", StringComparison.OrdinalIgnoreCase)) { In = place };
     }
 }
