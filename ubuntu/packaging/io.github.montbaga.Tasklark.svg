@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tasklark">
+<defs>
+<linearGradient id="tile" x1="0.2" y1="0" x2="0.8" y2="1"><stop stop-color="#1F5A4F"/><stop offset="1" stop-color="#0A201C"/></linearGradient>
+<linearGradient id="part0" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#D94A2C"/><stop offset="1" stop-color="#F6923C"/></linearGradient>
+<linearGradient id="part1" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#F0921B"/><stop offset="1" stop-color="#FFDB73"/></linearGradient>
+<linearGradient id="part2" x1="0" y1="1" x2="0.15" y2="0"><stop stop-color="#FFC04A"/><stop offset="1" stop-color="#FFF1CC"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="62" height="62" rx="15" fill="url(#tile)"/>
+<path fill="url(#part0)" d="M59.4,24.6 C56.6,37.4 46.4,49.6 32.4,54 C43.8,46.4 52.6,36.8 59.4,24.6 Z"/>
+<path fill="url(#part1)" d="M32.8,38.6 C39.4,27 48.4,16.6 59.8,9.2 C56,24.6 45.4,41.4 29.2,53 Z"/>
+<path fill="url(#part2)" d="M5.6,24.6 L12,21 C13.2,17.2 16.3,14.8 20,14.6 C22.6,14.4 25.6,13.4 28.2,11.2 C28.2,14.4 27.4,16.6 26,18.4 C26.8,25.6 28.4,33.4 31.4,40 L27.4,52.6 C18.4,47.4 12.6,38.6 11.9,28 Z"/>
+<circle cx="18.4" cy="22.8" r="1.9" fill="#0E2925"/>
+</svg>

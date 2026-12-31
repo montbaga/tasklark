@@ -1,0 +1,17 @@
+#!/bin/bash
+# Puts a new version of Tasklark in place. Started by the app through pkexec, so Ubuntu asks for the password first.
+# Usage: tasklark-update <package.deb> <sha256>. Ends with 3 when the file is not the one that was meant.
+set -eu
+[ "$(id -u)" = 0 ] && [ $# = 2 ] || exit 2
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive
+# From here on it is a copy that nobody else can change, and that is what gets checked.
+own=$(mktemp -d /var/tmp/tasklark-update.XXXXXX)
+trap 'rm -rf "$own"' EXIT
+cp -- "$1" "$own/tasklark.deb"
+echo "$2  $own/tasklark.deb" | sha256sum --check --status || exit 3
+[ "$(dpkg-deb -f "$own/tasklark.deb" Package)" = tasklark ] || exit 3
+dpkg --compare-versions "$(dpkg-deb -f "$own/tasklark.deb" Version)" gt "$(dpkg-query -W -f '${Version}' tasklark 2>/dev/null || echo 0)" || exit 4
+# apt reads it as a user of its own.
+chmod 755 "$own"
+chmod 644 "$own/tasklark.deb"
+apt-get install -y -q "$own/tasklark.deb"

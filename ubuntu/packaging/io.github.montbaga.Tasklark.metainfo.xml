@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.montbaga.Tasklark</id>
+  <name>Tasklark</name>
+  <summary>Say or type what you want, and it is done</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.montbaga"><name>Monty Bagati</name></developer>
+  <description>
+    <p>Taski is a small bird on your screen that works your apps for you. Say “Hey Taski, open YouTube in the first tab and Wikipedia in the second”, or type it. It opens apps, clicks, types, moves files, sets timers and answers questions about what is on the screen.</p>
+    <p>The speech and the AI model run on your PC. A long job can go to an AI of your choice, if you connect one.</p>
+  </description>
+  <launchable type="desktop-id">io.github.montbaga.Tasklark.desktop</launchable>
+  <url type="homepage">https://montbaga.github.io/tasklark/</url>
+  <url type="bugtracker">https://github.com/montbaga/tasklark/issues</url>
+  <url type="vcs-browser">https://github.com/montbaga/tasklark</url>
+  <provides><binary>tasklark</binary></provides>
+  <requires><display_length compare="ge">768</display_length></requires>
+  <recommends><control>voice</control><control>keyboard</control><control>pointing</control></recommends>
+  <content_rating type="oars-1.1"/>
+</component>

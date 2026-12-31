@@ -42,7 +42,7 @@ public static class Startup
             {
                 if (!value) { File.Delete(Install.Autostart); return; }
                 Directory.CreateDirectory(Path.GetDirectoryName(Install.Autostart)!);
-                File.WriteAllText(Install.Autostart, $"[Desktop Entry]\nType=Application\nName=Tasklark\nExec={Install.ForAgents} --quiet\nIcon=io.github.montbaga.Tasklark\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n");
+                File.WriteAllText(Install.Autostart, $"[Desktop Entry]\nType=Application\nName=Tasklark\nTryExec={Install.ForAgents}\nExec={Install.ForAgents} --quiet\nIcon=io.github.montbaga.Tasklark\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("startup", e.Message); }
         }
