@@ -5,6 +5,7 @@
     <RootNamespace>Tasklark.Tests</RootNamespace>
     <SharedRoot>$(SharedTests)</SharedRoot>
     <SharedPaths>true</SharedPaths>
+    <NoWarn>$(NoWarn);CA1416;CS9107</NoWarn>
     <WordsFile>$(MSBuildThisFileDirectory)words.txt</WordsFile>
   </PropertyGroup>
   <ItemGroup>
@@ -16,6 +17,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../src/Brain/Tasklark.Core.csproj" />
     <ProjectReference Include="../src/Body/Tasklark.Body.csproj" />
+    <ProjectReference Include="../src/App/tasklark.csproj" />
   </ItemGroup>
   <Import Project="../src/Brain/Adapt.targets" />
 </Project>

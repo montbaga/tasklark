@@ -221,14 +221,18 @@ public static class Files
     private static string? PathOf(string uri) => System.Uri.TryCreate(uri, UriKind.Absolute, out var at) && at.IsFile ? Path.TrimEndingDirectorySeparator(System.Uri.UnescapeDataString(at.AbsolutePath)) is { Length: > 0 } path ? path : "/" : null;
 
     /// <summary>The file manager comes to the front with that thing picked in it.</summary>
+    /// <summary>Off in tests: no window opens.</summary>
+    internal static bool Shows { get; set; } = true;
+
     private static StepResult Show(string at, WindowInfo? front)
     {
+        if (!Shows) return StepResult.Done;
         // The list that is in front shows it by itself.
         if (front is not null && Shown(GnomeShell.Here.Look().Of(front.Handle)) == Path.GetDirectoryName(at)) return StepResult.Done;
         try
         {
             Bus.Session.Tell(Manager, ManagerPath, Manager, "ShowItems", "ass", (ref MessageWriter w) => { w.WriteArray(new[] { Uri(at) }); w.WriteString(""); }, 15_000);
-            for (var i = 0; i < 60; i++)
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 3500;)
             {
                 var view = GnomeShell.Here.Look();
                 if (view.Windows.FirstOrDefault(w => FoldersIn(w).Contains(Path.GetDirectoryName(at)!)) is { } its) { UbuntuDesktop.Activate((nint)its.Id); return StepResult.Done; }

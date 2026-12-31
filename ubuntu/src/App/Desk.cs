@@ -75,6 +75,11 @@ public sealed class HotKeys : IDisposable
     private readonly List<string> _taken = [];
     private List<string> _set = [];
     private long _pressed = -10_000;
+    private bool _rests;
+
+    /// <summary>While the person presses new keys in the settings, the ones they have must not do their work.</summary>
+    internal static void Rest(bool on) => Rests?.Invoke(on);
+    private static event Action<bool>? Rests;
 
     public IReadOnlyCollection<string> Taken => _taken;
     public bool PressedJustNow => Environment.TickCount64 - Interlocked.Read(ref _pressed) < 400;
@@ -83,7 +88,14 @@ public sealed class HotKeys : IDisposable
     {
         GnomeShell.Here.Happened += Hear;
         GnomeShell.Here.Changed += Again;
+        Rests += Pause;
     }
+
+    private void Pause(bool on) => _ui.BeginInvoke(() =>
+    {
+        if (_rests == on) return;
+        if (_rests = on) GnomeShell.Here.Grab([]); else Grab();
+    });
 
     private void Hear(string what, string value)
     {
@@ -109,6 +121,7 @@ public sealed class HotKeys : IDisposable
 
     private void Grab()
     {
+        if (_rests) return;
         _taken.Clear();
         foreach (var name in GnomeShell.Here.Grab([.. _actions.Keys]))
             if (_set.FirstOrDefault(s => KeyCombo.Parse(s) is { } keys && Accelerator(keys) == name) is { } text) { _taken.Add(text); Log.Write("keys", $"{text} is taken"); }
@@ -130,6 +143,7 @@ public sealed class HotKeys : IDisposable
     {
         GnomeShell.Here.Happened -= Hear;
         GnomeShell.Here.Changed -= Again;
+        Rests -= Pause;
         GnomeShell.Here.Grab([]);
     }
 }

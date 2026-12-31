@@ -28,5 +28,19 @@
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
     <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" />
   </ItemGroup>
+  <!--
+    The Linux files of Whisper.net.Runtime.Vulkan 1.9.6 come with a processor part made for AVX-512, which most PCs do not have:
+    the app was ended with "illegal instruction". The one of Whisper.net.Runtime needs AVX2 only and belongs to the same ggml.
+    The files for other systems stay out.
+  -->
+  <Target Name="WhisperForEveryPc" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_Native Include="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/'))" />
+      <None Remove="@(_Native)" />
+      <_Native Remove="@(_Native)" Condition="!$([System.String]::Copy('%(_Native.TargetPath)').Contains('linux-x64/')) or '%(_Native.TargetPath)' == 'runtimes/vulkan/linux-x64/libggml-cpu-whisper.so'" />
+      <None Include="@(_Native)" />
+      <None Include="@(_Native)" Condition="'%(_Native.TargetPath)' == 'runtimes/linux-x64/libggml-cpu-whisper.so'" TargetPath="runtimes/vulkan/linux-x64/libggml-cpu-whisper.so" />
+    </ItemGroup>
+  </Target>
   <Import Project="Adapt.targets" />
 </Project>

@@ -24,6 +24,17 @@
 ! File.WriteAllText(file, script);
 + File.WriteAllText(file, Bash.For(script));
 
+# A new tab of the text editor.
+[DocumentTests.cs]
+! "open Notepad|press Ctrl+N
++ "open Notepad|press Ctrl+T
+
+[EverydayTests.cs]
+! new tab", "press Ctrl+N |
++ new tab", "press Ctrl+T |
+! another tab", "press Ctrl+N |
++ another tab", "press Ctrl+T |
+
 [PageTests.cs]
 ! @"make C:\Paris"
 + "make /Paris"

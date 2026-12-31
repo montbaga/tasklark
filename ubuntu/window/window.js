@@ -94,9 +94,11 @@ function keys(part) {
     const made = row(part), its = keep(part.id, new Gtk.Button({ label: part.value ?? '', valign: Gtk.Align.CENTER, tooltip_text: 'Click, then press the new keys' }));
     its.update_property([Gtk.AccessibleProperty.LABEL], [`${part.text}: ${part.value}. Press to change it`]);
     its.connect('clicked', () => {
+        grabs?.(null);
         its.label = 'Press the keys…';
-        window.get_surface().inhibit_system_shortcuts(null);
-        grabs = said => { grabs = null; window.get_surface().restore_system_shortcuts(); its.label = part.value; if (said) did(part.id, 'change', said); };
+        // Its own shortcuts rest meanwhile. Those of Ubuntu do not: GNOME would ask whether that is allowed, and they are taken anyway.
+        did(part.id, 'listen', '');
+        grabs = said => { grabs = null; its.label = part.value; did(part.id, said ? 'change' : 'leave', said ?? ''); };
     });
     made.add_suffix(its);
     return made;
@@ -309,6 +311,7 @@ function build() {
     close.add_shortcut(new Gtk.Shortcut({ trigger: Gtk.ShortcutTrigger.parse_string('<Control>w|Escape'), action: Gtk.CallbackAction.new(() => { window.close(); return true; }) }));
     window.add_controller(close);
     window.connect('close-request', () => { app.quit(); return false; });
+    window.connect('notify::is-active', () => { if (!window.is_active) grabs?.(null); });
 }
 
 function listen() {

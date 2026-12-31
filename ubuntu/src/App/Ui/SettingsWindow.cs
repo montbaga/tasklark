@@ -111,6 +111,7 @@ public sealed partial class SettingsWindow
         _host.Updater.Updates.Moved -= OnArriving;
         foreach (var d in _downloads.Values) d.Stop.Cancel();
         _trying?.Stop.Cancel();
+        HotKeys.Rest(false);
         Closed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -224,8 +225,10 @@ public sealed partial class SettingsWindow
         Add(new("keys")
         {
             Id = id, Text = label, Value = KeyCombo.Parse(value)?.Display ?? value,
-            Does = (_, said) =>
+            Does = (what, said) =>
             {
+                HotKeys.Rest(what == "listen");
+                if (what != "change") return;
                 if (KeyCombo.Parse(said) is not { } keys || !keys.Ctrl && !keys.Alt || HotKeys.Accelerator(keys) is null) { _problems[id] = "With Ctrl or Alt, please."; Draw(); return; }
                 _problems.Remove(id);
                 Change(() => set(said));

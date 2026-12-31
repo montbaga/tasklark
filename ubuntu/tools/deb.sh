@@ -13,7 +13,7 @@ umask 022
 
 echo "Tasklark $version for Ubuntu"
 dotnet publish "$here/src/App" -c Release -r linux-x64 --self-contained -p:DebugType=none -p:GenerateDocumentationFile=false -o "$root/usr/lib/tasklark" -v q --nologo
-rm -f "$root"/usr/lib/tasklark/*.pdb "$root"/usr/lib/tasklark/createdump
+rm -rf "$root"/usr/lib/tasklark/{*.pdb,*.h,*.metal,kernels,createdump}  # debugging, and parts for Apple
 
 put() { install -D -m "$1" "$2" "$root/$3"; }
 put 755 "$here/packaging/tasklark-update" usr/lib/tasklark/tasklark-update
@@ -48,7 +48,7 @@ Installed-Size: $(du -sk --exclude=DEBIAN "$root" | cut -f1)
 Maintainer: Monty Bagati <bagati.monty@gmail.com>
 Homepage: https://github.com/montbaga/tasklark
 Depends: gnome-shell (>= 46), libc6 (>= 2.35), libstdc++6, libgcc-s1, zlib1g, libssl3t64 | libssl3, libicu78 | libicu77 | libicu76 | libicu75 | libicu74, libgomp1, libvulkan1, libpulse0, pulseaudio-utils, gjs, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), at-spi2-core, libglib2.0-bin, desktop-file-utils, tesseract-ocr, espeak-ng, pkexec, ca-certificates
-Recommends: mesa-vulkan-drivers, gnome-keyring
+Recommends: mesa-vulkan-drivers, gnome-keyring, fonts-noto-core | fonts-deva
 Description: say or type what you want, and it is done
  Taski is a small bird on the screen that works your apps for you: it opens,
  clicks and types, moves files, sets timers and answers questions about what is

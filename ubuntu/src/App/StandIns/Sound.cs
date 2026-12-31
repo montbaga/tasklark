@@ -41,6 +41,9 @@ namespace System.Media
         public void Play() => Start(false);
         public void PlayLooping() => Start(true);
 
+        /// <summary>A twentieth of a second in bytes, in whole samples: half of one is refused.</summary>
+        internal static int Piece(uint rate, byte channels) => (int)(rate / 20) * channels * 2;
+
         private void Start(bool again)
         {
             Stop();
@@ -49,7 +52,7 @@ namespace System.Media
             new Thread(() =>
             {
                 var sample = new Sample { Format = 3, Rate = _rate, Channels = _channels };
-                var piece = (int)(_rate * _channels * 2 / 20);
+                var piece = Piece(_rate, _channels);
                 var any = uint.MaxValue;
                 // Little is given ahead, so that "stop" is heard at once.
                 var buffering = new Buffering { Most = any, Target = (uint)piece * 3, Before = any, Least = any, Piece = any };

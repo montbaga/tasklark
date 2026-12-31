@@ -1,0 +1,63 @@
+# Taski for Ubuntu. It runs beside the Windows workflows and is not one of them: when it is red, Windows is not.
+# A change of ubuntu/ is tested and packed. After a change of what both share, it tells whether Ubuntu still builds.
+# A tag such as ubuntu-v0.1.0 puts the package on the releases page.
+name: Ubuntu
+on:
+  pull_request:
+    paths: ['ubuntu/**', '.github/workflows/ubuntu.yml']
+  push:
+    branches: [main]
+    paths: ['ubuntu/**', '.github/workflows/ubuntu.yml', 'src/Tasklark.Core/**', 'src/Tasklark/*.cs', 'tests/**']
+    tags: ['ubuntu-v*']
+permissions:
+  contents: read
+jobs:
+  wall:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: bash ubuntu/tools/wall.sh "origin/$GITHUB_BASE_REF"
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: The tag and the version of the app are the same
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ubuntu/Directory.Build.props)
+          [ "$GITHUB_REF_NAME" = "ubuntu-v$version" ] || { echo "The tag is $GITHUB_REF_NAME, but ubuntu/Directory.Build.props says $version."; exit 1; }
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon0 xkb-data libglib2.0-bin
+      - run: dotnet test ubuntu/tests
+      - run: bash ubuntu/tools/deb.sh dist
+      - name: The app in the package starts
+        run: |
+          dpkg-deb --info dist/*.deb
+          dpkg-deb -x dist/*.deb "$RUNNER_TEMP/app"
+          "$RUNNER_TEMP/app/usr/bin/tasklark" --version
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tasklark-ubuntu
+          path: dist/*.deb
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: tasklark-ubuntu
+          path: dist
+      # Never the "latest" one: that is what the download for Windows and its updates ask for.
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.deb --repo "$GITHUB_REPOSITORY" --latest=false --title "Tasklark for Ubuntu ${GITHUB_REF_NAME#ubuntu-v}" --notes "Download the .deb file and open it, or run \`sudo apt install ./tasklark_*_amd64.deb\`. Then sign out of Ubuntu and in again."
+        env:
+          GH_TOKEN: ${{ github.token }}
