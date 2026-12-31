@@ -1,0 +1,21 @@
+{
+  "groups": {
+    "office": ["writer", "calc", "impress", "libreoffice"],
+    "documents": ["writer"],
+    "sheets": ["calc"],
+    "slides": ["impress"]
+  },
+  "commands": {
+    "notepad": {
+      "next_tab": "ctrl+pagedown", "prev_tab": "ctrl+pageup", "new_tab": "ctrl+t", "close_tab": "ctrl+w", "reopen_tab": "ctrl+shift+t",
+      "new_window": "ctrl+n", "new_file": "ctrl+t", "open_file": "ctrl+o", "close_file": "ctrl+w", "save_as": "ctrl+shift+s",
+      "go_to_line": "ctrl+i", "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0"
+    },
+    "windowsterminal": { "next_tab": "ctrl+pagedown", "prev_tab": "ctrl+pageup" },
+    "writer": { "save_as": "ctrl+shift+s", "go_to_page": "ctrl+g" },
+    "calc": { "save_as": "ctrl+shift+s" },
+    "impress": { "save_as": "ctrl+shift+s" },
+    "evince": { "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0", "slideshow": "f5" },
+    "papers": { "zoom_in": "ctrl+plus", "zoom_out": "ctrl+minus", "actual_size": "ctrl+0", "slideshow": "f5" }
+  }
+}

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The hands and eyes of Taski on Ubuntu: windows, files, sound and switches. What to do is decided in Brain. -->
+  <PropertyGroup>
+    <RootNamespace>Tasklark.Body</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Brain/Tasklark.Core.csproj" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+    <InternalsVisibleTo Include="Tasklark.Ubuntu.Tests" />
+    <InternalsVisibleTo Include="tasklark" />
+  </ItemGroup>
+</Project>

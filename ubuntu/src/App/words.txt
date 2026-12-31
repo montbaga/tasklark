@@ -1,0 +1,14 @@
+# The parts of the Windows app that Taski for Ubuntu is run by. See ../Brain/words.txt.
+
+[Host.cs]
+! using Tasklark.Win;
++ using Tasklark.Body; using Tasklark.Win;
+! WindowsDesktop
++ UbuntuDesktop
+! WindowsKeys.Here()
++ new DesktopKeys()
+x /// <summary>Shortcuts that work in every app.</summary>
+
+[VoiceControl.cs]
+! / 32000.0
++ / 44100.0

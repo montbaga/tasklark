@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Taski understands and decides, from the Windows sources as they are. In StandIns is what those ask of Windows. -->
+  <PropertyGroup>
+    <RootNamespace>Tasklark</RootNamespace>
+    <AssemblyName>Tasklark.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SharedRoot>$(Shared)</SharedRoot>
+    <WordsFile>$(MSBuildThisFileDirectory)words.txt</WordsFile>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <SharedSource Include="$(Shared)Settings.cs" />
+    <SharedSource Include="$(Shared)**/*.cs" Exclude="$(Shared)Settings.cs;$(Shared)bin/**;$(Shared)obj/**;$(Shared)Win/**;$(Shared)Language/Romanized.cs;$(Shared)Models/Updates.cs;$(Shared)Voice/PcSound.cs" />
+    <SharedSource Include="$(Shared)**/Alarms.cs" />
+    <SharedSource Include="$(Shared)**/LastBrowser.cs" />
+    <EmbeddedResource Include="$(Shared)keymap.json" LogicalName="Tasklark.keymap.json" />
+    <EmbeddedResource Include="keymap.ubuntu.json" LogicalName="Tasklark.keymap.ubuntu.json" />
+    <EmbeddedResource Include="$(Shared)sites.json" LogicalName="Tasklark.sites.json" />
+    <EmbeddedResource Include="$(Shared)hindi.json" LogicalName="Tasklark.hindi.json" />
+    <EmbeddedResource Include="$(Shared)lexicon/*.json" LogicalName="lexicon.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Shared)lexicon/common.txt" LogicalName="Tasklark.lexicon.common.txt" />
+    <EmbeddedResource Include="models.json" LogicalName="Tasklark.models.json" />
+    <InternalsVisibleTo Include="Tasklark.Ubuntu.Tests" />
+    <InternalsVisibleTo Include="Tasklark.Body" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" />
+  </ItemGroup>
+  <Import Project="Adapt.targets" />
+</Project>
