@@ -43,6 +43,39 @@ public class FileTests
     [InlineData("create a folder in Documents", @"C:\Sam\Documents\New folder")]
     public async Task ItIsMadeWhereItWasSaid(string said, string at) => Assert.Equal(at, Assert.IsType<Step.MakeFile>((await Run(said)).Desktop.Steps[^1]).At);
 
+    /// <summary>Two folders have that name, and only one of them is on the desktop.</summary>
+    private static async Task<(string, string)> InAFolder(string said)
+    {
+        var rig = new Rig(new SimWindow("Google Chrome", "chrome.exe", "New Tab - Google Chrome").Add("tab item", "New Tab"));
+        rig.Settings.Policy = ActingPolicy.NeverAsk;
+        foreach (var file in new[] { @"C:\Sam\Documents\party", @"C:\Sam\Desktop\party", @"C:\Sam\Desktop\party\list.txt" }) rig.Desktop.Files.Add(file);
+        var end = await rig.Run(said);
+        return (string.Join('|', rig.Desktop.Steps.Select(s => s switch { Step.MakeFile make => make.At, Step.DeleteFile gone => gone.At, Step.OpenFile open => open.At, Step.MoveFile move => move.To, _ => s.Done })), end.Message);
+    }
+
+    [Theory]
+    [InlineData("create a file called shopping in the party folder on the desktop", @"C:\Sam\Desktop\party\shopping.txt")]
+    [InlineData("create a file called shopping on the desktop in the party folder", @"C:\Sam\Desktop\party\shopping.txt")]
+    [InlineData("create a file in the party folder on the desktop called shopping", @"C:\Sam\Desktop\party\shopping.txt")]
+    [InlineData("create a file called shopping in the party folder in the documents folder", @"C:\Sam\Documents\party\shopping.txt")]
+    [InlineData("create a file called shopping in the party folder in Documents", @"C:\Sam\Documents\party\shopping.txt")]
+    [InlineData("create a folder called photos in my party folder on my desktop", @"C:\Sam\Desktop\party\photos")]
+    [InlineData("make a photos folder in the party folder on the desktop", @"C:\Sam\Desktop\party\photos")]
+    [InlineData("create a file in the party folder on the desktop", @"C:\Sam\Desktop\party\New file.txt")]
+    [InlineData("create two folders called one and two in the party folder on the desktop", @"C:\Sam\Desktop\party\one|C:\Sam\Desktop\party\two")]
+    [InlineData("create a folder called letters on the desktop and create a file called one in the letters folder on the desktop", @"C:\Sam\Desktop\letters|C:\Sam\Desktop\letters\one.txt")]
+    [InlineData("open the file list in the party folder on the desktop", @"C:\Sam\Desktop\party\list.txt")]
+    [InlineData("delete the file list in the party folder on the desktop", @"C:\Sam\Desktop\party\list.txt")]
+    [InlineData("rename the file list in the party folder on the desktop to plan", @"C:\Sam\Desktop\party\plan.txt")]
+    [InlineData("move the file list to the party folder in Documents", @"C:\Sam\Documents\party\list.txt")]
+    // These are names, and only the end says where.
+    [InlineData("create a file called notes in class on the desktop", @"C:\Sam\Desktop\notes in class.txt")]
+    [InlineData("create a file called \"notes in the party folder\" on the desktop", @"C:\Sam\Desktop\notes in the party folder.txt")]
+    public async Task AFolderMayBeInAnotherPlace(string said, string at) => Assert.Equal(at, (await InAFolder(said)).Item1);
+
+    [Fact]
+    public async Task NothingIsMadeWhereThereIsNoSuchFolder() => Assert.Equal(("", "I found no folder called \u201Cpicnic\u201D there."), await InAFolder("create a file called shopping in the picnic folder on the desktop"));
+
     [Theory]
     [InlineData("create a file called report.exe in Documents")]
     [InlineData("make a file for the taxes")]

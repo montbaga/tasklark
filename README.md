@@ -121,7 +121,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Put pages in tabs | "open two tabs in Chrome, YouTube in the first and Instagram in the second"<br>"go to the first tab"<br>"close Instagram" |
 | Work in a window | "click the second result"<br>"scroll to the bottom"<br>"undo" |
 | Write | "open Notepad and type hello"<br>"change Friday to Monday"<br>"make the first line bold" |
-| Make folders and files | "open Documents and create a folder called Work"<br>"move the file notes to the desktop"<br>"sort the files by size and open the biggest one" |
+| Make folders and files | "open Documents and create a folder called Work"<br>"create a file called shopping in the party folder on the desktop"<br>"move the file notes to the desktop"<br>"sort the files by size and open the biggest one" |
 | Play something | "play Last Christmas"<br>"pause"<br>"next video"<br>"a bit louder"<br>"volume 60" |
 | Look something up | "how is the weather tomorrow?"<br>"show me pictures of mountains"<br>"who is the president of India?" |
 | Look after your mail | "delete this email"<br>"reply saying I'll be there at six"<br>"find the mail about the invoice and flag it" |
@@ -156,7 +156,7 @@ Talk to it as you would to a person. Join steps with "and" or "then", and correc
 | Change a text | "add a line that says dinner is included"<br>"delete the last sentence"<br>"delete what I typed" |
 | Read a page in your language | "translate this page to Hindi" |
 | Handle a video | "jump to 15 minutes and 15 seconds"<br>"play it at double speed"<br>"full screen"<br>"turn the sound off" |
-| Move windows | "make the window bigger"<br>"put them side by side"<br>"show the desktop"<br>"undo that" |
+| Move windows | "make the window bigger"<br>"put Chrome and File Explorer side by side"<br>"show the desktop"<br>"undo that" |
 | Press keys | "press tab five times"<br>"take a screenshot" |
 | See where to click | "show me seven, eight and equals" |
 | Ask in two steps | "show me the way from Paris to Lyon on Google Maps and tell me how long it takes"<br>"and by train?" |

@@ -160,6 +160,11 @@ public class PageTests
     [Theory]
     [InlineData("move Chrome to the left and Notepad to the right", "open Google Chrome|move the window to the left half|open Notepad|move the window to the right half")]
     [InlineData("open Chrome and Notepad side by side", "open Google Chrome|move the window to the left half|open Notepad|move the window to the right half")]
+    [InlineData("put Chrome and File Explorer side by side", "open Google Chrome|move the window to the left half|open File Explorer|move the window to the right half")]
+    [InlineData("show the file explorer and Notepad next to each other", "open File Explorer|move the window to the left half|open Notepad|move the window to the right half")]
+    [InlineData("move File Explorer to the left", "open File Explorer|move the window to the left half")]
+    [InlineData("move File Explorer to the left and Chrome to the right", "open File Explorer|move the window to the left half|open Google Chrome|move the window to the right half")]
+    [InlineData("maximize File Explorer", "open File Explorer|maximize the window")]
     [InlineData("maximize Chrome", "open Google Chrome|maximize the window")]
     [InlineData("move the window to the left", "move the window to the left half")]
     [InlineData("show the desktop", "press Win+M")]
@@ -168,6 +173,15 @@ public class PageTests
     [InlineData("close Chrome and Visual Studio Code", "close Google Chrome|close Visual Studio Code")]
     [InlineData("reload the page", "open Google Chrome|press Ctrl+R")]
     public async Task WindowsByName(string said, string did) => Assert.Equal(did, string.Join('|', (await Run(null, said)).Did));
+
+    [Theory]
+    [InlineData("put the calculator and the text editor side by side", "calculator|text editor")]
+    [InlineData("put the video player and Chrome next to each other", "video player|Chrome")]
+    // A part of the window or of the page is no app.
+    [InlineData("put the picture and the text side by side", null)]
+    [InlineData("put this window and Chrome side by side", null)]
+    public void AnAppMayBeCalledLikeAPartOfAWindow(string said, string? apps) =>
+        Assert.Equal(apps, WindowWords.Parse(said) is { } all ? string.Join('|', all.OfType<Command.Open>().SelectMany(o => o.Names)) : null);
 
     // Folders ------------------------------------------------------------------------------
 

@@ -136,7 +136,7 @@ public sealed class VoiceInput : IDisposable
 
     public void Start(int device)
     {
-        if (_microphone is not null) return;
+        if (_microphone is not null || _disposed) return;
         if (WaveInEvent.DeviceCount == 0) { Failed?.Invoke("There is no microphone."); return; }
         var microphone = new WaveInEvent { DeviceNumber = device < WaveInEvent.DeviceCount ? device : -1, WaveFormat = new WaveFormat(Rate, 16, 1), BufferMilliseconds = 32 };
         microphone.DataAvailable += (_, e) =>
